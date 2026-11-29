@@ -1,0 +1,1016 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="icons/keyhole.svg" type="image/svg+xml"><link rel="icon" href="icons/keyhole.png" sizes="64x64"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Keyhole · Kai.fun</title>
+<meta name="description" content="A daily guessing game. Something new is behind the door every day. Peek through the keyhole, as few times as you can, and guess what it is. Plus the Endless Corridor, a cabinet of everything you've found and doors to unlock.">
+<meta name="theme-color" content="#2a1a14">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Courier+Prime:wght@400;700&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<script src="bdp.js" defer></script>
+<style>
+:root{--ink:#1d120d;--wall:#4a2c25;--cream:#f6ead2;--brass:#d9a441;--brass2:#a8741f;--red:#c8463a;--green:#4f9a5a;--blue:#4a78b5;--ui:"Nunito","Trebuchet MS",system-ui,sans-serif;--big:"Abril Fatface",Georgia,serif;--type:"Courier Prime","Courier New",monospace}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#1a100c;color:var(--cream);font:700 16px/1.35 var(--ui);overflow:hidden;-webkit-tap-highlight-color:transparent}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#bar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:linear-gradient(#2a1a14,#21140f);border-bottom:3px solid #120a07;z-index:5}
+.home{font:800 14px var(--ui);color:var(--ink);text-decoration:none;background:var(--cream);border:2px solid var(--ink);border-radius:10px;padding:5px 11px;box-shadow:2px 2px 0 #000;white-space:nowrap}
+.home:hover{background:#ffe7a8}
+#crumb{flex:1;text-align:center;font:400 clamp(20px,3.2vw,30px)/1 var(--big);letter-spacing:.06em;color:var(--brass);text-shadow:0 2px 0 #000;cursor:pointer;user-select:none}
+#crumb small{font:800 .5em var(--ui);color:#c9b18b;letter-spacing:.08em;margin-left:.5em;vertical-align:middle}
+.icons{display:flex;gap:6px}
+.ib{width:38px;height:38px;border-radius:10px;border:2px solid #000;background:#3a251c;color:var(--cream);font:900 17px var(--ui);cursor:pointer;display:grid;place-items:center;box-shadow:inset 0 -3px 0 rgba(0,0,0,.35)}
+.ib:hover{background:#4d3226}
+.ib svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#view{position:relative;flex:1;min-height:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:none}
+#cv.idle{cursor:default}
+#dock{background:linear-gradient(#22150f,#160d09);border-top:3px solid #0d0705;padding:8px 12px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:7px;z-index:5}
+#dockRow{display:flex;align-items:center;gap:14px;width:min(720px,100%)}
+#pips{display:flex;gap:5px}
+.pip{width:26px;height:34px;border-radius:7px;background:#3b2a1f;border:2px solid #000;display:grid;place-items:center;font:900 15px var(--ui);color:#000;position:relative}
+.pip::before{content:"";width:9px;height:9px;border-radius:50%;background:#140b07;position:absolute;top:7px}
+.pip::after{content:"";width:6px;height:11px;background:#140b07;position:absolute;top:13px;clip-path:polygon(25% 0,75% 0,100% 100%,0 100%)}
+.pip.p{background:linear-gradient(#f2c66b,#b9812b)}
+.pip.x{background:#c8463a}.pip.x::before,.pip.x::after,.pip.h::before,.pip.h::after,.pip.g::before,.pip.g::after{display:none}
+.pip.x span::after{content:"\2715";color:#fff}
+.pip.h{background:#4a78b5}.pip.h span::after{content:"?";color:#fff}
+.pip.g{background:#4f9a5a}.pip.g span::after{content:"\2713";color:#fff}
+#say{flex:1;font:700 15px/1.25 var(--type);color:#e9d8b6;min-height:2.5em;display:flex;align-items:center}
+#say b{color:#ffd77a}
+#say .warm{color:#ffae5c}#say .cold{color:#9cc3ff}#say .close{color:#ff7aa8}
+#guessForm{display:flex;gap:8px;width:min(720px,100%)}
+#guess{flex:1;min-width:0;font:700 18px var(--type);padding:10px 14px;border-radius:12px;border:3px solid #000;background:var(--cream);color:var(--ink);outline:none}
+#guess:focus{box-shadow:0 0 0 3px var(--brass)}
+#guess:disabled{opacity:.6}
+.btn{font:900 16px var(--ui);color:var(--ink);background:var(--cream);border:3px solid #000;border-radius:12px;padding:9px 16px;cursor:pointer;box-shadow:3px 3px 0 #000;white-space:nowrap}
+.btn:hover{background:#fff3d6}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+.btn:disabled{opacity:.45;cursor:default;transform:none}
+.btn.go{background:var(--brass);}
+.btn.go:hover{background:#f0bb55}
+.btn.ghost{background:#3a251c;color:var(--cream)}
+.btn.ghost:hover{background:#4d3226}
+.btn.small{font-size:13px;padding:6px 10px;box-shadow:2px 2px 0 #000}
+#tools{display:flex;gap:8px}
+#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--cream);color:var(--ink);border:3px solid #000;border-radius:12px;padding:8px 14px;font:800 15px var(--ui);box-shadow:3px 3px 0 #000;pointer-events:none;opacity:0;transition:opacity .25s;z-index:8;max-width:90%;text-align:center}
+#toast.on{opacity:1}
+#loading{position:absolute;inset:0;display:grid;place-items:center;font:700 17px var(--type);color:#e9d8b6;pointer-events:none;text-align:center;padding:20px}
+/* overlays */
+.ov{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(14,8,5,.72);padding:14px}
+.card{background:var(--cream);color:var(--ink);border:4px solid #000;border-radius:18px;box-shadow:6px 6px 0 #000;padding:18px 20px;width:min(520px,100%);max-height:100%;overflow:auto;position:relative}
+.card h2{font:400 30px/1.05 var(--big);margin:0 0 8px;letter-spacing:.02em}
+.card p{margin:6px 0;font-weight:700}
+.x-close{position:absolute;right:10px;top:10px;width:34px;height:34px;border-radius:9px;border:2px solid #000;background:#fff;font:900 18px var(--ui);cursor:pointer}
+/* home */
+#home{background:none;padding:0;align-items:stretch}
+#homeIn{position:relative;width:100%;height:100%;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:3vh 14px 24px}
+.logo{font:400 clamp(46px,10vw,112px)/.95 var(--big);color:var(--brass);letter-spacing:.04em;text-shadow:0 3px 0 #5b3a10,0 6px 0 #000,0 0 40px rgba(255,190,90,.35);margin:2vh 0 0;display:flex;gap:.02em}
+.logo span{display:inline-block}
+.logo .k{position:relative;width:.62em;height:.8em;align-self:center;margin:0 .03em;background:linear-gradient(#f3c870,#a8741f);border-radius:.12em;box-shadow:0 .05em 0 #5b3a10,0 .1em 0 #000}
+.logo .k::before{content:"";position:absolute;left:50%;top:.14em;width:.22em;height:.22em;margin-left:-.11em;border-radius:50%;background:#1a0e08}
+.logo .k::after{content:"";position:absolute;left:50%;top:.27em;width:.18em;height:.34em;margin-left:-.09em;background:#1a0e08;clip-path:polygon(30% 0,70% 0,100% 100%,0 100%)}
+.tag{font:700 clamp(14px,2vw,18px) var(--type);color:#e9d8b6;text-align:center;max-width:560px;margin:10px 0 3vh}
+#doors{display:flex;gap:clamp(12px,3vw,34px);row-gap:96px;flex-wrap:wrap;justify-content:center;margin-top:24px}
+.door{width:clamp(150px,22vw,200px);aspect-ratio:5/9;position:relative;border:none;cursor:pointer;padding:0;background:none;font:inherit;color:inherit;transition:transform .15s}
+.door:hover{transform:translateY(-4px)}
+.door .slab{position:absolute;inset:0;border-radius:10px 10px 4px 4px;border:4px solid #120a07;box-shadow:0 0 0 7px #d8c7a3,0 0 0 10px #120a07,0 14px 30px rgba(0,0,0,.6);overflow:hidden}
+.door .slab::before,.door .slab::after{content:"";position:absolute;left:12%;right:12%;border:3px solid rgba(0,0,0,.28);border-radius:4px;box-shadow:inset 2px 2px 0 rgba(255,255,255,.12)}
+.door .slab::before{top:7%;height:33%}.door .slab::after{bottom:7%;height:40%}
+.d1 .slab{background:linear-gradient(90deg,#6e3f1f,#8a5228 45%,#6e3f1f)}
+.d2 .slab{background:linear-gradient(90deg,#2e4f72,#3f6f9e 45%,#2e4f72)}
+.d3 .slab{background:linear-gradient(90deg,#4b3b2d,#6b5440 45%,#4b3b2d)}
+.door .plate{position:absolute;left:50%;top:-30px;transform:translateX(-50%);background:linear-gradient(#f3c870,#b07a25);color:#2a1a08;border:2px solid #000;border-radius:6px;padding:2px 10px;font:900 13px var(--ui);white-space:nowrap;box-shadow:0 2px 0 #000}
+.door .kh{position:absolute;left:50%;top:50%;width:24%;aspect-ratio:1/2;transform:translate(-50%,-30%);background:linear-gradient(#f3c870,#a8741f);border-radius:8px;border:2px solid #3a2408}
+.door .kh::before{content:"";position:absolute;left:50%;top:16%;width:44%;aspect-ratio:1;transform:translateX(-50%);border-radius:50%;background:#140b07}
+.door .kh::after{content:"";position:absolute;left:50%;top:34%;width:34%;height:36%;transform:translateX(-50%);background:#140b07;clip-path:polygon(30% 0,70% 0,100% 100%,0 100%)}
+.door:hover .kh::before,.door:hover .kh::after{background:#ffd884;box-shadow:0 0 12px #ffd884}
+.door .lbl{position:absolute;left:0;right:0;bottom:-58px;text-align:center;font:900 17px var(--ui);color:var(--cream);line-height:1.15}
+.door .lbl small{display:block;font:700 13px var(--type);color:#c9b18b}
+#homeLinks{margin-top:84px;display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+/* result */
+#result{background:none;pointer-events:none;align-items:flex-end;justify-content:flex-end}
+#result .card{pointer-events:auto;width:min(400px,100%);max-height:72%;}
+#result.min .card{display:none}
+#resMin{pointer-events:auto;position:absolute;right:14px;bottom:14px}
+.big-ans{font:400 34px/1 var(--big);color:var(--ink);text-transform:capitalize;margin:2px 0 6px}
+.fact{font:400 14px/1.35 var(--type);color:#3c2a1e;background:#efe0c0;border-radius:10px;padding:8px 10px;margin:8px 0}
+.credit{font:700 12px var(--ui);color:#6b5642}
+.credit a{color:#6b3c12}
+.share{font:700 15px/1.3 var(--type);background:#21140f;color:#f6ead2;border-radius:10px;padding:8px 10px;white-space:pre;margin:8px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.count{font:800 13px var(--ui);color:#6b5642;margin-top:8px}
+/* stats */
+.sgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;margin:6px 0 12px}
+.sgrid b{display:block;font:400 30px var(--big)}
+.sgrid span{font:800 11px var(--ui);text-transform:uppercase;color:#6b5642}
+.dist{display:grid;grid-template-columns:18px 1fr;gap:4px 8px;align-items:center;font:900 14px var(--ui)}
+.dist i{display:block;background:#6b5642;color:#fff;font-style:normal;text-align:right;padding:2px 7px;border-radius:5px;min-width:24px}
+.dist i.me{background:var(--green)}
+/* cabinet */
+#cabinet .card{width:min(980px,100%);height:100%;background:#3b2419;color:var(--cream);border-color:#000}
+#cabinet h2{color:var(--brass)}
+.shelf{margin:12px 0 4px}
+.shelf h3{font:900 15px var(--ui);margin:0 0 6px;color:#f3d79c;display:flex;justify-content:space-between}
+.items{display:flex;gap:8px;overflow-x:auto;padding:8px;background:linear-gradient(#2a170f,#2a170f 82%,#6b4325 82%,#4b2c18);border-radius:8px;border:2px solid #000}
+.it{flex:0 0 auto;width:92px;text-align:center;font:800 11px/1.1 var(--ui);color:#f6ead2}
+.it .fr{width:92px;height:72px;border:4px solid #c9973c;border-radius:4px;background:#160c07 center/cover no-repeat;box-shadow:0 3px 0 #000;margin-bottom:3px}
+.it.lock .fr{border-color:#4d3426;display:grid;place-items:center;color:#5e4434;font:900 26px var(--big)}
+.it.lock{color:#7c6150}
+.skins{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 10px}
+.skin{width:100px;border:3px solid #000;border-radius:10px;background:#2a170f;color:var(--cream);font:800 12px/1.15 var(--ui);padding:6px;cursor:pointer;text-align:center}
+.skin canvas{width:100%;aspect-ratio:5/8;display:block;border-radius:6px;margin-bottom:4px}
+.skin.on{outline:3px solid var(--brass)}
+.skin.locked{opacity:.55;cursor:default}
+/* help */
+.steps{margin:6px 0;padding-left:20px}
+.steps li{margin:5px 0;font-weight:700}
+.legend{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0}
+.legend span{display:flex;align-items:center;gap:5px;font:800 13px var(--ui)}
+.legend .pip{transform:scale(.8)}
+.toggle{display:flex;align-items:center;gap:8px;font:800 14px var(--ui);margin:8px 0;cursor:pointer}
+.toggle input{width:20px;height:20px}
+/* endless hud */
+#hud{position:absolute;left:12px;top:10px;display:flex;gap:8px;z-index:4;pointer-events:none}
+.chip{background:rgba(20,11,7,.82);border:2px solid #000;border-radius:10px;padding:4px 10px;font:900 14px var(--ui);color:var(--cream)}
+.chip b{color:var(--brass)}
+.candle{display:inline-block;width:9px;height:18px;margin:0 2px -3px;background:linear-gradient(#fff4d6,#e9d3a3);border-radius:2px;position:relative}
+.candle::before{content:"";position:absolute;left:1px;top:-9px;width:7px;height:9px;border-radius:50% 50% 40% 40%;background:radial-gradient(#fff6b0,#ff9d2e);}
+.candle.out{background:#6b5a48}.candle.out::before{display:none}
+@media (max-width:640px){
+  #dockRow{flex-wrap:wrap;gap:6px}
+  #say{flex-basis:100%;order:3;min-height:2.4em;font-size:14px}
+  .pip{width:22px;height:30px}
+  .ib{width:31px;height:31px;font-size:15px}
+  .ib svg{width:17px;height:17px}
+  .icons{gap:4px}
+  #bar{gap:6px;padding:7px 8px}
+  #crumb{font-size:19px}
+  #crumb small{display:none}
+  #doors{gap:10px;flex-wrap:nowrap}
+  .door{width:29vw}
+  .door .lbl{font-size:13px;bottom:-62px}
+  .door .lbl small{font-size:11px}
+  .door .plate{font-size:11px;padding:1px 6px;top:-26px}
+  .door .slab{box-shadow:0 0 0 4px #d8c7a3,0 0 0 6px #120a07,0 10px 20px rgba(0,0,0,.6)}
+  .home{font-size:12px;padding:4px 8px}
+  #result .card{max-height:56%}
+  .btn{font-size:15px;padding:8px 12px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <a class="home" href="index.html">&larr; Kai.fun</a>
+    <div id="crumb" title="Back to the hallway">KEYHOLE<small id="crumbSub"></small></div>
+    <div class="icons">
+      <button class="ib" id="bCab" title="The Cabinet" aria-label="The Cabinet"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M11 6h2M11 12h2M11 18h2"/></svg></button>
+      <button class="ib" id="bStats" title="Stats" aria-label="Stats"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-7"/></svg></button>
+      <button class="ib" id="bHelp" title="How to play" aria-label="How to play">?</button>
+      <button class="ib" id="bSnd" title="Sound" aria-label="Sound"><svg viewBox="0 0 24 24" id="sndIco"></svg></button>
+    </div>
+  </header>
+  <main id="view">
+    <canvas id="cv"></canvas>
+    <div id="hud" hidden><span class="chip">Door <b id="hDoor">1</b></span><span class="chip" id="hCandles"></span><span class="chip">Score <b id="hScore">0</b></span></div>
+    <div id="loading" hidden></div>
+    <div id="toast"></div>
+
+    <div class="ov" id="home">
+      <div id="homeIn">
+        <div class="logo" aria-label="Keyhole"><span>K</span><span>E</span><span>Y</span><span class="k"></span><span>H</span><span>O</span><span>L</span><span>E</span></div>
+        <div class="tag">There is something behind the door. There is always something behind the door. Peek as little as you can, then say what it is.</div>
+        <div id="doors">
+          <button class="door d1" id="goDaily"><div class="slab"></div><div class="plate" id="dailyPlate">No. 1</div><div class="kh"></div><div class="lbl">Today's Door<small id="dailyNote">new every day</small></div></button>
+          <button class="door d2" id="goEndless"><div class="slab"></div><div class="plate">&infin;</div><div class="kh"></div><div class="lbl">Endless Corridor<small id="endlessNote">as many doors as you like</small></div></button>
+          <button class="door d3" id="goCab"><div class="slab"></div><div class="plate">Cabinet</div><div class="kh"></div><div class="lbl">The Cabinet<small id="cabNote">0 found</small></div></button>
+        </div>
+        <div id="homeLinks"><button class="btn ghost small" id="homeHelp">How to play</button><button class="btn ghost small" id="homeStats">Stats</button></div>
+      </div>
+    </div>
+
+    <div class="ov" id="result" hidden>
+      <button class="btn small" id="resMin" hidden>Show result</button>
+      <div class="card">
+        <button class="x-close" id="resHide" title="Look at the photo">&#8600;</button>
+        <div id="resHead" style="font:900 15px var(--ui);color:#6b5642"></div>
+        <div class="big-ans" id="resAns"></div>
+        <div class="fact" id="resFact">Asking Wikipedia about it...</div>
+        <div class="credit" id="resCredit"></div>
+        <div id="resBody"></div>
+      </div>
+    </div>
+
+    <div class="ov" id="stats" hidden><div class="card"><button class="x-close" data-close>&times;</button><div id="statsBody"></div></div></div>
+    <div class="ov" id="cabinet" hidden><div class="card"><button class="x-close" data-close>&times;</button><div id="cabBody"></div></div></div>
+    <div class="ov" id="help" hidden><div class="card"><button class="x-close" data-close>&times;</button>
+      <h2>How to play</h2>
+      <p>Something is behind the door. You get <b>6 moves</b> to work out what.</p>
+      <ol class="steps">
+        <li><b>Peek:</b> click (or tap twice) anywhere on the door to drill a keyhole there and see that bit of the room. Every peek is a move, and every peek is a little bigger than the last.</li>
+        <li><b>Guess:</b> type what you think it is. A wrong guess is a move too. Words nobody has heard of are free.</li>
+        <li><b>Hint:</b> costs a move. The first tells you what kind of thing it is, the second gives the first letter.</li>
+      </ol>
+      <div class="legend"><span><i class="pip p"><span></span></i> peek</span><span><i class="pip x"><span></span></i> wrong guess</span><span><i class="pip h"><span></span></i> hint</span><span><i class="pip g"><span></span></i> got it</span></div>
+      <p><span style="color:#b8601a">Warm</span> means you guessed the same kind of thing. <span style="color:#b03366">Close</span> means part of your answer is right.</p>
+      <p>Today's Door is the same for everyone and changes at midnight. The Endless Corridor never runs out: keep opening doors until your three candles go out.</p>
+      <p>Every object you identify goes in <b>The Cabinet</b>, and filling it unlocks new doors. The photos come live from Wikipedia and Wikimedia Commons.</p>
+      <label class="toggle"><input type="checkbox" id="optTiny"> Tiny keyhole (hard mode: smaller peeks, no hints)</label>
+      <div class="row"><button class="btn go" data-close>Got it</button></div>
+    </div></div>
+  </main>
+  <footer id="dock">
+    <div id="dockRow"><div id="pips"></div><div id="say"></div><div id="tools"><button class="btn small ghost" id="hintBtn">Hint</button></div></div>
+    <form id="guessForm" autocomplete="off"><input id="guess" maxlength="40" placeholder="What's behind the door?" aria-label="Your guess" enterkeyhint="go"><button class="btn go" id="guessBtn">Guess</button></form>
+  </footer>
+</div>
+<script>
+var K_CATS=["Fruit and veg", "Food", "Kitchen", "Tools and gadgets", "Music", "Sport and games", "Vehicles", "Clothes and things you carry", "Around the house", "Tech", "Toys", "Animals", "Nature", "Desk and paper", "Odds and ends"];
+var K_HINTS=["it's a fruit or a vegetable", "it's something you eat", "it lives in a kitchen", "it's a tool or a gadget", "it makes music (or at least noise)", "it's for sport or games", "it gets you places", "you wear it or carry it", "it's something around the house", "it's tech, old or new", "it's a toy", "it's an animal", "it's from nature", "it lives on a desk", "it's an odd one, hard to file"];
+var K_POOL="apple||0|Apple|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Pink_lady_and_cross_section.jpg/1280px-Pink_lady_and_cross_section.jpg\nstrawberry||0|Strawberry|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Garden_strawberry_%28Fragaria_%C3%97_ananassa%29_single2.jpg/1280px-Garden_strawberry_%28Fragaria_%C3%97_ananassa%29_single2.jpg\npineapple||0|Pineapple|C:7/74/%E0%B4%95%E0%B5%88%E0%B4%A4%E0%B4%9A%E0%B5%8D%E0%B4%9A%E0%B4%95%E0%B5%8D%E0%B4%95.jpg\nwatermelon||0|Watermelon|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Taiwan_2009_Tainan_City_Organic_Farm_Watermelon_FRD_7962.jpg/1280px-Taiwan_2009_Tainan_City_Organic_Farm_Watermelon_FRD_7962.jpg\norange||0|Orange (fruit)|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/Oranges_-_whole-halved-segment.jpg/1280px-Oranges_-_whole-halved-segment.jpg\ngrape|grapes|0|Grape|https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Grapes%2C_Rostov-on-Don%2C_Russia.jpg/1280px-Grapes%2C_Rostov-on-Don%2C_Russia.jpg\ncherry|cherries|0|Cherry|C:f/f6/Cherry_season_%2848216568227%29.jpg\navocado||0|Avocado|https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/Persea_americana_fruit_2.JPG/1280px-Persea_americana_fruit_2.JPG\nmango||0|Mango|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Mangos_-_single_and_halved.jpg/1280px-Mangos_-_single_and_halved.jpg\npear||0|Pear|C:c/cf/Pears.jpg\npomegranate||0|Pomegranate|https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Pomegranate_Juice_%282019%29.jpg/1280px-Pomegranate_Juice_%282019%29.jpg\nblueberry|blueberries|0|Blueberry|C:1/15/Blueberries.jpg\nraspberry|raspberries|0|Raspberry|https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Raspberries_%28Rubus_idaeus%29.jpg/1280px-Raspberries_%28Rubus_idaeus%29.jpg\ndragon fruit|pitahaya|0|Dragon fruit|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Pitaya_cross_section_ed2.jpg/1280px-Pitaya_cross_section_ed2.jpg\nlime||0|Lime (fruit)|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Lime_Blossom.jpg/1280px-Lime_Blossom.jpg\ncarrot||0|Carrot|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Vegetable-Carrot-Bundle-wStalks.jpg/1280px-Vegetable-Carrot-Bundle-wStalks.jpg\nbroccoli||0|Broccoli|https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Broccoli_and_cross_section_edit.jpg/1280px-Broccoli_and_cross_section_edit.jpg\ncauliflower||0|Cauliflower|https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/Chou-fleur_02.jpg/1280px-Chou-fleur_02.jpg\ntomato||0|Tomato|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Tomato_je.jpg/1280px-Tomato_je.jpg\npotato||0|Potato|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Patates.jpg/1280px-Patates.jpg\nonion||0|Onion|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Mixed_onions.jpg/1280px-Mixed_onions.jpg\ncucumber||0|Cucumber|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/96/ARS_cucumber.jpg/1280px-ARS_cucumber.jpg\nbell pepper|pepper,capsicum,sweet pepper|0|Bell pepper|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Green-Yellow-Red-Pepper-2009.jpg/1280px-Green-Yellow-Red-Pepper-2009.jpg\nchili pepper|chilli,chile,hot pepper,chili|0|Chili pepper|https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/Madame_Jeanette_and_other_chillies.jpg/1280px-Madame_Jeanette_and_other_chillies.jpg\neggplant|aubergine|0|Eggplant|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/76/Solanum_melongena_24_08_2012_%281%29.JPG/1280px-Solanum_melongena_24_08_2012_%281%29.JPG\npumpkin||0|Pumpkin|https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/FrenchMarketPumpkinsB.jpg/1280px-FrenchMarketPumpkinsB.jpg\ncabbage||0|Cabbage|https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/Cabbage_and_cross_section_on_white.jpg/1280px-Cabbage_and_cross_section_on_white.jpg\nartichoke||0|Artichoke|https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Artichoke_J1.jpg/1280px-Artichoke_J1.jpg\npea|peas|0|Pea|C:b/bc/Doperwt_rijserwt_peulen_Pisum_sativum.jpg\nradish||0|Radish|https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Radish_3371103037_4ab07db0bf_o.jpg/1280px-Radish_3371103037_4ab07db0bf_o.jpg\nbeetroot|beet|0|Beetroot|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Detroitdarkredbeets.png/1280px-Detroitdarkredbeets.png\ncelery||0|Celery|https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Celery_1.jpg/1280px-Celery_1.jpg\nbrussels sprout|brussel sprout,sprouts|0|Brussels sprout|https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Brussels_sprout_closeup.jpg/1280px-Brussels_sprout_closeup.jpg\nolive|olives|0|Olive|C:8/84/Olivesfromjordan.jpg\nwalnut|walnuts|0|Walnut|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Walnuts_-_whole_and_open_with_halved_kernel.jpg/1280px-Walnuts_-_whole_and_open_with_halved_kernel.jpg\nalmond|almonds|0|Almond|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Almonds_-_in_shell%2C_shell_cracked_open%2C_shelled%2C_blanched.jpg/1280px-Almonds_-_in_shell%2C_shell_cracked_open%2C_shelled%2C_blanched.jpg\ndurian||0|Durian|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/Durian_in_black.jpg/1280px-Durian_in_black.jpg\nlychee|litchi|0|Lychee|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/Litchi_chinensis_fruits.JPG/1280px-Litchi_chinensis_fruits.JPG\nstarfruit|carambola,star fruit|0|Carambola|https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Averrhoa_carambola_ARS_k5735-7.jpg/1280px-Averrhoa_carambola_ARS_k5735-7.jpg\npassion fruit|passionfruit|0|Passion fruit (fruit)|https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/Passion_fruits_-_whole_and_halved.jpg/1280px-Passion_fruits_-_whole_and_halved.jpg\npizza||1|Pizza|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Pizza-3007395.jpg/1280px-Pizza-3007395.jpg\nhamburger|burger,cheeseburger|1|Hamburger|https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/RedDot_Burger.jpg/1280px-RedDot_Burger.jpg\nhot dog|hotdog|1|Hot dog|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/Hot_dog_with_mustard.png/1280px-Hot_dog_with_mustard.png\nsushi||1|Sushi|https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Sushi_platter.jpg/1280px-Sushi_platter.jpg\ntaco||1|Taco|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/001_Tacos_de_carnitas%2C_carne_asada_y_al_pastor.jpg/1280px-001_Tacos_de_carnitas%2C_carne_asada_y_al_pastor.jpg\ndoughnut|donut|1|Doughnut|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Glazed-Donut.jpg/1280px-Glazed-Donut.jpg\ncroissant||1|Croissant|C:2/2a/Croissant-Petr_Kratochvil.jpg\npretzel||1|Pretzel|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/BrezelnSalz02_%28cropped%29.JPG/1280px-BrezelnSalz02_%28cropped%29.JPG\nbagel||1|Bagel|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Bagel_with_sesame_3.jpg/1280px-Bagel_with_sesame_3.jpg\npancake|pancakes|1|Pancake|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Foodiesfeed.com_pouring-honey-on-pancakes-with-walnuts.jpg/1280px-Foodiesfeed.com_pouring-honey-on-pancakes-with-walnuts.jpg\nwaffle||1|Waffle|https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Waffles_with_Strawberries.jpg/1280px-Waffles_with_Strawberries.jpg\ncupcake||1|Cupcake|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Cupcakes%2C_chocolate_and_strawberry_flavour.jpg/1280px-Cupcakes%2C_chocolate_and_strawberry_flavour.jpg\nmuffin||1|Muffin|https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/NCI_Visuals_Food_Muffins.jpg/1280px-NCI_Visuals_Food_Muffins.jpg\ncookie|biscuit|1|Chocolate chip cookie|C:b/b4/Choco_chip_cookie.png\nice cream cone|ice cream|1|Ice cream cone|C:d/da/Strawberry_ice_cream_cone_%285076899310%29.jpg\npopcorn||1|Popcorn|https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/Popcorn_-_Studio_-_2011.jpg/1280px-Popcorn_-_Studio_-_2011.jpg\nfrench fries|fries,chips|1|French fries|C:8/83/French_Fries.JPG\nsandwich||1|Sandwich|https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Bacon%2C_lettuce%2C_tomato%2C_and_avocado.jpg/1280px-Bacon%2C_lettuce%2C_tomato%2C_and_avocado.jpg\nspaghetti|pasta|1|Spaghetti|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/Spaghettoni.jpg/1280px-Spaghettoni.jpg\ndumpling|dumplings|1|Dumpling|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/HK_SYP_%E8%A5%BF%E7%87%9F%E7%9B%A4_Sai_Ying_Pun_Kwan_Yick_Building_%E5%90%8D%E6%98%9F%E6%B5%B7%E9%AE%AE%E9%85%92%E5%AE%B6_Star_Seafood_Restaurant_food_%E5%90%9E%E9%BA%B5_Wonton_dim_sum_October_2020_SS2_01.jpg/1280px-HK_SYP_%E8%A5%BF%E7%87%9F%E7%9B%A4_Sai_Ying_Pun_Kwan_Yick_Building_%E5%90%8D%E6%98%9F%E6%B5%B7%E9%AE%AE%E9%85%92%E5%AE%B6_Star_Seafood_Restaurant_food_%E5%90%9E%E9%BA%B5_Wonton_dim_sum_October_2020_SS2_01.jpg\nburrito||1|Burrito|C:6/60/Burrito.JPG\nfried egg|egg|1|Fried egg|https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/Fried_Egg_2.jpg/1280px-Fried_Egg_2.jpg\nbaguette|french bread|1|Baguette|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/86/Baguettes%2C_Paris%2C_France_-_panoramio.jpg/1280px-Baguettes%2C_Paris%2C_France_-_panoramio.jpg\nmacaron|macarons|1|Macaron|https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/VanillaMacaron.jpg/1280px-VanillaMacaron.jpg\nchurro|churros|1|Churro|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Chocolate_con_churros_%2827343655726%29.jpg/1280px-Chocolate_con_churros_%2827343655726%29.jpg\nlollipop||1|Lollipop|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/Farbenfrohe_Lollipops%2C_Austria.jpg/1280px-Farbenfrohe_Lollipops%2C_Austria.jpg\nchocolate bar|chocolate|1|Chocolate bar|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Green_and_Black%27s_dark_chocolate_bar_2.jpg/1280px-Green_and_Black%27s_dark_chocolate_bar_2.jpg\ncotton candy|candy floss,fairy floss|1|Cotton candy|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Cotton_candy_%CE%9C%CE%B1%CE%BB%CE%BB%CE%AF_%CF%84%CE%B7%CF%82_%CE%B3%CF%81%CE%B9%CE%AC%CF%82.JPG/1280px-Cotton_candy_%CE%9C%CE%B1%CE%BB%CE%BB%CE%AF_%CF%84%CE%B7%CF%82_%CE%B3%CF%81%CE%B9%CE%AC%CF%82.JPG\ngummy bear|gummy bears|1|Gummy bear|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Oursons_g%C3%A9latine_march%C3%A9_Rouffignac.jpg/1280px-Oursons_g%C3%A9latine_march%C3%A9_Rouffignac.jpg\ncandy cane||1|Candy cane|https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Candy-Cane-Classic.jpg/1280px-Candy-Cane-Classic.jpg\nmarshmallow|marshmallows|1|Marshmallow|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/White_Marshmallows.jpg/1280px-White_Marshmallows.jpg\nnachos||1|Nachos|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/87/Nachos-cheese.jpg/1280px-Nachos-cheese.jpg\nhoney||1|Honey|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Runny_hunny.jpg/1280px-Runny_hunny.jpg\nice pop|popsicle,ice lolly|1|Ice pop|https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Cucumber%2C_elderflower_and_mint_ice_pop_from_Nicepops_%2818159920902%29.jpg/1280px-Cucumber%2C_elderflower_and_mint_ice_pop_from_Nicepops_%2818159920902%29.jpg\ncinnamon roll|cinnamon bun|1|Cinnamon roll|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Cinnamon_roll_in_Stockholm.jpg/1280px-Cinnamon_roll_in_Stockholm.jpg\nbacon||1|Bacon|C:3/31/Made20bacon.png\nramen|noodles|1|Ramen|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Shoyu_Ramen%EF%BC%88Tokyo_Ramen%EF%BC%89_-_01.jpg/1280px-Shoyu_Ramen%EF%BC%88Tokyo_Ramen%EF%BC%89_-_01.jpg\njelly bean|jelly beans|1|Jelly bean|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/JellyBellyPile.JPG/1280px-JellyBellyPile.JPG\nomelette|omelet|1|Omelette|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/FoodOmelete.jpg/1280px-FoodOmelete.jpg\nmilkshake||1|Milkshake|https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Strawberry_milk_shake_%28cropped%29.jpg/1280px-Strawberry_milk_shake_%28cropped%29.jpg\npie||1|Pie|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Top_down_view_of_peach_pie_%28722379748%29.jpg/1280px-Top_down_view_of_peach_pie_%28722379748%29.jpg\npickle|gherkin|1|Pickled cucumber|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Pickle.jpg/1280px-Pickle.jpg\nfortune cookie||1|Fortune cookie|https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/Fortune_cookies.jpg/1280px-Fortune_cookies.jpg\nonigiri|rice ball|1|Onigiri|C:4/43/%E5%B0%8F%E6%96%99%E7%90%86%E3%83%90%E3%83%AB%E3%81%95%E3%81%8F%E3%82%89_%E7%89%B9%E8%A3%BD%E3%81%8A%E3%81%AB%E3%81%8E%E3%82%8A.jpg\ngingerbread man|gingerbread|1|Gingerbread man|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Gingerbread_men.jpg/1280px-Gingerbread_men.jpg\nteapot||2|Teapot|C:4/44/Black_tea_pot_cropped.jpg\nkettle||2|Kettle|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Bernadotte_Wasserkessel.jpg/1280px-Bernadotte_Wasserkessel.jpg\nfrying pan|pan,skillet|2|Frying pan|C:5/5c/Pfanne_%28Edelstahl%29.jpg\nwhisk||2|Whisk|C:8/85/Schneebesen1.JPG\ncolander|strainer,sieve|2|Colander|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/Ge%C3%ABmailleerd_vergiet_-_INDUS_V08877.jpg/1280px-Ge%C3%ABmailleerd_vergiet_-_INDUS_V08877.jpg\ngrater|cheese grater|2|Grater|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Kuechenreibe_%28fcm%29.jpg/1280px-Kuechenreibe_%28fcm%29.jpg\ntoaster||2|Toaster|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Consumer_Reports_-_Hamilton_Beach_Digital_toaster.tiff/lossless-page1-960px-Consumer_Reports_-_Hamilton_Beach_Digital_toaster.tiff.png\nmicrowave oven|microwave|2|Microwave oven|https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/Panasonic_NN-SD69LS_20220410.jpg/1280px-Panasonic_NN-SD69LS_20220410.jpg\nrefrigerator|fridge|2|Refrigerator|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Open_refrigerator_with_food_at_night.jpg/1280px-Open_refrigerator_with_food_at_night.jpg\nfork||2|Fork|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Assorted_forks.jpg/1280px-Assorted_forks.jpg\nspoon||2|Spoon|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/Soup_Spoon.jpg/1280px-Soup_Spoon.jpg\nladle||2|Ladle (spoon)|C:2/28/Greek_-_Ladle_-_Walters_57909.jpg\nmug|cup,coffee mug|2|Mug|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Mug_of_Tea.JPG/1280px-Mug_of_Tea.JPG\nwine glass|glass|2|Wine glass|C:2/22/Twisted_stem_glass.JPG\nteacup|cup|2|Teacup|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/Five_Piece_Tea_Service_with_Chrysanthemum_Design_LACMA_M.2006.132.10a-i.jpg/1280px-Five_Piece_Tea_Service_with_Chrysanthemum_Design_LACMA_M.2006.132.10a-i.jpg\nsalt shaker|pepper shaker,salt and pepper|2|Salt and pepper shakers|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Salt%2C_sugar_and_pepper_shakers.jpg/1280px-Salt%2C_sugar_and_pepper_shakers.jpg\ncorkscrew||2|Corkscrew|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/Corkscrews_December_2014-1.jpg/1280px-Corkscrews_December_2014-1.jpg\ncan opener|tin opener|2|Can opener|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Kitchen-Modern-Can-Opener.jpg/1280px-Kitchen-Modern-Can-Opener.jpg\nmortar and pestle|pestle,mortar|2|Mortar and pestle|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/af/White-Mortar-and-Pestle.jpg/1280px-White-Mortar-and-Pestle.jpg\nwaffle iron||2|Waffle iron|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Un_appareil_%C3%A9lectrique_%C3%A0_gaufres_en_France_en_d%C3%A9cembre_2021.jpg/1280px-Un_appareil_%C3%A9lectrique_%C3%A0_gaufres_en_France_en_d%C3%A9cembre_2021.jpg\nfrench press|cafetiere|2|French press|https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/French_press_2020.jpg/1280px-French_press_2020.jpg\npressure cooker||2|Pressure cooker|https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/Pressure_cooker.jpg/1280px-Pressure_cooker.jpg\nwok||2|Wok|C:b/ba/Wok_cooking.jpg\ncutting board|chopping board|2|Cutting board|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Chopping_Board.jpg/1280px-Chopping_Board.jpg\nkitchen knife|knife,chef's knife|2|Kitchen knife|C:8/8f/Cucina_012.jpg\ntongs||2|Tongs|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Kitchen-tongs.png/1280px-Kitchen-tongs.png\nmason jar|jar|2|Mason jar|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/PreservedFood1.jpg/1280px-PreservedFood1.jpg\nmoka pot||2|Moka pot|C:4/4f/Moka_Express_Bialetti.png\ntoothpick||2|Toothpick|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3a/Holzzahnstocher.jpg/1280px-Holzzahnstocher.jpg\ncookie cutter||2|Cookie cutter|https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Keks_ausstechen.jpg/1280px-Keks_ausstechen.jpg\nhammer||3|Hammer|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/IKEA_hammer_%28cropped%29.jpg/1280px-IKEA_hammer_%28cropped%29.jpg\nscrewdriver||3|Screwdriver|https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Screw_Driver_display.jpg/1280px-Screw_Driver_display.jpg\nwrench|spanner|3|Wrench|https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Gedore_No._7_combination_wrenches_6%E2%80%9319_mm.jpg/1280px-Gedore_No._7_combination_wrenches_6%E2%80%9319_mm.jpg\nhand saw|saw|3|Hand saw|C:9/93/Pily_platnice.jpg\naxe|ax|3|Axe|https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Felling_axe.jpg/1280px-Felling_axe.jpg\nshovel|spade|3|Shovel|C:7/7f/Skovl.jpg\nwheelbarrow||3|Wheelbarrow|https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/2008-07-15_Construction_wheelbarrow_at_Duke.jpg/1280px-2008-07-15_Construction_wheelbarrow_at_Duke.jpg\ntape measure|measuring tape|3|Tape measure|C:0/03/Tape_Measure_25%27_Klein_Tools.jpg\npaintbrush|brush|3|Paintbrush|C:3/39/Paintbrushes.jpg\npaint roller|roller|3|Paint roller|C:b/b2/Farbroller.jpg\nchainsaw||3|Chainsaw|https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Chainsaw.JPG/1280px-Chainsaw.JPG\nspirit level|level|3|Spirit level|C:b/ba/DetalleNivelDeBurbuja.jpg\npadlock|lock|3|Padlock|C:4/48/Padlock_kl%C3%B3dka_ubt.JPG\nanvil||3|Anvil|https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/2011-09-17._%D0%9A%D1%83%D0%B7%D0%BD%D0%B5%D1%87%D0%BD%D1%8B%D0%B9_%D1%84%D0%B5%D1%81%D1%82%D0%B8%D0%B2%D0%B0%D0%BB%D1%8C_%D0%B2_%D0%94%D0%BE%D0%BD%D0%B5%D1%86%D0%BA%D0%B5_286.jpg/1280px-2011-09-17._%D0%9A%D1%83%D0%B7%D0%BD%D0%B5%D1%87%D0%BD%D1%8B%D0%B9_%D1%84%D0%B5%D1%81%D1%82%D0%B8%D0%B2%D0%B0%D0%BB%D1%8C_%D0%B2_%D0%94%D0%BE%D0%BD%D0%B5%D1%86%D0%BA%D0%B5_286.jpg\ngarden hose|hose|3|Garden hose|C:c/cd/Garden_hose.jpg\nwatering can||3|Watering can|https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/MetalwateringcansDec08.jpg/1280px-MetalwateringcansDec08.jpg\npickaxe|pick|3|Pickaxe|https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/Pickaxe.jpg/1280px-Pickaxe.jpg\ntrowel||3|Trowel|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Masons_trowel.jpg/1280px-Masons_trowel.jpg\nflashlight|torch|3|Flashlight|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/LED_Flashlights.jpg/1280px-LED_Flashlights.jpg\nlantern||3|Lantern|C:6/68/CNW_brakeman%27s_kerosene_lantern.JPG\ncandle||3|Candle|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/LA2_Skultuna_kontorsljusstake.jpg/1280px-LA2_Skultuna_kontorsljusstake.jpg\nmatch|matches,matchstick|3|Match|https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Friction_d%27une_allumette.jpg/1280px-Friction_d%27une_allumette.jpg\ncompass||3|Compass|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/2016_Busola.JPG/1280px-2016_Busola.JPG\nbinoculars||3|Binoculars|C:9/90/Binocular_with_8x_magnification_and_42_mm_lens_diameter.jpg\nmicroscope||3|Microscope|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Ukrainian_microscope_%28cropped%29.jpg/1280px-Ukrainian_microscope_%28cropped%29.jpg\nstethoscope||3|Stethoscope|C:d/d2/Stethoscope-2.png\nthermometer||3|Thermometer|C:5/57/Mercury_Thermometer.jpg\numbrella||3|Umbrella|C:8/87/M0354_000727-005_1.jpg\nmop||3|Mop|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Mop%2C_three_different_mop_handles.jpg/1280px-Mop%2C_three_different_mop_handles.jpg\nplunger||3|Plunger|https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Plopper.jpg/1280px-Plopper.jpg\nfire extinguisher||3|Fire extinguisher|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Wheeled_fire_extinguisher.jpg/1280px-Wheeled_fire_extinguisher.jpg\nrope||3|Rope|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Cordage_en_chanvre.jpg/1280px-Cordage_en_chanvre.jpg\nchain||3|Chain|C:b/bb/Broad_chain_closeup.jpg\nnail|nails|3|Nail (fastener)|https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Clou_127.jpg/1280px-Clou_127.jpg\nsafety pin||3|Safety pin|C:4/4d/Safety_Pin.jpg\npaper clip|paperclip|3|Paper clip|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Wanzijia.jpg/1280px-Wanzijia.jpg\nzipper|zip|3|Zipper|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Coil_plastic_and_metal_zippers.jpg/1280px-Coil_plastic_and_metal_zippers.jpg\nfunnel||3|Funnel|https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Kitchen_Funnel.jpg/1280px-Kitchen_Funnel.jpg\nsponge||3|Sponge (tool)|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/%C3%89ponge_type_3_%281%29.jpg/1280px-%C3%89ponge_type_3_%281%29.jpg\ntoothbrush||3|Toothbrush|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Toothbrush_20050716_004.jpg/1280px-Toothbrush_20050716_004.jpg\ncomb||3|Comb|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/Plastic_comb%2C_2015-06-07.jpg/1280px-Plastic_comb%2C_2015-06-07.jpg\nrazor||3|Safety razor|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Parker-76R_Safety_Razor.jpg/1280px-Parker-76R_Safety_Razor.jpg\nhair dryer|hairdryer,blow dryer|3|Hair dryer|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Hairdryer_20101109.jpg/1280px-Hairdryer_20101109.jpg\nscissors||3|Scissors|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Standard_household_scissors.jpg/1280px-Standard_household_scissors.jpg\nsandpaper||3|Sandpaper|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Schleifpapier_verschiedene_Sorten.jpg/1280px-Schleifpapier_verschiedene_Sorten.jpg\nduct tape||3|Duct tape|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Duct-tape.jpg/1280px-Duct-tape.jpg\nguitar||4|Guitar|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/GuitareClassique5.png/1280px-GuitareClassique5.png\nviolin|fiddle|4|Violin|C:1/1b/Violin_VL100.png\npiano||4|Piano|https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Steinway_Vienna_002.JPG/1280px-Steinway_Vienna_002.JPG\ntrumpet||4|Trumpet|https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/Yamaha_Trumpet_YTR-8335LA_crop.jpg/1280px-Yamaha_Trumpet_YTR-8335LA_crop.jpg\nsaxophone|sax|4|Saxophone|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Eight_saxophone_sizes_smaller.png/1280px-Eight_saxophone_sizes_smaller.png\nflute||4|Flute|C:4/4a/Shinobue_and_other_flutes-3.jpg\naccordion||4|Accordion|C:7/79/A_converter_free-bass_piano-accordion_and_a_Russian_bayan.jpg\nukulele||4|Ukulele|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Kumalae_ukulele_of_c._1910.webm/1280px-Kumalae_ukulele_of_c._1910.webm.jpg\ncello||4|Cello|C:5/5f/Cello_front_side.png\ntrombone||4|Trombone|https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/Yamaha_Tenor_trombone_YSL-891Z_%28re-crop%29.jpg/1280px-Yamaha_Tenor_trombone_YSL-891Z_%28re-crop%29.jpg\ntuba||4|Tuba|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Yamaha_Bass_tuba_YFB-822.tif/lossy-page1-500px-Yamaha_Bass_tuba_YFB-822.tif.jpg\nharmonica|mouth organ|4|Harmonica|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/16-hole_chrom_10-hole_diatonic.jpg/1280px-16-hole_chrom_10-hole_diatonic.jpg\nmaraca|maracas|4|Maraca|C:a/ac/Maracas.jpg\ntriangle||4|Triangle (musical instrument)|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/Triangle_001.jpg/1280px-Triangle_001.jpg\nfrench horn|horn|4|French horn|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Yamaha_Horn_YHR-667V.tif/lossy-page1-1280px-Yamaha_Horn_YHR-667V.tif.jpg\nclarinet||4|Clarinet|https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Leitner%2BKraus_410_320.png/1280px-Leitner%2BKraus_410_320.png\nmicrophone|mic|4|Microphone|https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Shure_mikrofon_55S.jpg/1280px-Shure_mikrofon_55S.jpg\nheadphones|headset|4|Headphones|https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/S%C5%82uchawki_referencyjne_K-701_firmy_AKG.jpg/1280px-S%C5%82uchawki_referencyjne_K-701_firmy_AKG.jpg\nmetronome||4|Metronome|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Metronome.webm/1280px-Metronome.webm.jpg\nsitar||4|Sitar|C:3/39/Sitar%2C_late_19th_Century.jpg\ngong||4|Gong|C:7/76/COLLECTIE_TROPENMUSEUM_Gong_hangend_in_een_standaard_onderdeel_van_gamelan_Semar_Pagulingan_TMnr_1340-13.jpg\nkazoo||4|Kazoo|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/2023_Kazoo_%281%29.jpg/1280px-2023_Kazoo_%281%29.jpg\nbongo drum|bongos|4|Bongo drum|C:7/73/Bongos_Meinl_HB100-NT.jpg\nvinyl record|record,lp,gramophone record,vinyl|4|Phonograph record|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Vinilos_distintos_tama%C3%B1os.jpg/1280px-Vinilos_distintos_tama%C3%B1os.jpg\nfootball|soccer ball,soccer|5|Ball (association football)|https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Adidas_Trionda_ball.jpg/1280px-Adidas_Trionda_ball.jpg\ntennis ball||5|Tennis ball|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Closeup_of_a_tennis_ball_%282%29.jpg/1280px-Closeup_of_a_tennis_ball_%282%29.jpg\nbaseball||5|Baseball (ball)|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Baseball-2.jpg/1280px-Baseball-2.jpg\ngolf ball||5|Golf ball|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Golfball.jpg/1280px-Golfball.jpg\nvolleyball||5|Volleyball (ball)|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Mikasa_VLS300_official_beach_volleyball.jpg/1280px-Mikasa_VLS300_official_beach_volleyball.jpg\nrugby ball||5|Rugby ball|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Lions_signed_ball.jpg/1280px-Lions_signed_ball.jpg\nshuttlecock|birdie|5|Shuttlecock|C:d/d0/Shuttlecocks_Yonex_Aerosensa_20.jpg\nsurfboard||5|Surfboard|https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/WaikikiSurfboards.JPG/1280px-WaikikiSurfboards.JPG\nhockey puck|puck|5|Hockey puck|https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Ice_hockey_puck_-_2.jpg/1280px-Ice_hockey_puck_-_2.jpg\nboxing glove|boxing gloves|5|Boxing glove|C:2/20/Sports_Model_John_Quinlan_Autographed_Muay_Thai_Boxing_Gloves.jpg\nbaseball bat|bat|5|Baseball bat|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Fourbats.jpg/1280px-Fourbats.jpg\ndumbbell|weight|5|Dumbbell|C:e/e3/TwoDumbbells.JPG\nfrisbee|flying disc|5|Frisbee|C:f/fa/Frisbee_090719.jpg\ndarts|dartboard,dart|5|Darts|https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Darts_in_a_dartboard.jpg/1280px-Darts_in_a_dartboard.jpg\nkite||5|Kite|C:9/96/Kitesflying.jpg\nboomerang||5|Boomerang|https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/%22Egyptian_boomerang%22_%283210654118%29.jpg/1280px-%22Egyptian_boomerang%22_%283210654118%29.jpg\nbicycle helmet|helmet|5|Bicycle helmet|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Bicycle_Helmet_0085.jpg/1280px-Bicycle_Helmet_0085.jpg\nroller skates||5|Roller skates|C:5/5d/Roller-skate.jpg\ntrampoline||5|Trampoline|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Hometrampoline.jpg/1280px-Hometrampoline.jpg\namerican football|football|5|Ball (gridiron football)|https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Football_signed_by_Gerald_R._Ford.jpg/1280px-Football_signed_by_Gerald_R._Ford.jpg\ncricket ball||5|Cricket ball|C:6/62/Cricket-ball-red-madeinaustralia.jpg\nwhistle||5|Whistle|C:5/57/Pea_Whistle.jpg\nbicycle|bike|6|Bicycle|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Left_side_of_Flying_Pigeon.jpg/1280px-Left_side_of_Flying_Pigeon.jpg\nmotorcycle|motorbike|6|Motorcycle|C:5/50/Istockphoto-114285168-612x612.jpg\ntractor||6|Tractor|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Ford_8N.jpg/1280px-Ford_8N.jpg\nsteam locomotive|train|6|Steam locomotive|https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Number_4468_Mallard_in_York.jpg/1280px-Number_4468_Mallard_in_York.jpg\nhelicopter||6|Helicopter|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/VH-SUF_Taking_Off.jpg/1280px-VH-SUF_Taking_Off.jpg\nairliner|airplane,plane,aeroplane,jet|6|Airliner|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/United_A320_N405UA_at_BOS_%2833787222465%29.jpg/1280px-United_A320_N405UA_at_BOS_%2833787222465%29.jpg\nhot air balloon|balloon|6|Hot air balloon|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/2006_Ojiya_balloon_festival_011.jpg/1280px-2006_Ojiya_balloon_festival_011.jpg\nsubmarine||6|Submarine|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/US_Navy_040730-N-1234E-002_PCU_Virginia_%28SSN_774%29_returns_to_the_General_Dynamics_Electric_Boat_shipyard.jpg/1280px-US_Navy_040730-N-1234E-002_PCU_Virginia_%28SSN_774%29_returns_to_the_General_Dynamics_Electric_Boat_shipyard.jpg\nfire engine|fire truck|6|Fire engine|https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/Dublin_Fire_Brigade_Pump_Ladder_D32.jpg/1280px-Dublin_Fire_Brigade_Pump_Ladder_D32.jpg\nambulance||6|Ambulance|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Stockholm%2C_ambulans%2C_2014%2C_21.jpg/1280px-Stockholm%2C_ambulans%2C_2014%2C_21.jpg\nforklift||6|Forklift|https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Forklift_Truck-no_lines.svg/1280px-Forklift_Truck-no_lines.svg.png\nexcavator|digger|6|Excavator|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Excavator_Postiguet_Beach_2.jpg/1280px-Excavator_Postiguet_Beach_2.jpg\nbulldozer||6|Bulldozer|https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/CatD9T.jpg/1280px-CatD9T.jpg\ntram|streetcar,trolley|6|Tram|https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Muzeum_MHD%2C_tramvaje_T3_8084_a_6149%2C_zep%C5%99edu.jpg/1280px-Muzeum_MHD%2C_tramvaje_T3_8084_a_6149%2C_zep%C5%99edu.jpg\ncanoe||6|Canoe|C:0/02/Morris-canoe-600.jpg\ngondola||6|Gondola|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Gondola_Ride.jpg/1280px-Gondola_Ride.jpg\ntricycle|trike|6|Tricycle|C:5/5b/TAYLORTRIKE.jpg\nmonster truck||6|Monster truck|C:e/ea/Superman_monster_truck.jpg\ngolf cart||6|Golf cart|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Yamaha_Drive_2_golf_car.jpg/1280px-Yamaha_Drive_2_golf_car.jpg\nsteamroller|road roller|6|Steamroller|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Ruston_Proctor_steam_roller_NMSCF_2019_14.JPG/1280px-Ruston_Proctor_steam_roller_NMSCF_2019_14.JPG\ndouble-decker bus|bus|6|Double-decker bus|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/Abellio_LT157_%28LTZ1157%29_Holborn_Viaduct_20.01.2024.jpg/1280px-Abellio_LT157_%28LTZ1157%29_Holborn_Viaduct_20.01.2024.jpg\nauto rickshaw|tuk tuk,rickshaw|6|Auto rickshaw|C:4/49/Bajaj_auto-rickshaw_in_Sri_Lanka.jpg\nhovercraft||6|Hovercraft|C:0/05/Formel1_hovercraft.jpg\njet ski|personal watercraft|6|Jet ski|https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Couple_of_teenagers_riding_a_jetski_splashing_on_the_Mekong_in_Laos.jpg/1280px-Couple_of_teenagers_riding_a_jetski_splashing_on_the_Mekong_in_Laos.jpg\nsnowmobile||6|Snowmobile|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/SnowmobilesYellowstone.jpg/1280px-SnowmobilesYellowstone.jpg\nshopping cart|trolley|6|Shopping cart|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Frau_mit_Einkaufswagen_%2837939692236%29.jpg/1280px-Frau_mit_Einkaufswagen_%2837939692236%29.jpg\nzamboni|ice resurfacer|6|Ice resurfacer|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Surfaceuse.jpg/1280px-Surfaceuse.jpg\ntop hat|hat|7|Top hat|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/1910_top_hat.jpg/1280px-1910_top_hat.jpg\ncowboy hat|hat,stetson|7|Cowboy hat|https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/Felthat.jpg/1280px-Felthat.jpg\ncrown||7|Crown|C:6/64/Saint_Edward%27s_Crown.jpg\nsneakers|trainers,shoes,running shoes|7|Sneakers|https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Air_Jordan_1_Banned.jpg/1280px-Air_Jordan_1_Banned.jpg\nhigh heels|heels,stiletto|7|High-heeled shoe|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/High-heeled_shoes_on_display_in_Huangpu%2C_Shanghai_%2820180211145140%29.jpg/1280px-High-heeled_shoes_on_display_in_Huangpu%2C_Shanghai_%2820180211145140%29.jpg\ncowboy boot|boots,boot|7|Cowboy boot|https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Cowboy_boots_cropped.png/1280px-Cowboy_boots_cropped.png\nsandal|sandals|7|Sandal|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/Men%27s_size_10_Sandals.jpg/1280px-Men%27s_size_10_Sandals.jpg\nflip-flops|flip flops,thongs|7|Flip-flops|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Flip_flops.jpg/1280px-Flip_flops.jpg\nsock|socks|7|Sock|C:4/42/HandKnittedWhiteLaceSock.jpg\nscarf||7|Scarf|C:9/90/100%25_Kaschmir_Wolle_vonk_kaschmirprodukte.de.jpg\nnecktie|tie|7|Necktie|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/Memphis_tie_1A.JPG/1280px-Memphis_tie_1A.JPG\nbow tie||7|Bow tie|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/Bow-tie-colour-isolated.jpg/1280px-Bow-tie-colour-isolated.jpg\nsunglasses|shades|7|Sunglasses|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Allef_Vinicius_2016-10-20_%28Unsplash%29_%28cropped%29.jpg/1280px-Allef_Vinicius_2016-10-20_%28Unsplash%29_%28cropped%29.jpg\nglasses|spectacles,eyeglasses|7|Glasses|https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/2023_Okulary_korekcyjne.jpg/1280px-2023_Okulary_korekcyjne.jpg\njeans|denim|7|Jeans|C:5/5a/Jeans.jpg\nt-shirt|tee,tshirt|7|T-shirt|C:0/03/Woman_in_a_V-Neck_T-Shirt.jpg\nhoodie|sweatshirt|7|Hoodie|https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/Marvin_Jones_2019_%28cropped%29.jpg/1280px-Marvin_Jones_2019_%28cropped%29.jpg\nraincoat||7|Raincoat|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/David_Julian_Kirchner_%28cropped%29.jpg/1280px-David_Julian_Kirchner_%28cropped%29.jpg\ntutu||7|Tutu (clothing)|C:0/08/Colourful_ballet_tutu.jpg\nwatch|wristwatch|7|Watch|https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/Rolex_Oyster_Perpetual_with_a_%22Jubliee%22_dial.jpg/1280px-Rolex_Oyster_Perpetual_with_a_%22Jubliee%22_dial.jpg\nring||7|Engagement ring|https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/Two_engagement_rings_1.jpg/1280px-Two_engagement_rings_1.jpg\nnecklace||7|Necklace|C:4/45/Necklace_%28drawing%29.jpg\nbackpack|rucksack|7|Backpack|https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/Rucksack1.jpg/1280px-Rucksack1.jpg\nhandbag|purse,bag|7|Handbag|https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Mi%27kmaq_porcupine_quill_purse_%2840412695490%29.jpg/1280px-Mi%27kmaq_porcupine_quill_purse_%2840412695490%29.jpg\nwallet||7|Wallet|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/WalletMpegMan.jpg/1280px-WalletMpegMan.jpg\nbelt||7|Belt (clothing)|https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/Germany_Belt-and-Buckle-02.jpg/1280px-Germany_Belt-and-Buckle-02.jpg\napron||7|Apron|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Preparing_the_Cake_%285285262061%29.jpg/1280px-Preparing_the_Cake_%285285262061%29.jpg\nmitten|mittens|7|Mitten|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/Southern_Sami_Mittens_Norway.JPG/1280px-Southern_Sami_Mittens_Norway.JPG\ntiara||7|Tiara|https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/%C3%89vrard_e_fr%C3%A9d%C3%A9ric_bapst%2C_diadema_della_duchessa_d%27anguoleme%2C_smeraldi%2C_diamanti%2C_oro_e_argento%2C_parigi_1819-20.jpg/1280px-%C3%89vrard_e_fr%C3%A9d%C3%A9ric_bapst%2C_diadema_della_duchessa_d%27anguoleme%2C_smeraldi%2C_diamanti%2C_oro_e_argento%2C_parigi_1819-20.jpg\nfedora|hat|7|Fedora|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/A_fedora_hat%2C_made_by_Borsalino.jpg/1280px-A_fedora_hat%2C_made_by_Borsalino.jpg\nbowler hat|hat,derby|7|Bowler hat|C:7/7e/Bowler_hat%2C_Vienna%2C_mid-20th_century.jpg\nwellington boot|wellies,rain boots,gumboots|7|Wellington boot|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/76/Sievi_Boots_%282%29.jpg/1280px-Sievi_Boots_%282%29.jpg\nclog|clogs|7|Clog|https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Klompen_%28Dutch_Clogs%29%2C_Wooden_Shoes_Museum_in_Drenthe.jpg/1280px-Klompen_%28Dutch_Clogs%29%2C_Wooden_Shoes_Museum_in_Drenthe.jpg\nbathrobe|robe,dressing gown|7|Bathrobe|C:3/3d/Lastminute.com_hotel_room_photo_shoot_-_51_Buckingham_Gate%2C_London.jpg\nchair||8|Chair|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Set_of_fourteen_side_chairs_MET_DP110780.jpg/1280px-Set_of_fourteen_side_chairs_MET_DP110780.jpg\ncouch|sofa,settee|8|Couch|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/2009-05-16_Main_office_lobby_at_Hampton_Forest_Apartments.jpg/1280px-2009-05-16_Main_office_lobby_at_Hampton_Forest_Apartments.jpg\nlava lamp||8|Lava lamp|https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Lava_lamps_%2816136876840%29.jpg/1280px-Lava_lamps_%2816136876840%29.jpg\nalarm clock|clock|8|Alarm clock|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/2010-07-20_Black_windup_alarm_clock_face.jpg/1280px-2010-07-20_Black_windup_alarm_clock_face.jpg\ncuckoo clock|clock|8|Cuckoo clock|C:f/fc/Du200613.png\nbathtub|bath,tub|8|Bathtub|https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Clawfoot_bathtub.jpg/1280px-Clawfoot_bathtub.jpg\ntoilet|loo|8|Toilet|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Toilet_photo.jpg/1280px-Toilet_photo.jpg\npillow|cushion|8|Pillow|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Pillows_on_a_hotel_bed.jpg/1280px-Pillows_on_a_hotel_bed.jpg\nvase||8|Vase|C:9/91/Portland_Vase_V%26A.jpg\nrocking chair|chair|8|Rocking chair|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Moravsk%C3%A1_galerie_02_-_Thonet-Mundus_k%C5%99eslo.jpg/1280px-Moravsk%C3%A1_galerie_02_-_Thonet-Mundus_k%C5%99eslo.jpg\nhammock||8|Hammock|https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/Hammock11.jpg/1280px-Hammock11.jpg\npiggy bank|money box|8|Piggy bank|C:e/e2/Sparschwein_Haspa02.jpg\nchandelier||8|Chandelier|https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d2/Versailles_Ch%C3%A2teau_de_Versailles_Innen_Grande_Galerie_05.jpg/1280px-Versailles_Ch%C3%A2teau_de_Versailles_Innen_Grande_Galerie_05.jpg\nfireplace||8|Fireplace|C:b/b3/Open_fireplace_with_icon.jpg\nradiator||8|Radiator|C:a/ad/Automobile_radiator.jpg\nceiling fan|fan|8|Ceiling fan|https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/Ventilatore_a_soffitto_%283%29.png/1280px-Ventilatore_a_soffitto_%283%29.png\nwashing machine|washer|8|Washing machine|C:e/ec/LG_%EB%93%9C%EB%9F%BC%EC%84%B8%ED%83%81%EA%B8%B0%EC%99%80_%EC%8B%9D%EA%B8%B0%EC%84%B8%EC%B2%99%EA%B8%B0%2C_%EC%98%81%EA%B5%AD%EC%84%9C_%EB%AC%BC%EC%82%AC%EC%9A%A9_%ED%9A%A8%EC%9C%A8_%EC%B5%9C%EC%9A%B0%EC%88%98_%EC%A0%9C%ED%92%88_%EC%88%98%EC%83%81.jpg\nvacuum cleaner|hoover,vacuum|8|Vacuum cleaner|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/Numatic_Henry_vacuum_cleaner_%283308986870%29_%28cropped%29.jpg/1280px-Numatic_Henry_vacuum_cleaner_%283308986870%29_%28cropped%29.jpg\nclothes iron|iron|8|Clothes iron|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Teal_and_white_electric_steam_iron_-_side_view.jpg/1280px-Teal_and_white_electric_steam_iron_-_side_view.jpg\ntypewriter||8|Typewriter|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/MEK_II-371.jpg/1280px-MEK_II-371.jpg\nglobe||8|Globe|https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/The_Great_Globe%2C_Guyot_Hall%2C_Princeton_University.jpg/1280px-The_Great_Globe%2C_Guyot_Hall%2C_Princeton_University.jpg\nhourglass|sand timer,egg timer|8|Hourglass|C:9/9e/Half-hour_sand_glass_MET_ES268.jpg\nlight bulb|lightbulb,bulb|8|Incandescent light bulb|C:b/b4/Gluehlampe_01_KMJ.png\nbunk bed|bed|8|Bunk bed|https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Bunk_bed.jpg/1280px-Bunk_bed.jpg\nbasket||8|Basket|https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/Baskets_in_Haikou_03.jpg/1280px-Baskets_in_Haikou_03.jpg\nclothespin|clothes peg,peg|8|Clothespin|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Clothes_pegs_2016-05-25_02.jpg/1280px-Clothes_pegs_2016-05-25_02.jpg\nwind chime|wind chimes|8|Wind chime|C:e/ec/Wchime.jpg\nfan||8|Fan (machine)|https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Hatari_18_inch_fan.jpg/1280px-Hatari_18_inch_fan.jpg\nfire hydrant||8|Fire hydrant|https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Downtown_Charlottesville_fire_hydrant.jpg/1280px-Downtown_Charlottesville_fire_hydrant.jpg\ntraffic cone|cone|8|Traffic cone|C:3/3d/Cones.jpg\nlawn mower|lawnmower,mower|8|Lawn mower|https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Lawn_Mowing_DVIDS119604.jpg/1280px-Lawn_Mowing_DVIDS119604.jpg\ngarden gnome|gnome|8|Garden gnome|https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/ML-W%C3%A4chter_%28cropped%29.JPG/1280px-ML-W%C3%A4chter_%28cropped%29.JPG\nsnow globe||8|Snow globe|C:f/f0/Santa_snow_globe.jpg\nmusic box||8|Music box|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Polyphon_Spieldose_%281%29.jpg/1280px-Polyphon_Spieldose_%281%29.jpg\njack-o'-lantern|pumpkin|8|Jack-o'-lantern|C:5/53/Balle-%C3%A0-leunettes_10.jpg\ndoorknob|door handle,knob|8|Door handle|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Paris_4e_H%C3%B4tel_Lambert_Heurtoir_313.jpg/1280px-Paris_4e_H%C3%B4tel_Lambert_Heurtoir_313.jpg\nbean bag chair|beanbag|8|Bean bag chair|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Zanotta_Sacco_chair_with_houndstooth_upholstery.jpg/1280px-Zanotta_Sacco_chair_with_houndstooth_upholstery.jpg\ntoilet paper|toilet roll,loo roll|8|Toilet paper|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Toiletpapier_%28Gobran111%29.jpg/1280px-Toiletpapier_%28Gobran111%29.jpg\nsoap||8|Soap|C:9/9b/Handmade_soap_cropped_and_simplified.jpg\nrubber duck|rubber ducky|8|Rubber duck|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Rubber_duckies_So_many_ducks.jpg/1280px-Rubber_duckies_So_many_ducks.jpg\nrussian doll|matryoshka,nesting dolls,babushka doll|8|Matryoshka doll|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Russian-Matroshka.jpg/1280px-Russian-Matroshka.jpg\nteddy bear|teddy|8|Teddy bear|C:d/d8/Teddy_bear_early_1900s_-_Smithsonian_Museum_of_Natural_History.jpg\nbird feeder||8|Bird feeder|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/Blue_jay_%28Cyanocitta_cristata%29_on_bird_feeder.jpg/1280px-Blue_jay_%28Cyanocitta_cristata%29_on_bird_feeder.jpg\nlampshade||8|Lampshade|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Lampshades.jpg/1280px-Lampshades.jpg\ncomputer mouse|mouse|9|Computer mouse|C:2/22/3-Tasten-Maus_Microsoft.jpg\ntelevision|tv,television set|9|Television|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Cptvdisplay.jpg/1280px-Cptvdisplay.jpg\nfloppy disk|floppy,diskette|9|Floppy disk|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Floppy_disk_2009_G1.jpg/1280px-Floppy_disk_2009_G1.jpg\ncassette tape|cassette,tape|9|Cassette tape|https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/Compactcassette.jpg/1280px-Compactcassette.jpg\ngamepad|game controller,controller|9|Gamepad|https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/Nintendo-Switch-Pro-Controller-FL.jpg/1280px-Nintendo-Switch-Pro-Controller-FL.jpg\nremote control|remote|9|Remote control|https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Nuon-N2000-Remote-Control.jpg/1280px-Nuon-N2000-Remote-Control.jpg\ncalculator||9|Calculator|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cf/Casio_calculator_JS-20WK_in_201901_002.jpg/1280px-Casio_calculator_JS-20WK_in_201901_002.jpg\nusb flash drive|usb stick,flash drive,memory stick,thumb drive|9|USB flash drive|https://thumb.wikimedia.org/wikipedia/commons/thumb/1/17/SanDisk-Cruzer-USB-4GB-ThumbDrive.jpg/1280px-SanDisk-Cruzer-USB-4GB-ThumbDrive.jpg\nloudspeaker|speaker|9|Loudspeaker|C:0/0e/Electrodynamic-loudspeaker.png\nrotary phone|telephone,phone|9|Rotary dial|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Rotarydial.JPG/1280px-Rotarydial.JPG\npayphone|phone booth,telephone box|9|Payphone|C:6/65/At%26tPhone.JPG\nwalkie-talkie|radio|9|Walkie-talkie|C:b/bd/Recreational_Walkie_Talkies.jpg\nvending machine||9|Vending machine|C:e/ea/CandiesVendingMachine1952.jpg\narcade cabinet|arcade machine|9|Arcade cabinet|https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/Fliperama.jpg/1280px-Fliperama.jpg\npinball|pinball machine|9|Pinball|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/A_rebuilt_Terminator_2_pinball_machine_by_Wayne_Patrick_Finn_Melbourne_Australia._38.jpg/1280px-A_rebuilt_Terminator_2_pinball_machine_by_Wayne_Patrick_Finn_Melbourne_Australia._38.jpg\ntraffic light|traffic lights,stoplight|9|Traffic light|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Modern_British_LED_Traffic_Light.jpg/1280px-Modern_British_LED_Traffic_Light.jpg\nparking meter||9|Parking meter|C:6/6f/Parking_Meter_Front.JPG\nwindmill||9|Windmill|https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/DK_Fanoe_Windmill01.JPG/1280px-DK_Fanoe_Windmill01.JPG\nwind turbine||9|Wind turbine|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Windmills_D1-D4_%28Thornton_Bank%29.jpg/1280px-Windmills_D1-D4_%28Thornton_Bank%29.jpg\nsolar panel|solar panels|9|Solar panel|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/Dji_fly_20230602_13826_PM_27_1719032149374_photo_optimized.jpg/1280px-Dji_fly_20230602_13826_PM_27_1719032149374_photo_optimized.jpg\nescalator||9|Escalator|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/Metro_Centrum_Nauki_Kopernik_Schody-AB.jpg/1280px-Metro_Centrum_Nauki_Kopernik_Schody-AB.jpg\ntransistor radio|radio|9|Transistor radio|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Emerson_Model_888_Pioneer_8-Transistor_AM_Radio%2C_Made_in_the_USA%2C_Circa_1958_%2821973868670%29.jpg/1280px-Emerson_Model_888_Pioneer_8-Transistor_AM_Radio%2C_Made_in_the_USA%2C_Circa_1958_%2821973868670%29.jpg\nled||9|Light-emitting diode|C:c/cb/RBG-LED.jpg\ncircuit board|pcb,motherboard|9|Printed circuit board|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/SEG_DVD_430_-_Printed_circuit_board-4276.jpg/1280px-SEG_DVD_430_-_Printed_circuit_board-4276.jpg\ncamera|slr,dslr|9|Single-lens reflex camera|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/Exa_Iwan_Nazwizko.png/1280px-Exa_Iwan_Nazwizko.png\nfax|fax machine|9|Fax|C:f/f5/Samsung_SF-3100_Inkjet_Fax_Machine.jpg\nrubik's cube|puzzle cube,cube,rubiks cube|10|Rubik's Cube|C:6/61/Rubiks_cube_solved.jpg\nyo-yo|yoyo|10|Yo-yo|https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Yo-Yo-Plastic-Toy-Green.jpg/1280px-Yo-Yo-Plastic-Toy-Green.jpg\nmarbles|marble|10|Marble (toy)|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Marble_collector_-_Flickr_-_smkybear.jpg/1280px-Marble_collector_-_Flickr_-_smkybear.jpg\njigsaw puzzle|puzzle|10|Jigsaw puzzle|https://thumb.wikimedia.org/wikipedia/commons/thumb/6/66/Jigsaw_puzzle_01_by_Scouten.jpg/1280px-Jigsaw_puzzle_01_by_Scouten.jpg\ndice|die|10|Dice|C:1/1c/6sided_dice_%28cropped%29.jpg\nplaying card|cards,card|10|Playing card|https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/AcetoFive.JPG/1280px-AcetoFive.JPG\nchess piece|chess|10|Chess piece|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Chess_pieces_close_up.jpg/1280px-Chess_pieces_close_up.jpg\ndominoes|domino|10|Dominoes|C:a/ae/Dominospiel.JPG\nballoon||10|Balloon|C:5/50/Congrats_bqt.jpg\nsoap bubble|bubble,bubbles|10|Soap bubble|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Reflection_in_a_soap_bubble_edit.jpg/1280px-Reflection_in_a_soap_bubble_edit.jpg\nrocking horse||10|Rocking horse|C:c/c7/The_Childrens_Museum_of_Indianapolis_-_Rocking_Horse.jpg\njack-in-the-box||10|Jack-in-the-box|https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Duveltje_in_doosje%2C_houten_doosje_met_klepdeksel%2C_met_man_met_hoge_hoed_op_springveer%2C_springt_tevoorschijn_als_de_deksel_ontgrendeld_wordt%2C_objectnr_30270.JPG/1280px-Duveltje_in_doosje%2C_houten_doosje_met_klepdeksel%2C_met_man_met_hoge_hoed_op_springveer%2C_springt_tevoorschijn_als_de_deksel_ontgrendeld_wordt%2C_objectnr_30270.JPG\nkaleidoscope||10|Kaleidoscope|C:f/f9/Kaleidoscope_tube_1.jpg\npinwheel|windmill|10|Pinwheel (toy)|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Green_pinwheel.jpg/1280px-Green_pinwheel.jpg\npiñata|pinata|10|Piñata|C:6/66/PI%C3%91ATA.jpg\nsnowman||10|Snowman|https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Snowman_in_Indiana_2014.jpg/1280px-Snowman_in_Indiana_2014.jpg\npaper plane|paper airplane,paper aeroplane|10|Paper plane|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Papierflieger_--_2021_--_7215.jpg/1280px-Papierflieger_--_2021_--_7215.jpg\norigami crane|paper crane,crane,origami|10|Orizuru|https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Cranes_made_by_Origami_paper.jpg/1280px-Cranes_made_by_Origami_paper.jpg\ndreidel||10|Dreidel|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/Colorful_dreidels2.JPG/1280px-Colorful_dreidels2.JPG\nwhoopee cushion||10|Whoopee cushion|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Whoopee_cushion.jpg/1280px-Whoopee_cushion.jpg\nbubble wrap||10|Bubble wrap|https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Bubble_Wrap.jpg/1280px-Bubble_Wrap.jpg\nfidget spinner|spinner|10|Fidget spinner|https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/Fidget_spinner_red%2C_cropped.jpg/1280px-Fidget_spinner_red%2C_cropped.jpg\nslinky||10|Slinky|https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/2006-02-04_Metal_spiral.jpg/1280px-2006-02-04_Metal_spiral.jpg\ntoy soldier||10|Toy soldier|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/Toy_Soldiers_British_Coldstream_Guards.jpg/1280px-Toy_Soldiers_British_Coldstream_Guards.jpg\nkendama||10|Kendama|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Kendama_toy.jpg/1280px-Kendama_toy.jpg\nzebra||11|Zebra|C:9/96/Plains_Zebra_Equus_quagga_cropped.jpg\ngiraffe||11|Giraffe|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/Giraffe_Mikumi_National_Park.jpg/1280px-Giraffe_Mikumi_National_Park.jpg\ntiger||11|Tiger|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Bengal_tiger_%28Panthera_tigris_tigris%29_female_3_crop.jpg/1280px-Bengal_tiger_%28Panthera_tigris_tigris%29_female_3_crop.jpg\nleopard||11|Leopard|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/African_leopard_male_%28cropped%29.jpg/1280px-African_leopard_male_%28cropped%29.jpg\npeacock|peafowl,peahen|11|Peafowl|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/Peacock_Plumage.jpg/1280px-Peacock_Plumage.jpg\nflamingo||11|Flamingo|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Flamingos_Laguna_Colorada.jpg/1280px-Flamingos_Laguna_Colorada.jpg\npenguin||11|Penguin|https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/South_Shetland-2016-Deception_Island%E2%80%93Chinstrap_penguin_%28Pygoscelis_antarctica%29_04.jpg/1280px-South_Shetland-2016-Deception_Island%E2%80%93Chinstrap_penguin_%28Pygoscelis_antarctica%29_04.jpg\npanda|giant panda|11|Giant panda|https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0f/Grosser_Panda.JPG/1280px-Grosser_Panda.JPG\nelephant||11|Elephant|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/African_Bush_Elephant.jpg/1280px-African_Bush_Elephant.jpg\noctopus||11|Octopus|https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Octopus2.jpg/1280px-Octopus2.jpg\njellyfish||11|Jellyfish|C:4/44/Jelly_cc11.jpg\nstarfish|sea star|11|Starfish|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Starfish_montage.png/1280px-Starfish_montage.png\nhedgehog||11|Hedgehog|C:7/72/Igel.JPG\nporcupine||11|Porcupine|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Erethizon_dorsatum_-_Prince_Rupert.jpg/1280px-Erethizon_dorsatum_-_Prince_Rupert.jpg\nowl||11|Owl|https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Bubo_bubo_sibiricus_-_01.JPG/1280px-Bubo_bubo_sibiricus_-_01.JPG\nparrot|macaw|11|Scarlet macaw|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Scarlet_macaw_%28Ara_macao_cyanopterus%29_Copan.jpg/1280px-Scarlet_macaw_%28Ara_macao_cyanopterus%29_Copan.jpg\ntoucan||11|Toucan|C:e/e7/Toucans_%28Ramphastidae%29.jpg\nchameleon||11|Chameleon|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Panther_Chameleon_738367_%28cropped%29.jpg/1280px-Panther_Chameleon_738367_%28cropped%29.jpg\nsnail||11|Snail|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Snail.jpg/1280px-Snail.jpg\nladybug|ladybird|11|Coccinellidae|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Coccinella-septempunctata-15-fws.jpg/1280px-Coccinella-septempunctata-15-fws.jpg\nbutterfly|monarch|11|Monarch butterfly|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Monarch_Butterfly_Danaus_plexippus_Male_2664px.jpg/1280px-Monarch_Butterfly_Danaus_plexippus_Male_2664px.jpg\ncrab||11|Crab|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Cancer_pagurus.jpg/1280px-Cancer_pagurus.jpg\nlobster||11|Lobster|https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/KreeftbijDenOsse.jpg/1280px-KreeftbijDenOsse.jpg\nseahorse|sea horse|11|Seahorse|https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/Hippocampus_hippocampus_%28on_Ascophyllum_nodosum%29.jpg/1280px-Hippocampus_hippocampus_%28on_Ascophyllum_nodosum%29.jpg\nturtle|sea turtle|11|Sea turtle|https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Chelonia_mydas_is_going_for_the_air_edit.jpg/1280px-Chelonia_mydas_is_going_for_the_air_edit.jpg\ntortoise||11|Tortoise|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/A._gigantea_Aldabra_Giant_Tortoise.jpg/1280px-A._gigantea_Aldabra_Giant_Tortoise.jpg\nkoala||11|Koala|C:4/49/Koala_climbing_tree.jpg\nkangaroo||11|Kangaroo|https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Forester_kangaroo_%28Macropus_giganteus_tasmaniensis%29_juvenile_hopping_Esk_Valley.jpg/1280px-Forester_kangaroo_%28Macropus_giganteus_tasmaniensis%29_juvenile_hopping_Esk_Valley.jpg\nsloth||11|Sloth|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Bicho-pregui%C3%A7a_3.jpg/1280px-Bicho-pregui%C3%A7a_3.jpg\ngoldfish|fish|11|Goldfish|https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Gold_fish1.jpg/1280px-Gold_fish1.jpg\ncrocodile|croc,alligator|11|Crocodile|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Nile_crocodile_head.jpg/1280px-Nile_crocodile_head.jpg\nhippopotamus|hippo|11|Hippopotamus|https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/Portrait_Hippopotamus_in_the_water.jpg/1280px-Portrait_Hippopotamus_in_the_water.jpg\nrhinoceros|rhino|11|Rhinoceros|https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/081_White_rhinoceros_%28male%29_in_the_Kalahari_Desert_of_Namibia_Photo_by_Giles_Laurent.jpg/1280px-081_White_rhinoceros_%28male%29_in_the_Kalahari_Desert_of_Namibia_Photo_by_Giles_Laurent.jpg\ncamel|dromedary|11|Dromedary|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Camelus_dromedarius_in_Nuweiba.jpg/1280px-Camelus_dromedarius_in_Nuweiba.jpg\nllama||11|Llama|https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Llamas%2C_Vernagt-Stausee%2C_Italy.jpg/1280px-Llamas%2C_Vernagt-Stausee%2C_Italy.jpg\nsheep|lamb|11|Sheep|https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Flock_of_sheep.jpg/1280px-Flock_of_sheep.jpg\npig||11|Pig|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/Pig_farm_Vampula_1.jpg/1280px-Pig_farm_Vampula_1.jpg\nchicken|hen,rooster|11|Chicken|C:8/84/Male_and_female_chicken_sitting_together.jpg\nduck|mallard|11|Mallard|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Anas_platyrhynchos_male_female_quadrat.jpg/1280px-Anas_platyrhynchos_male_female_quadrat.jpg\nswan||11|Mute swan|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/CygneVaires.jpg/1280px-CygneVaires.jpg\npelican||11|Pelican|https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/Pelikan_Walvis_Bay.jpg/1280px-Pelikan_Walvis_Bay.jpg\ntarantula|spider|11|Tarantula|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Brachypelma_vagans_p1.jpg/1280px-Brachypelma_vagans_p1.jpg\nant||11|Ant|https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/Red_Ant_-_March_2025.jpg/1280px-Red_Ant_-_March_2025.jpg\ndragonfly||11|Dragonfly|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Red_grasshawk_%28Neurothemis_fluctuans%29_male_Phuket_2.jpg/1280px-Red_grasshawk_%28Neurothemis_fluctuans%29_male_Phuket_2.jpg\nshark|great white|11|Great white shark|C:5/56/White_shark.jpg\ndolphin||11|Common bottlenose dolphin|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/Tursiops_truncatus_01-cropped.jpg/1280px-Tursiops_truncatus_01-cropped.jpg\npolar bear||11|Polar bear|C:6/66/Polar_Bear_-_Alaska_%28cropped%29.jpg\nraccoon||11|Raccoon|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/Raccoon_in_Central_Park_%2835264%29.jpg/1280px-Raccoon_in_Central_Park_%2835264%29.jpg\nfox||11|Red fox|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Portrait_of_a_red_fox_in_Rautas_fj%C3%A4llurskog_%284%C3%973%29.jpg/1280px-Portrait_of_a_red_fox_in_Rautas_fj%C3%A4llurskog_%284%C3%973%29.jpg\nsquirrel||11|Red squirrel|https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Squirrel_posing.jpg/1280px-Squirrel_posing.jpg\nhamster||11|Golden hamster|https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Golden_hamster_front_1.jpg/1280px-Golden_hamster_front_1.jpg\naxolotl||11|Axolotl|https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Axolotl_ganz.jpg/1280px-Axolotl_ganz.jpg\nplatypus||11|Platypus|https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Duck-billed_platypus_%28Ornithorhynchus_anatinus%29_Scottsdale.jpg/1280px-Duck-billed_platypus_%28Ornithorhynchus_anatinus%29_Scottsdale.jpg\narmadillo||11|Armadillo|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Nine-banded_Armadillo.jpg/1280px-Nine-banded_Armadillo.jpg\nmeerkat||11|Meerkat|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/Meerkat_%28Suricata_suricatta%29_Tswalu.jpg/1280px-Meerkat_%28Suricata_suricatta%29_Tswalu.jpg\nred panda||11|Red panda|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Red_Panda_%2824986761703%29.jpg/1280px-Red_Panda_%2824986761703%29.jpg\nlion||11|Lion|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/020_The_lion_king_Snyggve_in_the_Serengeti_National_Park_Photo_by_Giles_Laurent.jpg/1280px-020_The_lion_king_Snyggve_in_the_Serengeti_National_Park_Photo_by_Giles_Laurent.jpg\nmoose|elk|11|Moose|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/Alaska_moose.jpg/1280px-Alaska_moose.jpg\nostrich||11|Common ostrich|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/Struthio_camelus_-_Etosha_2014_%283%29.jpg/1280px-Struthio_camelus_-_Etosha_2014_%283%29.jpg\neagle||11|Bald eagle|https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/Bald_eagle_about_to_fly_in_Alaska_%282016%29.jpg/1280px-Bald_eagle_about_to_fly_in_Alaska_%282016%29.jpg\ncow|cattle,bull|11|Cattle|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Cow_%28Fleckvieh_breed%29_Oeschinensee_Slaunger_2009-07-07.jpg/1280px-Cow_%28Fleckvieh_breed%29_Oeschinensee_Slaunger_2009-07-07.jpg\nhorse|pony|11|Horse|C:d/de/Nokota_Horses_cropped.jpg\ndonkey||11|Donkey|C:1/1a/Donkey_in_Clovelly%2C_North_Devon%2C_England.jpg\ngoat||11|Goat|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Hausziege_04.jpg/1280px-Hausziege_04.jpg\nmandarin duck|duck|11|Mandarin duck|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Pair_of_mandarin_ducks.jpg/1280px-Pair_of_mandarin_ducks.jpg\nclownfish|clown fish|11|Clownfish|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Amphiprion_ocellaris_%28Clown_anemonefish%29_by_Nick_Hobgood.jpg/1280px-Amphiprion_ocellaris_%28Clown_anemonefish%29_by_Nick_Hobgood.jpg\ncapybara||11|Capybara|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Capybaracropped.jpg/1280px-Capybaracropped.jpg\nnarwhal||11|Narwhal|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/%D0%9D%D0%B0%D1%80%D0%B2%D0%B0%D0%BB_%D0%B2_%D1%80%D0%BE%D1%81%D1%81%D0%B8%D0%B9%D1%81%D0%BA%D0%BE%D0%B9_%D0%90%D1%80%D0%BA%D1%82%D0%B8%D0%BA%D0%B5.jpg/1280px-%D0%9D%D0%B0%D1%80%D0%B2%D0%B0%D0%BB_%D0%B2_%D1%80%D0%BE%D1%81%D1%81%D0%B8%D0%B9%D1%81%D0%BA%D0%BE%D0%B9_%D0%90%D1%80%D0%BA%D1%82%D0%B8%D0%BA%D0%B5.jpg\nwalrus||11|Walrus|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/87/Walrus_in_the_Russian_Arctic_National_Park%2C_Novaya_Zemlya_2015-2.jpg/1280px-Walrus_in_the_Russian_Arctic_National_Park%2C_Novaya_Zemlya_2015-2.jpg\nhermit crab|crab|11|Hermit crab|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Calliactis_and_Dardanus_001.JPG/1280px-Calliactis_and_Dardanus_001.JPG\ncaterpillar||11|Caterpillar|https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/Chenille_de_Grand_porte_queue_%28macaon%29.jpg/1280px-Chenille_de_Grand_porte_queue_%28macaon%29.jpg\nsunflower||12|Helianthus|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/Sunflower_sky_backdrop.jpg/1280px-Sunflower_sky_backdrop.jpg\nrose||12|Rose|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Rosa_rubiginosa_1.jpg/1280px-Rosa_rubiginosa_1.jpg\ntulip||12|Tulip|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/%D7%A6%D7%91%D7%A2%D7%95%D7%A0%D7%99%D7%9D.JPG/1280px-%D7%A6%D7%91%D7%A2%D7%95%D7%A0%D7%99%D7%9D.JPG\ndandelion||12|Taraxacum|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/DandelionFlower.jpg/1280px-DandelionFlower.jpg\npine cone|pinecone,cone|12|Cone (botany)|https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/Pinus_coulteri_MHNT_Cone.jpg/1280px-Pinus_coulteri_MHNT_Cone.jpg\nacorn||12|Acorn|https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Quercus_robur_acorn_-_Keila.jpg/1280px-Quercus_robur_acorn_-_Keila.jpg\nrainbow||12|Rainbow|https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/Double-alaskan-rainbow.jpg/1280px-Double-alaskan-rainbow.jpg\nsnowflake||12|Snowflake|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Snowflake_%28lumehelves%29.jpg/1280px-Snowflake_%28lumehelves%29.jpg\nvolcano||12|Volcano|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/Augustine_volcano_Jan_24_2006_-_Cyrus_Read.jpg/1280px-Augustine_volcano_Jan_24_2006_-_Cyrus_Read.jpg\niceberg||12|Iceberg|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Iceberg_in_the_Arctic_with_its_underside_exposed.jpg/1280px-Iceberg_in_the_Arctic_with_its_underside_exposed.jpg\nbird's nest|nest|12|Bird nest|C:6/64/Acrocephalus_arundinaceus_nest_%28cropped%29.jpg\nbonsai||12|Bonsai|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Bonsai%2C_Kenshin_Toge.jpg/1280px-Bonsai%2C_Kenshin_Toge.jpg\nvenus flytrap|flytrap|12|Venus flytrap|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Venus_Flytrap_showing_trigger_hairs.jpg/1280px-Venus_Flytrap_showing_trigger_hairs.jpg\nfour-leaf clover|clover,shamrock|12|Four-leaf clover|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Four-leaf_Clover_Trifolium_repens_2.jpg/1280px-Four-leaf_Clover_Trifolium_repens_2.jpg\ngeode||12|Geode|C:6/60/Geode_inside_outside.jpg\namethyst|crystal|12|Amethyst|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Amatista_Laye_2.jpg/1280px-Amatista_Laye_2.jpg\nhoneycomb||12|Honeycomb|C:f/f7/Honey_comb.jpg\nspider web|cobweb,web|12|Spider web|https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/A_classic_circular_form_spider%27s_web.jpg/1280px-A_classic_circular_form_spider%27s_web.jpg\nbamboo||12|Bamboo|C:f/f3/Bamboo_forest.jpg\ntoadstool|mushroom,fly agaric|12|Amanita muscaria|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Amanita_muscaria_Aberystwyth_2023.jpg/1280px-Amanita_muscaria_Aberystwyth_2023.jpg\npebble|stone,rock|12|Pebble|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/Pebble_Dash_%2815366562092%29.jpg/1280px-Pebble_Dash_%2815366562092%29.jpg\nlightning||12|Lightning|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/Port_and_lighthouse_overnight_storm_with_lightning_in_Port-la-Nouvelle.jpg/1280px-Port_and_lighthouse_overnight_storm_with_lightning_in_Port-la-Nouvelle.jpg\nsand dune|dune|12|Dune|https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/Dunas_de_Maspalomas.jpg/1280px-Dunas_de_Maspalomas.jpg\ncoral||12|Coral|https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Coral_Outcrop_Flynn_Reef.jpg/1280px-Coral_Outcrop_Flynn_Reef.jpg\ntree stump|stump|12|Tree stump|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Tree_stump1_30u06.JPG/1280px-Tree_stump1_30u06.JPG\npencil||13|Pencil|C:0/08/Pencils_hb.jpg\ncrayon|crayons|13|Crayon|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Crayones_cera.jpg/1280px-Crayones_cera.jpg\neraser|rubber|13|Eraser|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Office-pink-erasers.jpg/1280px-Office-pink-erasers.jpg\nstapler||13|Stapler|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/2017_Zszywacz_biurowy.jpg/1280px-2017_Zszywacz_biurowy.jpg\nfountain pen|pen|13|Fountain pen|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Fountain_pen_writing_%28literacy%29.jpg/1280px-Fountain_pen_writing_%28literacy%29.jpg\npencil sharpener|sharpener|13|Pencil sharpener|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8f/Sharpener_with_Pencil.jpg/1280px-Sharpener_with_Pencil.jpg\nquill|feather pen|13|Quill|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/%D7%A7%D7%9C%D7%A3%2C_%D7%A0%D7%95%D7%A6%D7%94_%D7%95%D7%93%D7%99%D7%95.jpg/1280px-%D7%A7%D7%9C%D7%A3%2C_%D7%A0%D7%95%D7%A6%D7%94_%D7%95%D7%93%D7%99%D7%95.jpg\nbriefcase||13|Briefcase|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Briefcase-photo.jpg/1280px-Briefcase-photo.jpg\nclipboard||13|Clipboard|https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Wood-clipboard.jpg/1280px-Wood-clipboard.jpg\nhole punch||13|Hole punch|C:e/e6/3_perforators.jpg\nadhesive tape|sticky tape,tape,sellotape|13|Adhesive tape|https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/Adhesive_tapes_clear.JPG/1280px-Adhesive_tapes_clear.JPG\ndrawing pin|thumbtack,push pin|13|Drawing pin|C:0/05/RedPushPin_%28cropped%29.jpg\nrubber band|elastic band|13|Rubber band|C:2/24/Rubber_bands.jpg\nbook||13|Book|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Gutenberg_Bible%2C_Lenox_Copy%2C_New_York_Public_Library%2C_2009._Pic_01.jpg/1280px-Gutenberg_Bible%2C_Lenox_Copy%2C_New_York_Public_Library%2C_2009._Pic_01.jpg\ncalendar||13|Calendar|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/Kalender_Indonesia.jpg/1280px-Kalender_Indonesia.jpg\nrubber stamp|stamp|13|Rubber stamp|https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/Censored_stamp.jpg/1280px-Censored_stamp.jpg\nballpoint pen|pen,biro|13|Ballpoint pen|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/03-BICcristal2008-03-26.jpg/1280px-03-BICcristal2008-03-26.jpg\nanchor||14|Anchor|C:d/d1/Kotwica_SS_Pozna%C5%84.JPG\nlighthouse||14|Lighthouse|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Aerial_photograph_60D_2012_05_13_8760_DxO_retusche.jpg/1280px-Aerial_photograph_60D_2012_05_13_8760_DxO_retusche.jpg\nbow and arrow|bow,arrow|14|Bow and arrow|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Guinea_Fowl_Hunter_%2849109425873%29.jpg/1280px-Guinea_Fowl_Hunter_%2849109425873%29.jpg\ncannon||14|Cannon|https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/%28Saint-Lys%29_Fauconneau_de_1589.jpg/1280px-%28Saint-Lys%29_Fauconneau_de_1589.jpg\nsuit of armour|armor,armour,knight armor|14|Plate armour|https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Lossy-page1-2122px-H%C3%A4strustning_-_Livrustkammaren_-_72697_aaa.jpg/1280px-Lossy-page1-2122px-H%C3%A4strustning_-_Livrustkammaren_-_72697_aaa.jpg\ntotem pole||14|Totem pole|https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Totem_RMBC_1.jpg/1280px-Totem_RMBC_1.jpg\nscarecrow||14|Scarecrow|C:7/76/Kakashi2.jpg\nbarrel||14|Barrel|C:6/6c/Oak-wine-barrel-at-toneleria-nacional-chile.jpg\nhorseshoe||14|Horseshoe|C:f/f1/Horseshoe.jpg\nsaddle||14|Saddle|https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Saddle_with_shabrack_according_to_tradition_linked_with_Hetman_Miko%C5%82aj_Hieronim_Sieniawski.jpg/1280px-Saddle_with_shabrack_according_to_tradition_linked_with_Hetman_Miko%C5%82aj_Hieronim_Sieniawski.jpg\nthrone||14|Throne|https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Gamla_Stan%2C_S%C3%B6dermalm%2C_Stockholm%2C_Sweden_-_panoramio_%28225%29.jpg/1280px-Gamla_Stan%2C_S%C3%B6dermalm%2C_Stockholm%2C_Sweden_-_panoramio_%28225%29.jpg\nchristmas tree|tree|14|Christmas tree|https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/A1_Christmas_Tree_photo.jpg/1280px-A1_Christmas_Tree_photo.jpg\neaster egg|egg|14|Easter egg|https://thumb.wikimedia.org/wikipedia/commons/thumb/5/54/Bg-easter-eggs.jpg/1280px-Bg-easter-eggs.jpg\nfireworks|firework|14|Fireworks|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/New_Year%27s_Eve_on_Sydney_Harbour.jpg/1280px-New_Year%27s_Eve_on_Sydney_Harbour.jpg\nstained glass||14|Stained glass|https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Chartres_RosetteNord_121_DSC08241.jpg/1280px-Chartres_RosetteNord_121_DSC08241.jpg\ncoin|coins,money|14|Coin|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Kiloware.JPG/1280px-Kiloware.JPG\ncredit card|card|14|Credit card|https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Credit-cards.jpg/1280px-Credit-cards.jpg\nlifebuoy|life ring,life preserver|14|Lifebuoy|C:8/82/Ring_buoy_with_light.jpg\nbottle||14|Bottle|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/Bouteille.jpg/1280px-Bouteille.jpg\ntin can|can|14|Steel and tin cans|https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Empty_tin_can2009-01-19.jpg/1280px-Empty_tin_can2009-01-19.jpg\ncardboard box|box|14|Cardboard box|https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Box.agr.jpg/1280px-Box.agr.jpg\nbrick|bricks|14|Brick|https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Brick.jpg/1280px-Brick.jpg\ntire|tyre|14|Tire|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/Large_tyre.jpg/1280px-Large_tyre.jpg\nspace suit|spacesuit|14|Space suit|C:e/e3/Aldrin_Apollo_11_cropped.jpg\nrobot||14|Robot|C:0/05/HONDA_ASIMO.jpg\nmannequin|dummy|14|Mannequin|https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Holt_Renfrew_Mannequins.jpg/1280px-Holt_Renfrew_Mannequins.jpg\nbubble tea|boba|14|Bubble tea|C:a/a2/Bubble_Tea.png";
+var K_ORDER=[307,50,103,75,388,331,63,31,197,290,272,53,154,43,362,185,165,245,209,224,5,405,440,254,432,78,407,51,287,68,379,472,478,322,459,457,108,39,259,310,396,490,105,366,469,17,104,153,42,115,178,77,189,10,358,140,76,335,190,257,385,442,470,211,261,150,496,477,126,205,48,33,339,292,132,87,158,130,383,357,441,147,45,228,186,276,90,58,367,55,318,409,480,486,270,250,488,37,321,427,429,386,146,453,273,188,32,336,297,195,390,260,356,38,41,268,160,175,495,403,34,182,309,479,255,454,485,277,218,232,451,371,191,212,382,266,426,102,369,353,170,66,86,285,448,264,284,481,456,148,28,351,483,475,326,94,167,236,52,79,46,88,241,15,423,4,267,248,434,282,400,57,118,410,323,361,240,138,298,497,418,419,305,296,25,73,128,7,425,213,168,109,61,194,278,16,35,120,461,274,436,54,127,56,214,380,192,166,183,49,279,395,97,179,230,498,458,420,125,411,363,450,417,84,85,82,203,36,100,30,152,98,133,161,26,159,415,404,421,312,467,22,471,300,350,280,262,172,447,208,378,181,464,116,246,64,243,304,340,355,20,206,201,275,72,235,294,196,124,293,269,443,119,384,60,117,238,184,373,412,445,226,468,302,253,484,324,113,227,1,144,438,343,381,93,207,319,210,216,221,176,346,435,134,408,399,392,327,233,71,338,439,14,70,422,342,164,352,349,229,136,316,364,157,332,145,131,174,329,301,239,474,455,493,199,330,135,466,67,59,198,244,219,83,359,137,65,89,348,389,394,345,313,173,449,96,365,162,452,204,265,249,187,430,499,95,406,444,295,286,397,234,354,18,428,465,325,391,487,180,91,462,333,106,129,376,215,62,398,155,101,114,237,107,473,92,252,163,341,347,231,283,9,110,69,303,169,370,139,24,500,6,372,141,143,142,374,494,377,47,491,337,446,171,220,387,489,413,258,414,12,19,433,306,112,222,242,177,375,21,299,416,476,111,308,8,291,149,281,334,460,0,256,431,223,289,502,29,200,360,251,121,3,225,311,123,482,401,317,288,315,2,314,501,328,463,402,44,263,271,193,122,27,74,247,40,13,320,99,81,424,393,368,156,202,23,492,437,80,151,344,217,11];
+
+"use strict";
+// ===== KEYHOLE =====
+// Daily: one object per day, same for everyone. Endless Corridor: random doors until 3 candles go out.
+// Photos come live from Wikimedia Commons; facts come live from Wikipedia.
+var K = window.K = {};
+var $ = function (id) { return document.getElementById(id); };
+var MOVES = 6, EPOCH = Date.UTC(2026, 10, 29);  // Door No. 1 = 29 Nov 2026
+
+// ---------- pool ----------
+K.pool = K_POOL.split('\n').map(function (l, i) {
+  var f = l.split('|');
+  var img = f[4];
+  if (img.slice(0, 2) === 'T:') { var nm = img.slice(2).split('/').pop(); img = 'https://upload.wikimedia.org/wikipedia/commons/thumb/' + img.slice(2) + '/1280px-' + nm; }
+  else if (img.slice(0, 2) === 'C:') img = 'https://upload.wikimedia.org/wikipedia/commons/' + img.slice(2);
+  else if (img.slice(0, 2) === 'E:') img = 'https://upload.wikimedia.org/wikipedia/en/' + img.slice(2);
+  var it = { i: i, a: f[0], al: f[1] ? f[1].split(',') : [], c: +f[2], w: f[3], img: img };
+  it.keys = [it.a].concat(it.al, [f[3].replace(/\s*\(.*\)/, '')]).map(key);
+  return it;
+});
+function thumbOf(it) { return it.img.indexOf('/1280px-') > 0 ? it.img.replace('/1280px-', '/330px-') : it.img; }
+function fileOf(it) {
+  var m = it.img.match(/\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/]+)/);
+  return m ? decodeURIComponent(m[1]) : '';
+}
+
+// ---------- words ----------
+function norm(s) {
+  return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ').trim().replace(/^(a|an|the|some|my) /, '');
+}
+function sing(w) {
+  if (w.length < 4) return w;
+  if (/ies$/.test(w)) return w.slice(0, -3) + 'y';
+  if (/(ches|shes|sses|xes|zes|oes)$/.test(w)) return w.slice(0, -2);
+  if (/s$/.test(w) && !/(ss|us|is)$/.test(w)) return w.slice(0, -1);
+  return w;
+}
+function key(s) { var n = norm(s).split(' '); n[n.length - 1] = sing(n[n.length - 1]); return n.join(''); }
+function words(s) { return norm(s).split(' ').filter(function (w) { return w.length >= 3; }).map(sing); }
+function lev(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  var p = [], i, j;
+  for (j = 0; j <= b.length; j++) p[j] = j;
+  for (i = 1; i <= a.length; i++) {
+    var c = [i];
+    for (j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    p = c;
+  }
+  return p[b.length];
+}
+function matches(k, it) {
+  for (var i = 0; i < it.keys.length; i++) {
+    var kk = it.keys[i];
+    if (k === kk) return true;
+    if (kk.length >= 5 && lev(k, kk) <= (kk.length >= 9 ? 2 : 1)) return true;
+  }
+  return false;
+}
+function known(k) { return K.pool.filter(function (it) { return it.keys.indexOf(k) >= 0; }); }
+function article(w) { return /^[aeiou]/i.test(w) ? 'an' : 'a'; }
+
+// ---------- random ----------
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function today() { var d = new Date(); return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - EPOCH) / 864e5) + 1; }
+function dailyItem(n) { return K.pool[K_ORDER[((n - 1) % K_ORDER.length + K_ORDER.length) % K_ORDER.length]]; }
+
+// ---------- save ----------
+var SAVE_KEY = 'keyhole.v1';
+var S = (function () {
+  var d = {};
+  try { d = JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch (e) {}
+  d.days = d.days || {}; d.found = d.found || {}; d.seen = d.seen || [];
+  d.stats = d.stats || { played: 0, won: 0, streak: 0, max: 0, last: 0, dist: [0, 0, 0, 0, 0, 0] };
+  d.opt = d.opt || { mute: false, tiny: false, skin: 0 };
+  d.endless = d.endless || { best: 0, doors: 0 };
+  return d;
+})();
+K.S = S;
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+
+// ---------- sound ----------
+var AC = null;
+function ac() {
+  if (S.opt.mute) return null;
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+  if (AC.state === 'suspended') AC.resume();
+  return AC;
+}
+function tone(f, d, type, vol, slide, delay) {
+  var a = ac(); if (!a) return;
+  var t = a.currentTime + (delay || 0), o = a.createOscillator(), g = a.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + 0.05);
+}
+function noise(d, vol, hp, delay) {
+  var a = ac(); if (!a) return;
+  var t = a.currentTime + (delay || 0), n = a.createBuffer(1, Math.max(1, a.sampleRate * d | 0), a.sampleRate), ch = n.getChannelData(0);
+  for (var i = 0; i < ch.length; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / ch.length);
+  var s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = n; f.type = 'bandpass'; f.frequency.value = hp || 1200; g.gain.value = vol || 0.2;
+  s.connect(f); f.connect(g); g.connect(a.destination); s.start(t);
+}
+var SFX = {
+  peek: function () { noise(0.05, 0.25, 2500); tone(1650, 0.12, 'triangle', 0.08, 1500, 0.04); tone(2470, 0.18, 'sine', 0.05, 0, 0.06); },
+  knock: function () { tone(110, 0.16, 'sine', 0.35, 70); noise(0.06, 0.3, 300); tone(105, 0.16, 'sine', 0.3, 70, 0.17); noise(0.06, 0.25, 300, 0.17); },
+  hint: function () { noise(0.25, 0.12, 3500); tone(880, 0.15, 'sine', 0.06, 990, 0.05); },
+  win: function () { noise(0.7, 0.07, 500); tone(180, 0.7, 'sawtooth', 0.025, 120); [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.5, 'triangle', 0.1, 0, 0.25 + i * 0.09); }); },
+  lose: function () { noise(0.7, 0.07, 500); [392, 330, 262].forEach(function (f, i) { tone(f, 0.45, 'triangle', 0.09, 0, 0.2 + i * 0.16); }); },
+  click: function () { tone(660, 0.06, 'square', 0.04); },
+  free: function () { tone(520, 0.1, 'sine', 0.06, 440); }
+};
+
+// ---------- canvas ----------
+var cv = $('cv'), cx = cv.getContext('2d'), W = 0, H = 0, DPR = 1;
+var G = null;           // current game (daily or endless door)
+var mode = 'home';      // home | daily | endless
+var ghost = null;       // {x,y} in door space 0..1
+var hoverOn = false, touchAim = false;
+var door = { x: 0, y: 0, w: 10, h: 10 };
+var wallPat = null, skinCache = {}, rafOn = false;
+
+function resize() {
+  var r = cv.getBoundingClientRect();
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = Math.max(50, r.width); H = Math.max(50, r.height);
+  cv.width = W * DPR | 0; cv.height = H * DPR | 0;
+  skinCache = {}; wallPat = null;
+  layout(); draw();
+}
+function layout() {
+  var asp = G && G.img ? Math.max(0.62, Math.min(1.7, G.img.naturalWidth / G.img.naturalHeight)) : 0.75;
+  var mw = W * 0.86, mh = H * 0.86 - 6;
+  var w = mw, h = w / asp;
+  if (h > mh) { h = mh; w = h * asp; }
+  door = { x: (W - w) / 2, y: H - 6 - h, w: w, h: h };
+}
+function keyR(n) { var base = Math.sqrt(door.w * door.h) * (G && G.tiny ? 0.047 : 0.062); return base * (1 + 0.13 * n); }
+
+function keyholePath(c, x, y, r, more) {
+  // centre of the whole shape at (x,y): circle above, flared slot below. more = add to the current path
+  var cy = y - r * 0.62;
+  if (!more) c.beginPath(); else c.moveTo(x + Math.cos(Math.PI * 0.5 + 0.45) * r, cy + Math.sin(Math.PI * 0.5 + 0.45) * r);
+  c.arc(x, cy, r, Math.PI * 0.5 + 0.45, Math.PI * 2.5 - 0.45);
+  c.lineTo(x + r * 0.82, cy + r * 2.25);
+  c.quadraticCurveTo(x, cy + r * 2.42, x - r * 0.82, cy + r * 2.25);
+  c.closePath();
+}
+
+function makeWall() {
+  var t = document.createElement('canvas'), s = 90 * DPR | 0; t.width = s; t.height = s * 1.4 | 0;
+  var c = t.getContext('2d'), w = t.width, h = t.height;
+  var hue = G && G.hue != null ? G.hue : 8;
+  c.fillStyle = 'hsl(' + hue + ',34%,22%)'; c.fillRect(0, 0, w, h);
+  c.fillStyle = 'hsl(' + hue + ',30%,27%)';
+  c.fillRect(0, 0, w * 0.06, h); c.fillRect(w * 0.5, 0, w * 0.06, h);
+  c.strokeStyle = 'hsla(' + (hue + 30) + ',50%,62%,.13)'; c.fillStyle = 'hsla(' + (hue + 30) + ',50%,62%,.10)'; c.lineWidth = 1.5 * DPR;
+  function flor(px, py, sc) {
+    c.save(); c.translate(px, py); c.scale(sc, sc);
+    for (var m = -1; m <= 1; m += 2) {
+      c.save(); c.scale(m, 1);
+      c.beginPath(); c.moveTo(0, -30); c.bezierCurveTo(14, -24, 18, -6, 6, 0); c.bezierCurveTo(18, 6, 16, 22, 0, 30); c.stroke();
+      c.beginPath(); c.moveTo(4, -10); c.bezierCurveTo(16, -14, 22, -2, 12, 4); c.bezierCurveTo(8, 1, 6, -4, 4, -10); c.fill();
+      c.restore();
+    }
+    c.beginPath(); c.arc(0, 0, 4, 0, 7); c.fill();
+    c.restore();
+  }
+  flor(w * 0.28, h * 0.25, DPR * 0.9); flor(w * 0.78, h * 0.75, DPR * 0.9); flor(w * 0.78, -h * 0.25, DPR * 0.9); flor(w * 0.28, h * 1.25, DPR * 0.9);
+  wallPat = cx.createPattern(t, 'repeat');
+}
+
+// ----- door skins -----
+var SKINS = [
+  { name: 'Flat 4B', need: 0, note: 'oak, slightly scratched' },
+  { name: 'Painted Blue', need: 5, note: 'someone painted over the hinges' },
+  { name: 'The Fridge', need: 15, note: 'why does it have a keyhole' },
+  { name: 'Castle Gate', need: 30, note: 'iron studs, damp' },
+  { name: 'Submarine Hatch', need: 50, note: 'watertight, mostly' },
+  { name: 'The Vault', need: 90, note: 'gold behind? probably not' }
+];
+function foundCount() { return Object.keys(S.found).length; }
+function renderSkin(id, w, h, c) {
+  var r = rng(id * 977 + 3);
+  function panels(dark, light, inset) {
+    var cols = [[0.12, 0.08, 0.76, 0.22], [0.12, 0.36, 0.33, 0.56], [0.55, 0.36, 0.33, 0.56]];
+    cols.forEach(function (p) {
+      var x = p[0] * w, y = p[1] * h, pw = p[2] * w, ph = p[3] * h, b = Math.min(w, h) * 0.018;
+      c.fillStyle = inset; c.fillRect(x, y, pw, ph);
+      c.fillStyle = dark; c.fillRect(x, y + ph - b, pw, b); c.fillRect(x + pw - b, y, b, ph);
+      c.fillStyle = light; c.fillRect(x, y, pw, b); c.fillRect(x, y, b, ph);
+    });
+  }
+  function grain(col, n, a) {
+    c.strokeStyle = col; c.globalAlpha = a; c.lineWidth = Math.max(1, w * 0.002);
+    for (var i = 0; i < n; i++) {
+      var x = r() * w; c.beginPath(); c.moveTo(x, 0);
+      for (var y = 0; y <= h; y += h / 12) c.lineTo(x + Math.sin(y * 0.01 + i) * w * 0.012 * r(), y);
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+  }
+  function knob(x, y, col1, col2) {
+    var rr = Math.min(w, h) * 0.035, g = c.createRadialGradient(x - rr * 0.3, y - rr * 0.3, rr * 0.1, x, y, rr);
+    g.addColorStop(0, col1); g.addColorStop(1, col2);
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.arc(x + rr * 0.2, y + rr * 0.3, rr, 0, 7); c.fill();
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, rr, 0, 7); c.fill();
+  }
+  var g;
+  if (id === 0 || id === 1) {
+    g = c.createLinearGradient(0, 0, w, 0);
+    if (id === 0) { g.addColorStop(0, '#6a3b1d'); g.addColorStop(0.5, '#8b5229'); g.addColorStop(1, '#6a3b1d'); }
+    else { g.addColorStop(0, '#2d4e72'); g.addColorStop(0.5, '#4274a5'); g.addColorStop(1, '#2d4e72'); }
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    grain(id === 0 ? '#3b1f0d' : '#1d3450', 70, 0.35);
+    panels('rgba(0,0,0,.35)', 'rgba(255,255,255,.14)', id === 0 ? 'rgba(60,30,10,.25)' : 'rgba(20,40,70,.22)');
+    if (id === 1) { c.fillStyle = '#7a5532'; for (var i = 0; i < 26; i++) { var x = r() * w, y = r() * h; c.beginPath(); c.ellipse(x, y, w * 0.01 * r() + 2, w * 0.006 * r() + 1, r() * 3, 0, 7); c.fill(); } }
+    knob(w * 0.88, h * 0.55, '#ffe3a0', '#9a6a1e');
+  } else if (id === 2) {
+    g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#d9dfe3'); g.addColorStop(0.5, '#fbfdfe'); g.addColorStop(1, '#cfd6db');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#b8c1c8'; c.fillRect(0, h * 0.3, w, h * 0.012);
+    c.fillStyle = '#9aa5ad'; c.fillRect(w * 0.9, h * 0.08, w * 0.035, h * 0.18); c.fillRect(w * 0.9, h * 0.36, w * 0.035, h * 0.3);
+    var cols = ['#e8505b', '#f5b83d', '#4caf7d', '#4a78b5', '#a05ad0'];
+    for (i = 0; i < 9; i++) { c.fillStyle = cols[i % 5]; c.beginPath(); c.arc(w * (0.1 + r() * 0.7), h * (0.05 + r() * 0.9), Math.min(w, h) * (0.02 + r() * 0.015), 0, 7); c.fill(); }
+    c.save(); c.translate(w * 0.25, h * 0.42); c.rotate(-0.06); c.fillStyle = '#fff9c4'; c.fillRect(0, 0, w * 0.3, w * 0.3); c.fillStyle = '#c0392b'; c.fillRect(w * 0.13, -w * 0.02, w * 0.04, w * 0.04);
+    c.fillStyle = '#555'; c.font = (w * 0.032) + 'px Courier Prime, monospace'; c.fillText('DO NOT', w * 0.03, w * 0.08); c.fillText('LOOK IN', w * 0.03, w * 0.13); c.fillText('THE FRIDGE', w * 0.03, w * 0.18); c.restore();
+  } else if (id === 3) {
+    var n = 7;
+    for (i = 0; i < n; i++) { c.fillStyle = 'hsl(28,' + (30 + r() * 12) + '%,' + (20 + r() * 8) + '%)'; c.fillRect(i * w / n, 0, w / n + 1, h); c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(i * w / n, 0, Math.max(1, w * 0.004), h); }
+    grain('#140a04', 60, 0.3);
+    [0.14, 0.5, 0.86].forEach(function (yy) {
+      c.fillStyle = '#2b2a2a'; c.fillRect(0, h * yy - h * 0.025, w, h * 0.05); c.fillStyle = '#4a4848'; c.fillRect(0, h * yy - h * 0.025, w, h * 0.008);
+      for (var k = 0; k < 9; k++) { c.fillStyle = '#5b5858'; c.beginPath(); c.arc(w * (k + 0.5) / 9, h * yy, Math.min(w, h) * 0.012, 0, 7); c.fill(); }
+    });
+    c.strokeStyle = '#2b2a2a'; c.lineWidth = Math.min(w, h) * 0.014; c.beginPath(); c.arc(w * 0.82, h * 0.62, Math.min(w, h) * 0.06, 0, 7); c.stroke();
+  } else if (id === 4) {
+    g = c.createRadialGradient(w * 0.4, h * 0.35, 0, w * 0.5, h * 0.5, Math.max(w, h) * 0.7); g.addColorStop(0, '#9aa4ab'); g.addColorStop(1, '#5d676e');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.fillStyle = 'rgba(0,0,0,.25)';
+    for (i = 0; i < 40; i++) { var t = i / 40; [[t * w, h * 0.03], [t * w, h * 0.97], [w * 0.03, t * h], [w * 0.97, t * h]].forEach(function (p) { c.beginPath(); c.arc(p[0], p[1], Math.min(w, h) * 0.008, 0, 7); c.fill(); }); }
+    for (i = 0; i < 16; i++) { c.fillStyle = i % 2 ? '#e2b623' : '#1d1d1d'; c.beginPath(); c.moveTo(i * w / 12, h * 0.9); c.lineTo(i * w / 12 + w / 12, h * 0.9); c.lineTo(i * w / 12, h); c.lineTo(i * w / 12 - w / 12, h); c.fill(); }
+    c.strokeStyle = '#3d454b'; c.lineWidth = Math.min(w, h) * 0.022; c.beginPath(); c.arc(w * 0.5, h * 0.42, Math.min(w, h) * 0.17, 0, 7); c.stroke();
+    for (i = 0; i < 6; i++) { var an = i * Math.PI / 3; c.beginPath(); c.moveTo(w * 0.5, h * 0.42); c.lineTo(w * 0.5 + Math.cos(an) * Math.min(w, h) * 0.17, h * 0.42 + Math.sin(an) * Math.min(w, h) * 0.17); c.stroke(); }
+  } else {
+    g = c.createRadialGradient(w * 0.5, h * 0.5, 0, w * 0.5, h * 0.5, Math.max(w, h) * 0.7); g.addColorStop(0, '#d8c28a'); g.addColorStop(1, '#8a7240');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    c.strokeStyle = 'rgba(255,255,255,.08)'; c.lineWidth = 1;
+    for (i = 1; i < 60; i++) { c.beginPath(); c.arc(w * 0.5, h * 0.5, i * Math.max(w, h) / 80, 0, 7); c.stroke(); }
+    var R = Math.min(w, h) * 0.2;
+    c.fillStyle = '#3f3726'; c.beginPath(); c.arc(w * 0.5, h * 0.5, R, 0, 7); c.fill();
+    c.fillStyle = '#c9b47c'; c.beginPath(); c.arc(w * 0.5, h * 0.5, R * 0.8, 0, 7); c.fill();
+    c.strokeStyle = '#3f3726'; c.lineWidth = Math.max(1, R * 0.03);
+    for (i = 0; i < 40; i++) { an = i * Math.PI / 20; c.beginPath(); c.moveTo(w * 0.5 + Math.cos(an) * R * 0.66, h * 0.5 + Math.sin(an) * R * 0.66); c.lineTo(w * 0.5 + Math.cos(an) * R * (i % 5 ? 0.74 : 0.79), h * 0.5 + Math.sin(an) * R * (i % 5 ? 0.74 : 0.79)); c.stroke(); }
+    [[0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]].forEach(function (p) { c.fillStyle = '#5b4c2c'; c.beginPath(); c.arc(w * p[0], h * p[1], R * 0.12, 0, 7); c.fill(); });
+  }
+  // edge shading
+  var e = c.createLinearGradient(0, 0, w, 0); e.addColorStop(0, 'rgba(0,0,0,.25)'); e.addColorStop(0.04, 'rgba(0,0,0,0)'); e.addColorStop(0.96, 'rgba(0,0,0,0)'); e.addColorStop(1, 'rgba(0,0,0,.3)');
+  c.fillStyle = e; c.fillRect(0, 0, w, h);
+}
+function skinCanvas(id, w, h) {
+  var k = id + ':' + (w | 0) + 'x' + (h | 0);
+  if (!skinCache[k]) { var t = document.createElement('canvas'); t.width = Math.max(1, w | 0); t.height = Math.max(1, h | 0); renderSkin(id, t.width, t.height, t.getContext('2d')); skinCache[k] = t; }
+  return skinCache[k];
+}
+function plate(c, x, y, r, alpha) {
+  var pw = r * 2.5, ph = r * 4.3, py = y - r * 1.95;
+  c.save(); c.globalAlpha = alpha;
+  c.fillStyle = 'rgba(0,0,0,.35)'; rr(c, x - pw / 2 + r * 0.12, py + r * 0.18, pw, ph, r * 0.5); c.fill();
+  var g = c.createLinearGradient(x - pw / 2, py, x + pw / 2, py + ph); g.addColorStop(0, '#f6d27f'); g.addColorStop(0.5, '#c99234'); g.addColorStop(1, '#8c5d18');
+  c.fillStyle = g; rr(c, x - pw / 2, py, pw, ph, r * 0.5); c.fill();
+  c.strokeStyle = 'rgba(60,35,5,.8)'; c.lineWidth = Math.max(1, r * 0.08); c.stroke();
+  c.fillStyle = '#6b4510';
+  [py + r * 0.35, py + ph - r * 0.35].forEach(function (sy) { c.beginPath(); c.arc(x, sy, r * 0.16, 0, 7); c.fill(); });
+  c.restore();
+}
+function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function drawPhoto(c) {
+  var im = G.img, iw = im.naturalWidth, ih = im.naturalHeight, s = Math.max(door.w / iw, door.h / ih);
+  c.drawImage(im, door.x + (door.w - iw * s) / 2, door.y + (door.h - ih * s) / 2, iw * s, ih * s);
+}
+
+function draw() {
+  var c = cx;
+  c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (!wallPat) makeWall();
+  c.save(); c.scale(1 / DPR, 1 / DPR); c.fillStyle = wallPat; c.fillRect(0, 0, W * DPR, H * DPR); c.restore();
+  // wainscot + floor
+  var fy = H * 0.94;
+  c.fillStyle = '#2b1810'; c.fillRect(0, H * 0.7, W, fy - H * 0.7);
+  c.fillStyle = 'rgba(255,255,255,.05)'; c.fillRect(0, H * 0.7, W, 3);
+  for (var x = 20; x < W; x += 110) { c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 2; c.strokeRect(x, H * 0.74, 80, fy - H * 0.78); }
+  c.fillStyle = '#3c2416'; c.fillRect(0, fy, W, H - fy);
+  // lamp glow
+  var lg = c.createRadialGradient(W / 2, -H * 0.1, 10, W / 2, H * 0.3, H * 0.9);
+  lg.addColorStop(0, 'rgba(255,214,140,.35)'); lg.addColorStop(1, 'rgba(0,0,0,.45)');
+  c.fillStyle = lg; c.fillRect(0, 0, W, H);
+  if (mode === 'home' || !G) { return; }
+  // frame
+  var fw = Math.max(10, door.w * 0.06);
+  c.fillStyle = '#120a07'; c.fillRect(door.x - fw - 3, door.y - fw - 3, door.w + fw * 2 + 6, door.h + fw + 3 + (H - door.y - door.h));
+  var fg = c.createLinearGradient(door.x - fw, 0, door.x + door.w + fw, 0); fg.addColorStop(0, '#cbb894'); fg.addColorStop(0.5, '#e8dcc0'); fg.addColorStop(1, '#bba680');
+  c.fillStyle = fg; c.fillRect(door.x - fw, door.y - fw, door.w + fw * 2, door.h + fw + (H - door.y - door.h));
+  c.fillStyle = '#120a07'; c.fillRect(door.x - 3, door.y - 3, door.w + 6, door.h + 6 + (H - door.y - door.h));
+  // number plate
+  var label = G.label || '';
+  c.font = '900 ' + Math.max(11, fw * 0.62) + 'px Nunito, sans-serif';
+  var tw = c.measureText(label).width + fw * 0.8;
+  var pg = c.createLinearGradient(0, door.y - fw, 0, door.y);
+  pg.addColorStop(0, '#f6d27f'); pg.addColorStop(1, '#a8741f');
+  c.fillStyle = pg; rr(c, W / 2 - tw / 2, door.y - fw * 0.86, tw, fw * 0.74, fw * 0.15); c.fill();
+  c.fillStyle = '#2a1a08'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(label, W / 2, door.y - fw * 0.48);
+  // room behind (dark) + photo if open
+  var open = G.openT || 0;
+  c.fillStyle = '#0b0705'; c.fillRect(door.x, door.y, door.w, door.h);
+  if (G.img && open > 0) {
+    drawPhoto(c);
+    // outlines of where you peeked
+    if (open >= 1) G.peeks.forEach(function (p, i) {
+      c.save(); c.setLineDash([6, 5]); c.strokeStyle = 'rgba(255,215,120,.95)'; c.lineWidth = 2.5; keyholePath(c, door.x + p[0] * door.w, door.y + p[1] * door.h, keyR(i)); c.stroke();
+      c.setLineDash([]); c.fillStyle = 'rgba(20,10,5,.75)'; c.beginPath(); c.arc(door.x + p[0] * door.w, door.y + p[1] * door.h - keyR(i) * 0.62, 11, 0, 7); c.fill();
+      c.fillStyle = '#ffd77a'; c.font = '900 12px Nunito, sans-serif'; c.fillText(i + 1, door.x + p[0] * door.w, door.y + p[1] * door.h - keyR(i) * 0.62); c.restore();
+    });
+  }
+  if (open < 1) {
+    // the door, swinging open on its left hinge
+    var ang = open * Math.PI * 0.46, sw = Math.cos(ang);
+    var off = document.createElement('canvas');
+    off.width = Math.max(1, door.w * DPR | 0); off.height = Math.max(1, door.h * DPR | 0);
+    var o = off.getContext('2d');
+    o.drawImage(skinCanvas(S.opt.skin, door.w * DPR, door.h * DPR), 0, 0);
+    o.scale(DPR, DPR);
+    var dx = door.x, dy = door.y;
+    G.peeks.forEach(function (p, i) { plate(o, p[0] * door.w, p[1] * door.h, keyR(i), 1); });
+    if (open === 0) {
+      G.peeks.forEach(function (p, i) {
+        var px = p[0] * door.w, py = p[1] * door.h, r = keyR(i), age = Math.min(1, (performance.now() - (p[2] || 0)) / 380);
+        o.save(); keyholePath(o, px, py, r * (0.25 + 0.75 * ease(age))); o.clip();
+        o.globalCompositeOperation = 'destination-out'; o.fillRect(0, 0, door.w, door.h); o.restore();
+      });
+    }
+    if (G.img && open === 0) {
+      // photo shows through the holes: draw it under the door
+      c.save(); c.beginPath();
+      G.peeks.forEach(function (p, i) { var r = keyR(i); keyholePath(c, dx + p[0] * door.w, dy + p[1] * door.h, r * 1.02, true); });
+      c.clip(); drawPhoto(c);
+      // inner shadow
+      G.peeks.forEach(function (p, i) {
+        var r = keyR(i), hx = dx + p[0] * door.w, hy = dy + p[1] * door.h;
+        var ig = c.createRadialGradient(hx, hy - r * 0.3, r * 0.4, hx, hy, r * 2.2); ig.addColorStop(0, 'rgba(0,0,0,0)'); ig.addColorStop(1, 'rgba(0,0,0,.55)');
+        c.fillStyle = ig; c.fillRect(hx - r * 3, hy - r * 3, r * 6, r * 6);
+      });
+      c.restore();
+    }
+    c.save();
+    c.translate(dx, dy);
+    c.transform(sw, -Math.sin(ang) * 0.12, 0, 1, 0, 0);
+    c.drawImage(off, 0, 0, door.w, door.h);
+    if (open > 0) { c.fillStyle = 'rgba(0,0,0,' + (open * 0.5) + ')'; c.fillRect(0, 0, door.w, door.h); }
+    c.restore();
+    // hole rims
+    if (open === 0) G.peeks.forEach(function (p, i) {
+      c.save(); c.strokeStyle = '#1a0c04'; c.lineWidth = Math.max(2, keyR(i) * 0.16); keyholePath(c, dx + p[0] * door.w, dy + p[1] * door.h, keyR(i)); c.stroke(); c.restore();
+    });
+    if (!G.img) {
+      c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(door.x, door.y, door.w, door.h);
+    }
+  }
+  // ghost keyhole
+  if (ghost && G.playing && G.img && (hoverOn || touchAim)) {
+    var gx = door.x + ghost.x * door.w, gy = door.y + ghost.y * door.h, gr = keyR(G.peeks.length);
+    plate(c, gx, gy, gr, 0.55);
+    c.save(); c.setLineDash([5, 4]); c.lineWidth = 2; c.strokeStyle = '#1b0e05'; keyholePath(c, gx, gy, gr); c.stroke(); c.restore();
+    if (touchAim) { c.fillStyle = 'rgba(20,10,5,.8)'; c.font = '800 13px Nunito, sans-serif'; c.textAlign = 'center'; c.fillText('tap again to peek', gx, gy + gr * 2.6 + 12); }
+  }
+}
+function ease(t) { return 1 - Math.pow(1 - t, 3); }
+function loop() {
+  draw();
+  var busy = G && ((G.openT > 0 && G.openT < 1) || G.peeks.some(function (p) { return performance.now() - (p[2] || 0) < 450; }));
+  if (busy) requestAnimationFrame(loop); else rafOn = false;
+}
+function kick() { if (!rafOn) { rafOn = true; requestAnimationFrame(loop); } draw(); }
+K.draw = draw;
+
+// ---------- pointer ----------
+function toDoor(e) {
+  var r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left - door.x) / door.w, y: (e.clientY - r.top - door.y) / door.h };
+}
+function inside(p) { return p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1; }
+function clampP(p) {
+  var r = keyR(G.peeks.length);
+  var mx = (r * 0.6) / door.w, my = (r * 0.9) / door.h;
+  return { x: Math.max(mx, Math.min(1 - mx, p.x)), y: Math.max(my * 1.2, Math.min(1 - my, p.y)) };
+}
+cv.addEventListener('pointermove', function (e) {
+  if (!G || !G.playing) return;
+  var p = toDoor(e);
+  if (e.pointerType === 'mouse') { hoverOn = inside(p); ghost = clampP(p); draw(); }
+  else if (touchAim && e.buttons) { ghost = clampP(p); draw(); }
+});
+cv.addEventListener('pointerleave', function () { if (hoverOn) { hoverOn = false; draw(); } });
+cv.addEventListener('pointerdown', function (e) {
+  if (!G || !G.playing || !G.img) return;
+  var p = toDoor(e);
+  if (!inside(p)) { touchAim = false; draw(); return; }
+  var q = clampP(p);
+  if (e.pointerType === 'mouse') { peek(q); return; }
+  var r = keyR(G.peeks.length);
+  if (touchAim && ghost && Math.hypot((q.x - ghost.x) * door.w, (q.y - ghost.y) * door.h) < r * 1.6) { touchAim = false; peek(ghost); }
+  else { touchAim = true; ghost = q; draw(); }
+});
+
+// ---------- game ----------
+var PEEK_LINES = ['You squint.', 'Hm. Interesting.', 'That could be anything.', 'You press your eye harder against the door.', 'Something is definitely in there.',
+  'Someone coughs down the hall. You freeze.', 'Ooh.', 'You see a bit of it. A bit.', 'Your eye is getting tired.', 'The keyhole is getting looser.', 'You hold your breath.', 'Wait. What?'];
+var COLD = ['Nope. Not {a} {g}.', 'You would remember {a} {g}. Not that.', 'Not {a} {g}. Look again.', 'Definitely not {a} {g}.', '{A} {g}? In there? No.'];
+
+function newGame(it, opt) {
+  G = { it: it, peeks: [], acts: [], guesses: [], hints: 0, playing: true, img: null, openT: 0, label: opt.label, hue: opt.hue, tiny: S.opt.tiny, day: opt.day, endless: opt.endless };
+  wallPat = null;
+  if (opt.restore) {
+    var R = opt.restore;
+    G.peeks = R.peeks.map(function (p) { return [p[0], p[1], 0]; }); G.acts = R.acts.slice(); G.guesses = R.guesses.slice(); G.hints = R.hints || 0; G.tiny = !!R.tiny;
+    if (R.done) { G.playing = false; G.won = R.won; G.openT = 1; }
+  }
+  ghost = null; touchAim = false;
+  loadImg();
+  renderPips(); say(opt.restore && opt.restore.done ? '' : opt.intro || 'Click the door to peek, or type a guess.');
+  $('hintBtn').disabled = !G.playing || G.hints >= 2 || G.tiny;
+  $('guess').disabled = !G.playing; $('guessBtn').disabled = !G.playing;
+  $('guess').value = '';
+  resize(); kick();
+  if (!G.playing) setTimeout(showResult, 50);
+}
+function loadImg() {
+  var g = G, im = new Image(), tries = 0;
+  $('loading').hidden = false; $('loading').textContent = 'Someone is moving furniture in there...';
+  im.referrerPolicy = 'no-referrer-when-downgrade';
+  im.onload = function () { if (G !== g) return; g.img = im; $('loading').hidden = true; layout(); kick(); };
+  im.onerror = function () {
+    if (G !== g) return;
+    tries++;
+    if (tries === 1 && g.it.img.indexOf('/thumb/') > 0) { im.src = g.it.img.replace('/thumb/', '/').replace(/\/1280px-[^/]+$/, ''); return; }
+    if (tries <= 2) { setTimeout(function () { im.src = g.it.img + (g.it.img.indexOf('?') > 0 ? '&' : '?') + 'r=' + tries; }, 1200); return; }
+    $('loading').innerHTML = 'The door is stuck (the photo would not load).<br><button class="btn small" id="retryImg" style="margin-top:10px">Try again</button>';
+    $('loading').style.pointerEvents = 'auto';
+    $('retryImg').onclick = function () { $('loading').style.pointerEvents = 'none'; loadImg(); };
+  };
+  im.src = g.it.img;
+}
+function movesLeft() { return MOVES - G.acts.length; }
+function renderPips() {
+  var h = '';
+  for (var i = 0; i < MOVES; i++) h += '<i class="pip ' + (G && G.acts[i] ? G.acts[i] : '') + '"><span></span></i>';
+  $('pips').innerHTML = h;
+}
+function say(html) { $('say').innerHTML = '<span>' + html + '</span>'; }
+function toast(t) { var e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { e.classList.remove('on'); }, 1800); }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+function peek(p) {
+  if (!G.playing) return;
+  var r = keyR(G.peeks.length);
+  for (var i = 0; i < G.peeks.length; i++) {
+    if (Math.hypot((G.peeks[i][0] - p.x) * door.w, (G.peeks[i][1] - p.y) * door.h) < keyR(i) * 0.7) { toast('You already looked there.'); return; }
+  }
+  G.peeks.push([p.x, p.y, performance.now()]);
+  G.acts.push('p');
+  SFX.peek();
+  renderPips();
+  var left = movesLeft();
+  say(PEEK_LINES[(G.peeks.length * 7 + (G.it.i % 5)) % PEEK_LINES.length] + (left ? ' <b>' + left + '</b> move' + (left === 1 ? '' : 's') + ' left.' : ''));
+  persist();
+  kick();
+  if (!left) setTimeout(function () { finish(false); }, 700);
+  else if (window.matchMedia('(pointer:fine)').matches) $('guess').focus({ preventScroll: true });
+}
+
+var checking = false;
+function guess(raw) {
+  if (!G || !G.playing || checking) return;
+  var g = raw.trim();
+  if (!g) { $('guess').focus(); return; }
+  var k = key(g);
+  if (!k) return;
+  if (G.guesses.some(function (x) { return key(x) === k; })) { toast('You already guessed that.'); return; }
+  if (matches(k, G.it)) return win(g);
+  var hits = known(k);
+  if (hits.length) return wrong(g, hits);
+  // not in our list: ask Wikipedia whether it is a real thing (and whether it redirects to the answer)
+  checking = true; $('guessBtn').disabled = true; say('Checking the dictionary...');
+  wikiResolve(g).then(function (res) {
+    checking = false; $('guessBtn').disabled = !G.playing;
+    if (!G.playing) return;
+    if (res && res.title && sameTitle(res.title, G.it.w)) return win(g);
+    if (res && res.missing) { SFX.free(); say('Never heard of ' + article(g) + ' <b>' + esc(g) + '</b>. That one is free, try another word.'); $('guess').select(); return; }
+    var others = res && res.title ? K.pool.filter(function (it) { return sameTitle(it.w, res.title); }) : [];
+    wrong(g, others);
+  });
+}
+function sameTitle(a, b) { return norm(a) === norm(b); }
+function wikiResolve(g) {
+  var t = g.trim(); t = t.charAt(0).toUpperCase() + t.slice(1);
+  var url = 'https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&redirects=1&titles=' + encodeURIComponent(t);
+  var done = false;
+  return new Promise(function (resolve) {
+    var to = setTimeout(function () { if (!done) { done = true; resolve(null); } }, 3500);
+    fetch(url).then(function (r) { return r.json(); }).then(function (j) {
+      if (done) return; done = true; clearTimeout(to);
+      var p = j.query && j.query.pages && j.query.pages[0];
+      if (!p) return resolve(null);
+      if (p.missing || p.invalid) {
+        var s = sing(norm(g));
+        if (s !== norm(g)) { done = false; return wikiResolve(s).then(resolve); }
+        return resolve({ missing: true });
+      }
+      resolve({ title: p.title });
+    }).catch(function () { if (!done) { done = true; clearTimeout(to); resolve(null); } });
+  });
+}
+function wrong(g, hits) {
+  G.guesses.push(g); G.acts.push('x'); SFX.knock();
+  var left = movesLeft(), msg;
+  var gw = words(g), aw = words(G.it.a).concat(G.it.al.reduce(function (a, s) { return a.concat(words(s)); }, []));
+  var close = gw.some(function (w) { return aw.indexOf(w) >= 0; });
+  var warm = hits.some(function (h) { return h.c === G.it.c; });
+  if (close) msg = '<span class="close">Close!</span> Part of <b>' + esc(g) + '</b> is right.';
+  else if (warm) msg = '<span class="warm">Warm.</span> Not ' + article(g) + ' <b>' + esc(g) + '</b>, but the same sort of thing.';
+  else { var c = COLD[(G.guesses.length + G.it.i) % COLD.length]; msg = '<span class="cold">' + c.replace('{a}', article(g)).replace('{A}', article(g).replace('a', 'A')).replace('{g}', '<b>' + esc(g) + '</b>') + '</span>'; }
+  if (left) msg += ' <b>' + left + '</b> left.';
+  say(msg); renderPips(); persist();
+  $('guess').value = '';
+  shake();
+  if (!left) setTimeout(function () { finish(false); }, 700);
+}
+function shake() { var v = $('view'); v.animate && v.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(0)' }], { duration: 260 }); }
+function hint() {
+  if (!G || !G.playing || G.hints >= 2 || G.tiny) return;
+  G.hints++; G.acts.push('h'); SFX.hint();
+  var left = movesLeft();
+  if (G.hints === 1) say('Hint: <b>' + K_HINTS[G.it.c] + '</b>.' + (left ? ' <b>' + left + '</b> left.' : ''));
+  else say('Hint: it starts with <b>' + G.it.a.charAt(0).toUpperCase() + '</b> and has ' + G.it.a.replace(/[^a-z]/gi, '').length + ' letters.' + (left ? ' <b>' + left + '</b> left.' : ''));
+  $('hintBtn').disabled = G.hints >= 2;
+  renderPips(); persist();
+  if (!left) setTimeout(function () { finish(false); }, 700);
+}
+function win(g) {
+  G.guesses.push(g); G.acts.push('g');
+  renderPips(); finish(true);
+}
+function finish(won) {
+  G.playing = false; G.won = won; ghost = null; touchAim = false;
+  $('guess').disabled = true; $('guessBtn').disabled = true; $('hintBtn').disabled = true;
+  (won ? SFX.win : SFX.lose)();
+  say(won ? 'You got it! It was ' + article(G.it.a) + ' <b>' + esc(G.it.a) + '</b>.' : 'The door swings open. It was ' + article(G.it.a) + ' <b>' + esc(G.it.a) + '</b>.');
+  if (won) { S.found[G.it.a] = (S.found[G.it.a] || 0) + 1; }
+  if (G.day) {
+    var st = S.stats;
+    st.played++; if (won) { st.won++; st.dist[G.acts.length - 1]++; }
+    st.streak = won ? (st.last === G.day - 1 ? st.streak + 1 : 1) : 0;
+    if (won) st.last = G.day;
+    st.max = Math.max(st.max, st.streak);
+  }
+  if (G.endless) endlessDone(won);
+  persist(); save();
+  var t0 = performance.now();
+  (function anim() { G.openT = Math.min(1, (performance.now() - t0) / 1300); draw(); if (G.openT < 1) requestAnimationFrame(anim); })();
+  setTimeout(function () { if (G.openT < 1) { G.openT = 1; draw(); } }, 1500);   // hidden tabs skip animation frames
+  setTimeout(showResult, 900);
+}
+function persist() {
+  if (!G.day) return;
+  S.days[G.day] = { peeks: G.peeks.map(function (p) { return [+p[0].toFixed(4), +p[1].toFixed(4)]; }), acts: G.acts, guesses: G.guesses, hints: G.hints, tiny: G.tiny, done: !G.playing, won: !!G.won, a: G.it.a };
+  save();
+}
+
+// ---------- result ----------
+function shareText() {
+  var sym = { p: '○', x: '✕', h: '?', g: '●' };
+  var line = G.acts.map(function (a) { return sym[a]; }).join(' ');
+  return 'Keyhole No. ' + G.day + '  ' + (G.won ? G.acts.length : 'X') + '/6' + (G.tiny ? ' (tiny)' : '') + '\n' + line + '\nkaifun.fun/keyhole.html';
+}
+function factFor(it) {
+  var el = $('resFact');
+  el.textContent = 'Asking Wikipedia about it...';
+  var my = G;
+  fetch('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(it.w.replace(/ /g, '_')))
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (G !== my) return;
+      var ss = (j.extract || '').split(/(?<=\.)\s+(?=[A-Z])/), t = ss[0] || '';
+      if (ss[1] && (t + ss[1]).length < 240) t += ' ' + ss[1];
+      if (t.length > 300) t = t.slice(0, 290).replace(/\s+\S*$/, '') + '...';
+      el.textContent = t || 'Wikipedia had nothing to say.';
+    })
+    .catch(function () { if (G === my) el.textContent = 'Wikipedia is not answering right now.'; });
+}
+function showResult() {
+  if (!G || G.playing) return;
+  var it = G.it, ov = $('result');
+  ov.hidden = false; ov.classList.remove('min'); $('resMin').hidden = true;
+  $('resHead').textContent = G.won ? (G.acts.length === 1 ? 'First move. Are you psychic?' : 'Got it in ' + G.acts.length + '!') : 'The door gave up before you did.';
+  $('resAns').textContent = it.a;
+  var f = fileOf(it);
+  $('resCredit').innerHTML = 'Photo: ' + (f ? '<a href="https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(f) + '" target="_blank" rel="noopener">Wikimedia Commons</a>' : 'Wikimedia Commons') +
+    ' &middot; <a href="https://en.wikipedia.org/wiki/' + encodeURIComponent(it.w.replace(/ /g, '_')) + '" target="_blank" rel="noopener">Read about ' + esc(it.a) + ' on Wikipedia</a>';
+  factFor(it);
+  var b = '';
+  if (G.day) {
+    b += '<div class="share" id="shareBox">' + esc(shareText()) + '</div>';
+    b += '<div class="row"><button class="btn go" id="rShare">Copy result</button><button class="btn" id="rEndless">Endless Corridor</button><button class="btn ghost small" id="rStats">Stats</button></div>';
+    b += '<div class="count" id="countdown"></div>';
+  } else {
+    var E = G.endless;
+    b += '<div class="row"><b style="font:900 15px var(--ui)">' + (G.won ? '+' + (MOVES - G.acts.length + 1) + ' points' : 'A candle goes out.') + '</b></div>';
+    if (E.candles > 0) b += '<div class="row"><button class="btn go" id="rNext">Next door &rarr;</button><button class="btn ghost small" id="rHome">Back to the hallway</button></div>';
+    else b += '<p>The corridor goes dark. You opened <b>' + E.opened + '</b> door' + (E.opened === 1 ? '' : 's') + ' and scored <b>' + E.score + '</b>.' + (E.newBest ? ' <b>New best!</b>' : ' Best: <b>' + S.endless.best + '</b>.') + '</p>' +
+      '<div class="row"><button class="btn go" id="rAgain">Light new candles</button><button class="btn ghost small" id="rHome">Back to the hallway</button></div>';
+  }
+  $('resBody').innerHTML = b;
+  if ($('rShare')) $('rShare').onclick = function () {
+    var t = shareText();
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Copied. Go and gloat.'); }, function () {
+      var r = document.createRange(); r.selectNodeContents($('shareBox')); var s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Press Ctrl+C to copy');
+    });
+  };
+  if ($('rEndless')) $('rEndless').onclick = function () { hideOv(); startEndless(); };
+  if ($('rStats')) $('rStats').onclick = showStats;
+  if ($('rNext')) $('rNext').onclick = function () { hideOv(); nextDoor(); };
+  if ($('rAgain')) $('rAgain').onclick = function () { hideOv(); startEndless(); };
+  if ($('rHome')) $('rHome').onclick = goHome;
+  tickCountdown();
+}
+function tickCountdown() {
+  var el = $('countdown'); if (!el) return;
+  var d = new Date(), m = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), s = Math.max(0, (m - d) / 1000 | 0);
+  el.textContent = 'Next door opens in ' + (s / 3600 | 0) + 'h ' + ((s % 3600) / 60 | 0) + 'm ' + (s % 60) + 's';
+}
+setInterval(tickCountdown, 1000);
+$('resHide').onclick = function () { $('result').classList.add('min'); $('resMin').hidden = false; };
+$('resMin').onclick = function () { $('result').classList.remove('min'); $('resMin').hidden = true; };
+
+// ---------- modes ----------
+function hideOv() { ['result', 'stats', 'cabinet', 'help'].forEach(function (id) { $(id).hidden = true; }); }
+function goHome() {
+  hideOv(); mode = 'home'; G = null; $('home').hidden = false; $('hud').hidden = true; $('dock').style.display = 'none'; $('crumbSub').textContent = '';
+  $('cv').classList.add('idle'); $('loading').hidden = true;
+  var n = today(), d = S.days[n];
+  $('dailyPlate').textContent = 'No. ' + n;
+  $('dailyNote').textContent = d && d.done ? (d.won ? 'solved in ' + d.acts.length : 'missed it') + ' · see it again' : d ? 'in progress' : 'new every day';
+  $('endlessNote').textContent = S.endless.best ? 'best score ' + S.endless.best : 'as many doors as you like';
+  $('cabNote').textContent = foundCount() + ' of ' + K.pool.length + ' found';
+  resize();
+}
+function startDaily() {
+  hideOv(); $('home').hidden = true; $('hud').hidden = true; $('dock').style.display = ''; $('cv').classList.remove('idle');
+  mode = 'daily';
+  var n = today(), it = dailyItem(n), d = S.days[n];
+  if (d && d.a !== it.a) d = null;   // list changed under us
+  $('crumbSub').textContent = 'No. ' + n;
+  newGame(it, { label: 'No. ' + n, day: n, hue: 8, restore: d, intro: d ? 'Welcome back. The door has not moved.' : 'Today\'s door. Click it to peek, or type a guess.' });
+}
+var E = null;
+function startEndless() {
+  hideOv(); $('home').hidden = true; $('dock').style.display = ''; $('cv').classList.remove('idle');
+  mode = 'endless';
+  E = { door: 0, candles: 3, score: 0, opened: 0, newBest: false };
+  $('crumbSub').textContent = 'Endless';
+  nextDoor();
+}
+function nextDoor() {
+  E.door++;
+  var recent = S.seen.slice(-120), pick, tries = 0;
+  var todayA = dailyItem(today()).a;
+  do { pick = K.pool[Math.random() * K.pool.length | 0]; tries++; } while ((recent.indexOf(pick.a) >= 0 || pick.a === todayA) && tries < 400);
+  S.seen.push(pick.a); if (S.seen.length > 300) S.seen = S.seen.slice(-300); save();
+  $('hud').hidden = false; hud();
+  newGame(pick, { label: 'Door ' + E.door, hue: (E.door * 47) % 360, endless: E, intro: E.door === 1 ? 'The corridor goes on forever. Three candles. Go.' : 'Door ' + E.door + '. Peek or guess.' });
+}
+function endlessDone(won) {
+  if (won) { E.opened++; E.score += MOVES - G.acts.length + 1; }
+  else E.candles--;
+  S.endless.doors++;
+  if (E.candles <= 0 && E.score > S.endless.best) { S.endless.best = E.score; E.newBest = true; }
+  else if (E.score > S.endless.best && E.candles > 0) { /* best is only banked when the run ends */ }
+  hud();
+}
+function hud() {
+  if (!E) return;
+  $('hDoor').textContent = E.door; $('hScore').textContent = E.score;
+  var h = ''; for (var i = 0; i < 3; i++) h += '<i class="candle' + (i < E.candles ? '' : ' out') + '"></i>';
+  $('hCandles').innerHTML = h;
+}
+
+// ---------- stats ----------
+function showStats() {
+  hideOv(); if (G && !G.playing) { $('result').hidden = false; $('result').classList.add('min'); $('resMin').hidden = false; }
+  var st = S.stats, mx = Math.max.apply(null, st.dist.concat([1]));
+  var mine = G && G.day && G.won ? G.acts.length : 0;
+  var h = '<h2>Stats</h2><div class="sgrid"><div><b>' + st.played + '</b><span>played</span></div><div><b>' + (st.played ? Math.round(st.won / st.played * 100) : 0) + '</b><span>win %</span></div><div><b>' + st.streak + '</b><span>streak</span></div><div><b>' + st.max + '</b><span>best streak</span></div></div>';
+  h += '<p style="font:900 14px var(--ui)">Moves needed</p><div class="dist">';
+  st.dist.forEach(function (v, i) { h += '<span>' + (i + 1) + '</span><i class="' + (mine === i + 1 ? 'me' : '') + '" style="width:' + Math.max(8, v / mx * 100) + '%">' + v + '</i>'; });
+  h += '</div><p style="margin-top:14px">Endless Corridor best: <b>' + S.endless.best + '</b> &middot; doors tried: <b>' + S.endless.doors + '</b></p>';
+  h += '<p>Objects in the Cabinet: <b>' + foundCount() + '</b> of ' + K.pool.length + '</p>';
+  $('statsBody').innerHTML = h; $('stats').hidden = false;
+}
+
+// ---------- cabinet ----------
+function showCabinet() {
+  hideOv(); if (G && !G.playing) { $('result').hidden = false; $('result').classList.add('min'); $('resMin').hidden = false; }
+  var n = foundCount();
+  var h = '<h2>The Cabinet</h2><p style="color:#e9d8b6">Everything you have identified, on shelves. <b style="color:var(--brass)">' + n + '</b> of ' + K.pool.length + '.</p>';
+  h += '<h3 style="font:900 15px var(--ui);color:#f3d79c;margin:12px 0 0">Doors</h3><div class="skins">';
+  SKINS.forEach(function (s, i) {
+    var lock = n < s.need;
+    h += '<div class="skin' + (S.opt.skin === i ? ' on' : '') + (lock ? ' locked' : '') + '" data-skin="' + i + '"><canvas width="100" height="160" data-sk="' + i + '"></canvas>' + s.name + '<br><span style="color:#c9b18b;font-weight:700">' + (lock ? 'find ' + s.need : s.note) + '</span></div>';
+  });
+  h += '</div>';
+  K_CATS.forEach(function (cat, ci) {
+    var items = K.pool.filter(function (it) { return it.c === ci; });
+    var got = items.filter(function (it) { return S.found[it.a]; });
+    h += '<div class="shelf"><h3><span>' + cat + '</span><span>' + got.length + ' / ' + items.length + '</span></h3><div class="items">';
+    got.forEach(function (it) { h += '<div class="it"><div class="fr" style="background-image:url(\'' + thumbOf(it).replace(/'/g, '%27') + '\')"></div>' + esc(it.a) + (S.found[it.a] > 1 ? ' x' + S.found[it.a] : '') + '</div>'; });
+    var lockN = Math.min(items.length - got.length, Math.max(3, 8 - got.length));
+    for (var i = 0; i < lockN; i++) h += '<div class="it lock"><div class="fr">?</div>???</div>';
+    h += '</div></div>';
+  });
+  $('cabBody').innerHTML = h; $('cabinet').hidden = false;
+  [].forEach.call(document.querySelectorAll('canvas[data-sk]'), function (c) { renderSkin(+c.dataset.sk, c.width, c.height, c.getContext('2d')); });
+  [].forEach.call(document.querySelectorAll('.skin'), function (el) {
+    el.onclick = function () {
+      var i = +el.dataset.skin; if (n < SKINS[i].need) { toast('Find ' + SKINS[i].need + ' objects to unlock ' + SKINS[i].name + '.'); return; }
+      S.opt.skin = i; save(); SFX.click(); skinCache = {}; showCabinet(); draw();
+    };
+  });
+}
+
+// ---------- wiring ----------
+$('guessForm').addEventListener('submit', function (e) { e.preventDefault(); guess($('guess').value); });
+$('hintBtn').onclick = hint;
+$('goDaily').onclick = function () { SFX.click(); startDaily(); };
+$('goEndless').onclick = function () { SFX.click(); startEndless(); };
+$('goCab').onclick = function () { SFX.click(); showCabinet(); };
+$('bCab').onclick = showCabinet;
+$('bStats').onclick = showStats;
+$('homeStats').onclick = showStats;
+$('bHelp').onclick = $('homeHelp').onclick = function () { hideOv(); $('help').hidden = false; $('optTiny').checked = S.opt.tiny; };
+$('crumb').onclick = goHome;
+$('optTiny').onchange = function () {
+  if (G && G.playing && G.acts.length) { toast('Tiny keyhole starts with your next door.'); }
+  S.opt.tiny = this.checked; save();
+  if (G && G.playing && !G.acts.length) { G.tiny = S.opt.tiny; $('hintBtn').disabled = G.tiny; draw(); }
+};
+[].forEach.call(document.querySelectorAll('[data-close]'), function (b) {
+  b.onclick = function () {
+    var ov = b.closest('.ov'); ov.hidden = true;
+    if (G && !G.playing) { $('result').hidden = false; }
+  };
+});
+function sndIcon() {
+  $('sndIco').innerHTML = S.opt.mute ? '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>' : '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/>';
+}
+$('bSnd').onclick = function () { S.opt.mute = !S.opt.mute; save(); sndIcon(); if (!S.opt.mute) SFX.click(); };
+sndIcon();
+window.addEventListener('resize', resize);
+window.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') { var open = ['stats', 'cabinet', 'help'].filter(function (id) { return !$(id).hidden; }); if (open.length) { $(open[0]).hidden = true; if (G && !G.playing) $('result').hidden = false; } }
+});
+document.fonts && document.fonts.ready.then(function () { if (G) draw(); });
+K.today = today; K.dailyItem = dailyItem; K.guess = guess; K.peek = peek; K.startDaily = startDaily; K.startEndless = startEndless; K.goHome = goHome;
+K.G = function () { return G; };
+if (location.hash === '#play') startDaily(); else goHome();
+
+</script>
+</body>
+</html>
