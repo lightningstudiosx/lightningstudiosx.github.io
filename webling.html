@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="icons/webling.svg" type="image/svg+xml"><link rel="icon" href="icons/webling.png" sizes="64x64"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Webling · Kai.fun</title>
+<meta name="description" content="A gacha machine for the real internet. Spend Bytes to crawl a random website from the top 1,000,000. The more popular the site, the rarer the pull: google.com is 1 in 5,000. Collect, trade up, complete sets and build your traffic empire.">
+<meta name="theme-color" content="#0d0b1e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik+Mono+One&family=JetBrains+Mono:wght@500;700;800&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<script src="bdp.js" defer></script>
+<style>
+:root{--bg:#0d0b1e;--panel:#17142f;--panel2:#211d42;--line:#060512;--fg:#f1eeff;--mut:#9d97c9;--gold:#ffd23f;
+--common:#9aa3b5;--uncommon:#3ddc84;--rare:#3d9bff;--epic:#a35cff;--legendary:#ffb020;--mythic:#ff4fd8;
+--ui:"Nunito","Trebuchet MS",system-ui,sans-serif;--mono:"JetBrains Mono",Consolas,monospace;--big:"Rubik Mono One","Arial Black",sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:800 15px/1.35 var(--ui)}
+body{min-height:100vh;background:radial-gradient(900px 500px at 50% -10%,#2b1f6b,transparent 70%),var(--bg)}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+/* server racks down both sides */
+body::before,body::after{content:"";position:fixed;top:0;bottom:0;width:22px;background:repeating-linear-gradient(#141128 0 18px,#0a0918 18px 22px);z-index:0;pointer-events:none}
+body::before{left:0}body::after{right:0}
+.leds{position:fixed;top:0;bottom:0;width:22px;z-index:1;pointer-events:none}
+.leds.l{left:0}.leds.r{right:0}
+.leds i{position:absolute;left:8px;width:6px;height:6px;border-radius:50%;background:#3ddc84;box-shadow:0 0 6px #3ddc84;animation:blink 1.7s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.15}}
+.wrap{position:relative;z-index:2;max-width:1100px;margin:0 auto;padding:12px max(30px,env(safe-area-inset-right)) 40px max(30px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.home{font:800 14px var(--ui);color:#111;text-decoration:none;background:#fff;border:3px solid var(--line);border-radius:12px;padding:5px 11px;box-shadow:3px 3px 0 var(--line)}
+.logo{flex:1;font:400 clamp(22px,4.4vw,40px)/1 var(--big);letter-spacing:.02em;display:flex;gap:4px;justify-content:center}
+.logo span{display:inline-block;padding:4px 6px 3px;border-radius:8px 8px 2px 2px;background:var(--c);color:#0d0b1e;box-shadow:0 4px 0 var(--line)}
+.wallet{display:flex;align-items:center;gap:8px;background:var(--panel);border:3px solid var(--line);border-radius:14px;padding:6px 12px;box-shadow:0 4px 0 var(--line)}
+.wallet b{font:800 20px var(--mono);color:var(--gold);font-variant-numeric:tabular-nums}
+.wallet small{color:var(--mut);font:700 12px var(--mono)}
+.ib{width:38px;height:38px;border-radius:12px;border:3px solid var(--line);background:var(--panel2);display:grid;place-items:center;padding:0}
+.ib svg{width:20px;height:20px;fill:none;stroke:var(--fg);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 10px}
+nav button{border:3px solid var(--line);background:var(--panel);border-radius:12px 12px 4px 4px;padding:7px 14px;font-weight:900}
+nav button.on{background:var(--gold);color:#111}
+nav button .dot{display:inline-block;min-width:18px;height:18px;border-radius:9px;background:#ff4f6d;color:#fff;font:900 11px/18px var(--ui);text-align:center;margin-left:5px;padding:0 4px}
+.panel{background:var(--panel);border:3px solid var(--line);border-radius:18px;padding:14px;box-shadow:0 6px 0 var(--line)}
+.muted{color:var(--mut);font-weight:700}
+.btn{border:3px solid var(--line);border-radius:14px;background:#fff;color:#111;font-weight:900;padding:10px 16px;box-shadow:0 5px 0 var(--line);transition:transform .06s}
+.btn:active:not(:disabled){transform:translateY(3px);box-shadow:0 2px 0 var(--line)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.g{background:var(--gold)}.btn.p{background:#c9a8ff}.btn.b{background:#8ad0ff}.btn.r{background:#ff8a9e}.btn.gr{background:#7ee8a8}
+.btn small{display:block;font:800 12px var(--mono);opacity:.75}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+/* the crawler */
+.machine{position:relative;background:linear-gradient(#211d42,#141129);border:3px solid var(--line);border-radius:22px;padding:16px;box-shadow:0 8px 0 var(--line),inset 0 0 40px rgba(120,80,255,.15)}
+.mtitle{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.mtitle h2{margin:0;font:400 20px var(--big);letter-spacing:.03em}
+.reelbox{position:relative;height:250px;overflow:hidden;border-radius:14px;background:#0a0918;border:3px solid var(--line)}
+.reel{position:absolute;left:0;top:20px;display:flex;gap:12px;will-change:transform}
+.needle{position:absolute;left:50%;top:0;bottom:0;width:4px;margin-left:-2px;background:var(--gold);box-shadow:0 0 12px var(--gold);z-index:3}
+.needle::before,.needle::after{content:"";position:absolute;left:-8px;border:10px solid transparent}
+.needle::before{top:0;border-top-color:var(--gold)}.needle::after{bottom:0;border-bottom-color:var(--gold)}
+.fadeL,.fadeR{position:absolute;top:0;bottom:0;width:80px;z-index:2;pointer-events:none}
+.fadeL{left:0;background:linear-gradient(90deg,#0a0918,transparent)}.fadeR{right:0;background:linear-gradient(270deg,#0a0918,transparent)}
+/* cards */
+.card{flex:0 0 auto;width:150px;height:206px;border-radius:14px;background:linear-gradient(160deg,#2a2552,#17142f 60%);border:4px solid var(--rc);box-shadow:0 0 0 2px var(--line),0 0 18px color-mix(in srgb,var(--rc) 45%,transparent);padding:10px 9px;display:flex;flex-direction:column;align-items:center;gap:6px;position:relative;overflow:hidden}
+.card .rar{font:900 10px var(--ui);letter-spacing:.12em;text-transform:uppercase;color:var(--rc)}
+.card .logoc{width:64px;height:64px;border-radius:16px;display:grid;place-items:center;font:400 30px var(--big);color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35);border:3px solid var(--line)}
+.card .dom{font:800 14px/1.15 var(--mono);text-align:center;word-break:break-all;max-height:3.5em;overflow:hidden}
+.card .tld{font:800 10px var(--mono);background:#0a0918;border-radius:6px;padding:1px 6px;color:var(--mut)}
+.card .rank{margin-top:auto;font:800 13px var(--mono);color:var(--rc)}
+.card.mythic{background:linear-gradient(160deg,#4a1b5c,#1a0f33 60%)}
+.card.mythic::after,.card.legendary::after{content:"";position:absolute;inset:-50%;background:conic-gradient(from 0deg,transparent,rgba(255,255,255,.18),transparent 30%);animation:spin 3s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.card.big{width:220px;height:300px;padding:16px 12px;gap:10px}
+.card.big .logoc{width:100px;height:100px;font-size:46px;border-radius:24px}
+.card.big .dom{font-size:20px}
+.card.big .rank{font-size:17px}
+.card.sm{width:118px;height:156px;padding:7px 6px;gap:4px}
+.card.sm .logoc{width:44px;height:44px;font-size:20px;border-radius:12px}
+.card.sm .dom{font-size:11.5px}
+.card.sm .rank{font-size:11px}
+.card .cnt{position:absolute;top:24px;right:5px;z-index:1;background:var(--line);color:#fff;font:900 11px var(--ui);border-radius:8px;padding:1px 6px}
+.pullbtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:14px}
+.pity{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;margin-top:10px;font:700 12px var(--mono);color:var(--mut)}
+.pity b{color:var(--fg)}
+/* reveal */
+.ov{position:fixed;inset:0;z-index:50;background:rgba(5,4,15,.82);display:flex;padding:16px;overflow-y:auto}
+.ov>div{margin:auto}
+@media (max-height:560px){.card.big{width:180px;height:240px;gap:6px}.card.big .logoc{width:70px;height:70px;font-size:32px}.reveal{gap:8px}}
+.reveal{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center;max-width:100%}
+.reveal h3{margin:0;font:400 clamp(22px,5vw,38px) var(--big);color:var(--rc);text-shadow:0 0 20px var(--rc)}
+.reveal .grid10{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:900px;max-height:62vh;overflow:auto;padding:6px}
+.beam{position:fixed;inset:0;pointer-events:none;z-index:49;background:radial-gradient(circle at 50% 45%,var(--rc),transparent 55%);opacity:0;animation:beam 1.2s ease-out}
+@keyframes beam{0%{opacity:.85}100%{opacity:0}}
+.pop{animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{0%{transform:scale(.3) rotate(-8deg);opacity:0}100%{transform:none;opacity:1}}
+.shake{animation:shake .5s}
+@keyframes shake{20%{transform:translate(-8px,4px)}40%{transform:translate(7px,-5px)}60%{transform:translate(-5px,3px)}80%{transform:translate(4px,-2px)}}
+/* lists */
+.odds{width:100%;border-collapse:collapse;font:700 14px var(--mono)}
+.odds td,.odds th{padding:7px 8px;border-bottom:1px solid #2b2650;text-align:left}
+.odds th{font:900 12px var(--ui);color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
+.tierdot{display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--rc);margin-right:6px;vertical-align:-1px}
+.colgrid{display:flex;flex-wrap:wrap;gap:10px}
+.tierhead{display:flex;justify-content:space-between;align-items:center;margin:16px 0 8px;font:900 16px var(--ui)}
+.tierhead .bar{flex:1;height:10px;background:#0a0918;border-radius:6px;margin:0 12px;overflow:hidden;border:2px solid var(--line)}
+.tierhead .bar i{display:block;height:100%;background:var(--rc)}
+input.t,select.t{font:700 15px var(--mono);background:#0a0918;color:var(--fg);border:3px solid var(--line);border-radius:12px;padding:8px 10px}
+.hist{display:flex;flex-direction:column;gap:4px;max-height:340px;overflow:auto;font:700 13px var(--mono)}
+.hist div{min-width:0;display:flex;justify-content:space-between;gap:10px;padding:4px 8px;border-radius:8px;background:#141129;border-left:5px solid var(--rc)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.tile{background:var(--panel2);border:3px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.tile h4{margin:0;font:900 16px var(--ui)}
+.tile.done{border-color:var(--uncommon)}
+.prog{height:10px;background:#0a0918;border-radius:6px;overflow:hidden;border:2px solid var(--line)}
+.prog i{display:block;height:100%;background:var(--uncommon)}
+.tldgrid{display:flex;flex-wrap:wrap;gap:6px}
+.tldgrid span{font:800 13px var(--mono);background:#0a0918;border:2px solid #2b2650;border-radius:8px;padding:3px 8px}
+.tldgrid span.got{background:var(--gold);color:#111;border-color:var(--line)}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#fff;color:#111;border:3px solid var(--line);border-radius:14px;padding:9px 16px;font-weight:900;box-shadow:0 5px 0 var(--line);opacity:0;transition:opacity .25s;pointer-events:none;z-index:80;max-width:92%;text-align:center}
+#toast.on{opacity:1}
+.modal{background:var(--panel);border:3px solid var(--line);border-radius:18px;padding:18px;max-width:440px;box-shadow:0 8px 0 var(--line)}
+.modal h3{margin:0 0 8px;font:400 18px var(--big)}
+@media (max-width:640px){.wrap{padding-left:28px;padding-right:28px}.logo{order:-1;flex-basis:100%;font-size:24px;gap:3px}.home{flex:1;text-align:center}nav button{padding:6px 10px;font-size:13px}.mtitle span{font-size:12px}.machine{padding:10px}.hist div span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.pity{gap:8px}.reelbox{height:200px}.card{width:118px;height:166px}.card .logoc{width:48px;height:48px;font-size:22px}.card .dom{font-size:12px}.logo span{padding:3px 4px 2px}}
+@media (prefers-reduced-motion:reduce){.card.mythic::after,.card.legendary::after,.leds i{animation:none}}
+</style>
+</head>
+<body>
+<div class="leds l" id="ledsL"></div><div class="leds r" id="ledsR"></div>
+<div class="wrap">
+  <header>
+    <a class="home" href="index.html">&larr; Kai.fun</a>
+    <div class="logo" aria-label="Webling" id="logo"></div>
+    <div class="wallet" title="Bytes"><svg width="22" height="22" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3" fill="#ffd23f" stroke="#060512" stroke-width="2"/><path d="M8 9h3v6H8zM13 9h3v6h-3z" fill="#060512"/></svg><div><b id="bytes">0</b><br><small id="rate">+0 B/min</small></div></div>
+    <button class="ib" id="snd" aria-label="Sound"><svg viewBox="0 0 24 24" id="sndIco"></svg></button>
+  </header>
+  <nav id="nav">
+    <button data-tab="crawl" class="on">The Crawler</button>
+    <button data-tab="col">Bookmarks</button>
+    <button data-tab="trade">Trade Up</button>
+    <button data-tab="shop">Upgrades</button>
+    <button data-tab="goals">Sets &amp; Goals</button>
+    <button data-tab="odds">Odds &amp; Stats</button>
+  </nav>
+  <main id="main"></main>
+  <p class="muted" style="text-align:center;font-size:12px;margin-top:22px">Bytes are pretend and cannot be bought or cashed out. Websites come from the Tranco list of the 1,000,000 most popular domains, with adult and gambling sites filtered out. Visit them at your own risk.</p>
+</div>
+<div id="toast"></div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const fmt = n => Math.floor(n).toLocaleString('en-US');
+const fmtR = n => (n < 10 && n % 1) ? n.toFixed(1) : fmt(n);
+
+// ---------- rarities ----------
+const TIERS = [
+  { k: 'mythic', n: 'Mythic', lo: 1, hi: 10, p: 0.0002, val: 100000, inc: 5000 },
+  { k: 'legendary', n: 'Legendary', lo: 11, hi: 100, p: 0.0015, val: 9000, inc: 700 },
+  { k: 'epic', n: 'Epic', lo: 101, hi: 1000, p: 0.01, val: 1500, inc: 120 },
+  { k: 'rare', n: 'Rare', lo: 1001, hi: 10000, p: 0.05, val: 300, inc: 20 },
+  { k: 'uncommon', n: 'Uncommon', lo: 10001, hi: 100000, p: 0.2, val: 50, inc: 3 },
+  { k: 'common', n: 'Common', lo: 100001, hi: 1000000, p: 0, val: 10, inc: 0.5 }
+];
+const TI = {}; TIERS.forEach((t, i) => { t.i = i; TI[t.k] = t; });
+const tierOf = r => TIERS.find(t => r >= t.lo && r <= t.hi);
+const COL = k => `var(--${k})`;
+const PITY_EPIC = 90, PITY_LEG = 600;
+
+// ---------- save ----------
+const KEY = 'webling.v1';
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
+if (!S) S = { bytes: 1000, owned: {}, pulls: 0, spent: 0, earned: 0, hist: [], best: null, pityE: 0, pityL: 0, up: {}, daily: '', freeDay: '', hidden: {}, last: Date.now(), warned: false, mute: false, goals: {}, sold: 0, trades: 0 };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const up = k => S.up[k] || 0;
+
+// ---------- data ----------
+let TOP = [];                 // [[rank, domain]] for ranks 1..1000
+const CHUNKS = {};            // chunk index -> array of 10,000 domains ('' = filtered)
+function chunk(c) {
+  if (CHUNKS[c]) return Promise.resolve(CHUNKS[c]);
+  return fetch('webling/c' + String(c).padStart(2, '0') + '.txt').then(r => { if (!r.ok) throw new Error('data'); return r.text(); }).then(t => (CHUNKS[c] = t.split(/\r?\n/)));
+}
+async function domainAt(rank, noFetch) {
+  if (rank <= 1000) { const hit = TOP.find(x => x[0] === rank); if (hit) return hit; const t = tierOf(rank); const pool = TOP.filter(x => x[0] >= t.lo && x[0] <= t.hi); return pool[Math.floor(Math.random() * pool.length)]; }
+  let c = Math.floor((rank - 1) / 10000);
+  if (noFetch && !CHUNKS[c]) {   // big crawls reuse slices already downloaded instead of fetching dozens of files
+    const t = tierOf(rank), cs = Object.keys(CHUNKS).map(Number).filter(k => k * 10000 + 10000 >= t.lo && k * 10000 + 1 <= t.hi);
+    if (cs.length) { c = cs[Math.floor(Math.random() * cs.length)]; rank = c * 10000 + 1 + Math.floor(Math.random() * 10000); if (tierOf(rank) !== t) rank = Math.max(t.lo, Math.min(t.hi, rank)); c = Math.floor((rank - 1) / 10000); }
+  }
+  const arr = await chunk(c), base = c * 10000 + 1;
+  let i = rank - base;
+  for (let k = 0; k < 10000; k++) { const j = (i + k) % arr.length; if (arr[j] && !S.hidden[arr[j]]) { const r2 = base + j; if (tierOf(r2) === tierOf(rank)) return [r2, arr[j]]; } }
+  return [rank, 'example.com'];
+}
+function randomRankIn(t) { return t.lo + Math.floor(Math.random() * (t.hi - t.lo + 1)); }
+function rollTier(minTier) {
+  const luck = 1 + 0.1 * up('luck');
+  let x = Math.random(), acc = 0;
+  for (const t of TIERS) {
+    if (t.k === 'common') return t;
+    acc += t.p * luck;
+    if (x < acc) return (minTier && t.i > minTier.i) ? minTier : t;
+  }
+  return TIERS[5];
+}
+
+// ---------- look ----------
+function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function logoStyle(d) { const h = hash(d), a = h % 360, b = (a + 40 + (h >> 9) % 80) % 360; return `background:linear-gradient(135deg,hsl(${a},70%,55%),hsl(${b},75%,40%))`; }
+function letter(d) { const core = d.replace(/^www\./, ''); return (core.match(/[a-z0-9]/) || ['?'])[0].toUpperCase(); }
+function tld(d) { const p = d.split('.'); return '.' + p[p.length - 1]; }
+function cardHTML(r, d, cls = '', extra = '') {
+  const t = tierOf(r);
+  return `<div class="card ${t.k} ${cls}" style="--rc:${COL(t.k)}" data-d="${esc(d)}">${extra}<div class="rar">${t.n}</div><div class="logoc" style="${logoStyle(d)}">${letter(d)}</div><div class="dom">${esc(d)}</div><div class="tld">${esc(tld(d))}</div><div class="rank">#${fmt(r)}</div></div>`;
+}
+
+// ---------- sound ----------
+let AC = null;
+function ac() { if (S.mute) return null; if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } } if (AC.state === 'suspended') AC.resume(); return AC; }
+function tone(f, d, type = 'square', vol = 0.05, delay = 0, slide = 0) {
+  const a = ac(); if (!a) return; const t = a.currentTime + delay, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + 0.05);
+}
+const SFX = {
+  tick: (k) => tone(500 + k * 18, 0.03, 'square', 0.025),
+  reveal: (i) => { const chords = [[523, 659, 784, 1047, 1319], [523, 659, 784, 1047], [440, 554, 659, 880], [392, 494, 587], [349, 440, 523], [330, 392]]; chords[i].forEach((f, k) => tone(f, 0.5 + (5 - i) * 0.05, i < 2 ? 'sawtooth' : 'triangle', i < 2 ? 0.05 : 0.07, k * 0.07)); if (i < 2) tone(80, 1.2, 'sine', 0.2, 0, 40); },
+  coin: () => { tone(988, 0.07, 'square', 0.04); tone(1319, 0.18, 'square', 0.04, 0.07); },
+  buy: () => [660, 880, 1100].forEach((f, k) => tone(f, 0.1, 'square', 0.04, k * 0.06)),
+  no: () => tone(180, 0.2, 'sawtooth', 0.05, 0, 120)
+};
+function sndIcon() { $('sndIco').innerHTML = S.mute ? '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/>' : '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12"/>'; }
+$('snd').onclick = () => { S.mute = !S.mute; save(); sndIcon(); };
+
+// ---------- economy ----------
+function uniques() { return Object.keys(S.owned).length; }
+function incomePerMin() {
+  let s = 0; for (const d in S.owned) s += tierOf(S.owned[d].r).inc;
+  return s * (1 + 0.25 * up('ads'));
+}
+function addBytes(n, why) { S.bytes += n; if (n > 0) S.earned += n; renderWallet(); }
+function renderWallet() { $('bytes').textContent = fmt(S.bytes); $('rate').textContent = '+' + fmtR(incomePerMin()) + ' B/min'; }
+function tickIncome() {
+  const now = Date.now(), dt = Math.min(now - S.last, 8 * 3600e3) / 60000;
+  S.last = now;
+  const gain = incomePerMin() * dt;
+  if (gain > 0) { S.bytes += gain; S.earned += gain; }
+  renderWallet();
+  return gain;
+}
+function own(r, d) {
+  const o = S.owned[d]; const isNew = !o;
+  if (o) o.n++; else S.owned[d] = { r, n: 1, t: Date.now() };
+  if (up('autopark') && !isNew && tierOf(r).k === 'common') { S.owned[d].n--; addBytes(TI.common.val); S.sold++; return { isNew, parked: true }; }
+  return { isNew };
+}
+
+// ---------- pulling ----------
+const PRICE = { 1: 100, 10: 900, 50: 4250 };
+let spinning = false;
+async function pull(n, free) {
+  if (spinning) return;
+  const cost = free ? 0 : PRICE[n];
+  if (S.bytes < cost) { SFX.no(); toast('Not enough Bytes. Your sites earn more every minute, or sell some duplicates.'); return; }
+  spinning = true; renderCrawl();
+  S.bytes -= cost; S.spent += cost; renderWallet();
+  const results = []; let fetched = 0;
+  for (let k = 0; k < n; k++) {
+    S.pityE++; S.pityL++;
+    let t = rollTier();
+    if (S.pityL >= PITY_LEG && t.i > 1) t = TI.legendary;
+    else if (S.pityE >= PITY_EPIC && t.i > 2) t = TI.epic;
+    if (n >= 10 && k === n - 1 && !results.some(x => tierOf(x[0]).i <= 3) && t.i > 3) t = TI.rare;   // a 10-crawl always has a Rare or better
+    if (t.i <= 2) S.pityE = 0;
+    if (t.i <= 1) S.pityL = 0;
+    let res;
+    const before = Object.keys(CHUNKS).length;
+    try { res = await domainAt(randomRankIn(t), fetched >= 3); } catch (e) { res = null; }
+    fetched += Object.keys(CHUNKS).length - before;
+    if (!res) { spinning = false; S.bytes += cost; toast('Could not reach the website list. Check your connection and try again.'); renderCrawl(); renderWallet(); return; }
+    results.push(res);
+  }
+  S.pulls += n;
+  const best = results.reduce((a, b) => (a[0] < b[0] ? a : b));
+  await spinReel(best);
+  const info = results.map(([r, d]) => Object.assign({ r, d }, own(r, d)));
+  info.forEach(x => { S.hist.unshift([x.r, x.d, Date.now()]); });
+  S.hist = S.hist.slice(0, 60);
+  if (!S.best || best[0] < S.best[0]) S.best = best;
+  checkGoals();
+  save(); spinning = false;
+  showReveal(info, best);
+  renderWallet(); renderNav();
+}
+// reel filler: a teasing mix (more shiny cards than the real odds), drawn only from data already loaded
+function fillerRank() { const x = Math.random(); const t = x < 0.03 ? TI.legendary : x < 0.1 ? TI.epic : x < 0.25 ? TI.rare : x < 0.5 ? TI.uncommon : TI.common; return randomRankIn(t); }
+function fillerDomain(r) {
+  const t = tierOf(r);
+  if (r <= 1000) { const p = TOP.filter(x => x[0] >= t.lo && x[0] <= t.hi); return p[Math.floor(Math.random() * p.length)] || TOP[0]; }
+  const cs = Object.keys(CHUNKS).map(Number).filter(c => c * 10000 + 10000 >= t.lo && c * 10000 + 1 <= t.hi);
+  if (!cs.length) return TOP.length ? TOP[100 + Math.floor(Math.random() * (TOP.length - 100))] : [r, 'loading.web'];
+  const c = cs[Math.floor(Math.random() * cs.length)], arr = CHUNKS[c];
+  for (let k = 0; k < 80; k++) { const j = Math.floor(Math.random() * arr.length), rr = c * 10000 + j + 1; if (arr[j] && tierOf(rr) === t) return [rr, arr[j]]; }
+  return TOP[TOP.length - 1];
+}
+function spinReel(win) {
+  return new Promise(resolve => {
+    const reel = $('reel'), box = $('reelbox');
+    if (!reel) return resolve();
+    const N = 48, WIN = 42;
+    let h = '';
+    for (let k = 0; k < N; k++) { const [r, d] = k === WIN ? win : fillerDomain(fillerRank()); h += cardHTML(r, d); }
+    reel.innerHTML = h;
+    const cw = reel.children[0].getBoundingClientRect().width + 12;
+    const target = WIN * cw + cw / 2 - box.clientWidth / 2 + (Math.random() - 0.5) * cw * 0.6;
+    const dur = [4.6, 2.6, 1.2][up('speed')] * 1000;
+    reel.style.transform = 'translateX(0)';
+    const t0 = performance.now(); let lastIdx = -1;
+    const ease = x => 1 - Math.pow(1 - x, 4);
+    function frame(now) {
+      const p = Math.min(1, (now - t0) / dur), x = target * ease(p);
+      reel.style.transform = `translateX(${-x}px)`;
+      const idx = Math.floor((x + box.clientWidth / 2) / cw);
+      if (idx !== lastIdx) { lastIdx = idx; SFX.tick(Math.min(40, idx)); }
+      if (p < 1) requestAnimationFrame(frame); else resolve();
+    }
+    requestAnimationFrame(frame);
+    setTimeout(() => { reel.style.transform = `translateX(${-target}px)`; resolve(); }, dur + 400);   // backgrounded tabs skip frames
+  });
+}
+function showReveal(info, best, title) {
+  const t = tierOf(best[0]);
+  const ov = document.createElement('div'); ov.className = 'ov'; ov.style.setProperty('--rc', COL(t.k));
+  const beam = document.createElement('div'); beam.className = 'beam'; beam.style.setProperty('--rc', COL(t.k)); document.body.appendChild(beam); setTimeout(() => beam.remove(), 1300);
+  if (t.i <= 1) document.body.classList.add('shake'), setTimeout(() => document.body.classList.remove('shake'), 600);
+  SFX.reveal(t.i);
+  const one = info.length === 1;
+  const head = t.i === 0 ? 'MYTHIC PULL!!' : t.i === 1 ? 'LEGENDARY!' : t.i === 2 ? 'EPIC!' : title ? title : one ? 'You crawled...' : `${info.length} sites crawled`;
+  const cards = info.slice().sort((a, b) => a.r - b.r).map(x => cardHTML(x.r, x.d, (one ? 'big ' : 'sm ') + 'pop', x.isNew ? '<span class="cnt" style="background:var(--uncommon);color:#111">NEW</span>' : (x.parked ? '<span class="cnt">SOLD</span>' : ''))).join('');
+  const topPct = (best[0] / 1e6 * 100);
+  ov.innerHTML = `<div class="reveal" style="--rc:${COL(t.k)}"><h3>${head}</h3>${one ? cards : `<div class="grid10">${cards}</div>`}
+    <div class="muted">${one ? `Rank #${fmt(best[0])} on the internet, the top ${topPct < 0.01 ? topPct.toFixed(4) : topPct < 1 ? topPct.toFixed(3) : topPct.toFixed(1)}% of websites.` : `Best pull: ${esc(best[1])}, rank #${fmt(best[0])}.`}</div>
+    <div class="row" style="justify-content:center">${one ? `<button class="btn b" id="vVisit">Visit ${esc(best[1])}</button><button class="btn" id="vShare">Copy brag</button>` : '<button class="btn" id="vShare">Copy brag</button>'}<button class="btn g" id="vOk">Nice</button></div></div>`;
+  document.body.appendChild(ov);
+  const close = () => { ov.remove(); renderTab(); };
+  ov.querySelector('#vOk').onclick = close; ov.onclick = e => { if (e.target === ov) close(); };
+  if (ov.querySelector('#vVisit')) ov.querySelector('#vVisit').onclick = () => visit(best[1]);
+  ov.querySelector('#vShare').onclick = () => copy(`I crawled ${best[1]} on Webling. Rank #${fmt(best[0])} (${t.n}). kaifun.fun/webling.html`);
+}
+function visit(d) {
+  const go = () => window.open('https://' + d, '_blank', 'noopener');
+  if (S.warned) return go();
+  modal(`<h3>Leaving Webling</h3><p class="muted">Webling picks websites at random from the million most popular. Most are normal, some are boring company servers, and a few might be weird. Open ${esc(d)} in a new tab?</p><div class="row"><button class="btn g" id="mGo">Open it</button><button class="btn" id="mNo">Stay here</button></div>`, m => {
+    m.querySelector('#mGo').onclick = () => { S.warned = true; save(); m.remove(); go(); };
+    m.querySelector('#mNo').onclick = () => m.remove();
+  });
+}
+function modal(html, wire) { const ov = document.createElement('div'); ov.className = 'ov'; ov.innerHTML = `<div class="modal">${html}</div>`; document.body.appendChild(ov); ov.onclick = e => { if (e.target === ov) ov.remove(); }; wire(ov); }
+function copy(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Copied. Go and brag.'), () => prompt('Copy this:', t)); }
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2600); }
+
+// ---------- sets and goals ----------
+const SETS = [
+  { n: 'Big Tech', d: ['google.com', 'microsoft.com', 'apple.com', 'amazon.com', 'facebook.com'], reward: 50000 },
+  { n: 'Search Engines', d: ['google.com', 'bing.com', 'yahoo.com', 'duckduckgo.com', 'baidu.com', 'yandex.ru'], reward: 30000 },
+  { n: 'Social Media', d: ['facebook.com', 'instagram.com', 'twitter.com', 'x.com', 'tiktok.com', 'reddit.com', 'linkedin.com', 'pinterest.com'], reward: 40000 },
+  { n: 'Watch Party', d: ['youtube.com', 'netflix.com', 'twitch.tv', 'vimeo.com', 'spotify.com'], reward: 25000 },
+  { n: 'Shop Till You Drop', d: ['amazon.com', 'ebay.com', 'aliexpress.com', 'walmart.com', 'etsy.com', 'shopify.com'], reward: 25000 },
+  { n: 'Big Brain', d: ['wikipedia.org', 'wikimedia.org', 'stackoverflow.com', 'github.com', 'mozilla.org', 'w3.org'], reward: 25000 },
+  { n: 'The Plumbing', d: ['cloudflare.com', 'amazonaws.com', 'akamai.net', 'gstatic.com', 'googleapis.com', 'fbcdn.net'], reward: 30000 }
+];
+const GOALS = [
+  { id: 'r1', n: 'First Rare', d: 'Crawl a Rare site.', ok: () => anyTier(3), reward: 500 },
+  { id: 'e1', n: 'Epic Find', d: 'Crawl an Epic site.', ok: () => anyTier(2), reward: 3000 },
+  { id: 'l1', n: 'Legend', d: 'Crawl a Legendary site.', ok: () => anyTier(1), reward: 20000 },
+  { id: 'm1', n: 'Mythic', d: 'Crawl one of the top 10 websites on Earth.', ok: () => anyTier(0), reward: 200000 },
+  { id: 'u100', n: 'Bookmarker', d: 'Own 100 different sites.', ok: () => uniques() >= 100, reward: 2000 },
+  { id: 'u1000', n: 'Hoarder', d: 'Own 1,000 different sites.', ok: () => uniques() >= 1000, reward: 20000 },
+  { id: 't25', n: 'World Traveller', d: 'Collect 25 different web endings (.com, .de, .io...).', ok: () => tlds().size >= 25, reward: 3000 },
+  { id: 't60', n: 'Every Corner', d: 'Collect 60 different web endings.', ok: () => tlds().size >= 60, reward: 15000 },
+  { id: 'gov', n: 'Official Business', d: 'Crawl a .gov site.', ok: () => hasEnd('.gov'), reward: 1500 },
+  { id: 'edu', n: 'Back to School', d: 'Crawl a .edu site.', ok: () => hasEnd('.edu'), reward: 1500 },
+  { id: 'short', n: 'Three Letters', d: 'Own a site whose name is three characters or shorter (like x.com).', ok: () => Object.keys(S.owned).some(d => d.split('.')[0].length <= 3), reward: 1500 },
+  { id: 'long', n: 'Mouthful', d: 'Own a site with a name over 25 characters.', ok: () => Object.keys(S.owned).some(d => d.length > 25), reward: 800 },
+  { id: 'p500', n: 'Addicted to Crawling', d: 'Crawl 500 times.', ok: () => S.pulls >= 500, reward: 5000 },
+  { id: 'trade', n: 'Middle Manager', d: 'Do 10 trade-ups.', ok: () => S.trades >= 10, reward: 4000 }
+];
+function anyTier(i) { return Object.values(S.owned).some(o => tierOf(o.r).i <= i); }
+function hasEnd(e) { return Object.keys(S.owned).some(d => d.endsWith(e)); }
+function tlds() { return new Set(Object.keys(S.owned).map(tld)); }
+function checkGoals() {
+  GOALS.forEach(g => { if (!S.goals[g.id] && g.ok()) { S.goals[g.id] = 1; addBytes(g.reward); setTimeout(() => toast(`Goal: ${g.n}! +${fmt(g.reward)} B`), 900); } });
+  SETS.forEach(s => { const need = s.d.filter(d => TOPSET.has(d)); if (!S.goals['set:' + s.n] && need.length && need.every(d => S.owned[d])) { S.goals['set:' + s.n] = 1; addBytes(s.reward); setTimeout(() => toast(`Set complete: ${s.n}! +${fmt(s.reward)} B`), 1200); } });
+}
+let TOPSET = new Set();
+
+// ---------- tabs ----------
+let TAB = 'crawl', colFilter = { q: '', tier: 'all', sort: 'rank', page: 0 }, tradeTier = 'common';
+document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { TAB = b.dataset.tab; renderNav(); renderTab(); });
+function renderNav() {
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === TAB));
+  const today = new Date().toDateString(), gb = document.querySelector('[data-tab="crawl"]');
+  gb.innerHTML = 'The Crawler' + (S.freeDay !== today ? '<span class="dot">1</span>' : '');
+}
+function renderTab() { ({ crawl: renderCrawl, col: renderCol, trade: renderTrade, shop: renderShop, goals: renderGoals, odds: renderOdds })[TAB](); }
+function renderCrawl() {
+  if (TAB !== 'crawl') return;
+  const today = new Date().toDateString(), free = S.freeDay !== today;
+  const keep = $('reel') ? $('reel').innerHTML : '';
+  $('main').innerHTML = `<div class="machine"><div class="mtitle"><h2>THE CRAWLER</h2><span class="muted">Every pull is a real website. Rank #1 is the rarest thing on the internet.</span></div>
+    <div class="reelbox" id="reelbox"><div class="fadeL"></div><div class="fadeR"></div><div class="needle"></div><div class="reel" id="reel"></div></div>
+    <div class="pullbtns">
+      ${free ? '<button class="btn gr" id="pF">Free daily crawl<small>once a day</small></button>' : ''}
+      <button class="btn g" id="p1">Crawl x1<small>${fmt(PRICE[1])} B</small></button>
+      <button class="btn p" id="p10">Crawl x10<small>${fmt(PRICE[10])} B · Rare or better</small></button>
+      ${up('bulk') ? `<button class="btn b" id="p50">Crawl x50<small>${fmt(PRICE[50])} B</small></button>` : ''}
+    </div>
+    <div class="pity"><span>Epic guaranteed in <b>${PITY_EPIC - S.pityE}</b></span><span>Legendary guaranteed in <b>${PITY_LEG - S.pityL}</b></span><span>Crawls: <b>${fmt(S.pulls)}</b></span></div></div>
+    <div class="panel" style="margin-top:16px"><div class="row" style="justify-content:space-between"><b>Recent crawls</b><span class="muted">Best ever: ${S.best ? esc(S.best[1]) + ' #' + fmt(S.best[0]) : 'nothing yet'}</span></div>
+    <div class="hist" style="margin-top:8px">${S.hist.slice(0, 20).map(([r, d]) => `<div style="--rc:${COL(tierOf(r).k)}"><span>${esc(d)}</span><span style="color:var(--rc)">${tierOf(r).n} #${fmt(r)}</span></div>`).join('') || '<span class="muted">Nothing crawled yet. Hit the button.</span>'}</div></div>`;
+  const reel = $('reel');
+  if (keep) reel.innerHTML = keep;
+  else { let h = ''; for (let k = 0; k < 12; k++) { const [r, d] = fillerDomain(fillerRank()); h += cardHTML(r, d); } reel.innerHTML = h; reel.style.transform = 'translateX(-60px)'; }
+  const dis = spinning;
+  ['pF', 'p1', 'p10', 'p50'].forEach(id => { if ($(id)) $(id).disabled = dis; });
+  if ($('pF')) $('pF').onclick = () => { S.freeDay = today; pull(1, true); };
+  $('p1').onclick = () => pull(1); $('p10').onclick = () => pull(10); if ($('p50')) $('p50').onclick = () => pull(50);
+}
+function sortedOwned() {
+  let list = Object.entries(S.owned).filter(([d, o]) => o.n > 0).map(([d, o]) => ({ d, r: o.r, n: o.n, t: o.t }));
+  if (colFilter.tier !== 'all') list = list.filter(x => tierOf(x.r).k === colFilter.tier);
+  if (colFilter.q) list = list.filter(x => x.d.includes(colFilter.q));
+  list.sort(colFilter.sort === 'rank' ? (a, b) => a.r - b.r : colFilter.sort === 'new' ? (a, b) => b.t - a.t : (a, b) => b.n - a.n || a.r - b.r);
+  return list;
+}
+function renderCol() {
+  const list = sortedOwned(), per = 120, pages = Math.max(1, Math.ceil(list.length / per));
+  colFilter.page = Math.min(colFilter.page, pages - 1);
+  const counts = TIERS.map(t => Object.values(S.owned).filter(o => o.n > 0 && tierOf(o.r) === t).length);
+  const dupVal = Object.values(S.owned).reduce((s, o) => s + Math.max(0, o.n - 1) * tierOf(o.r).val, 0);
+  $('main').innerHTML = `<div class="panel"><div class="row" style="justify-content:space-between"><div><b style="font-size:18px">Your bookmarks</b><div class="muted">${fmt(uniques())} different websites · ${tlds().size} web endings</div></div>
+    <div class="row"><input class="t" id="q" placeholder="Search your sites" value="${esc(colFilter.q)}"><select class="t" id="tf"><option value="all">All tiers</option>${TIERS.map(t => `<option value="${t.k}"${colFilter.tier === t.k ? ' selected' : ''}>${t.n}</option>`).join('')}</select>
+    <select class="t" id="so"><option value="rank">Rarest first</option><option value="new"${colFilter.sort === 'new' ? ' selected' : ''}>Newest</option><option value="dup"${colFilter.sort === 'dup' ? ' selected' : ''}>Most copies</option></select>
+    <button class="btn r" id="sellDup"${dupVal ? '' : ' disabled'}>Sell all duplicates<small>+${fmt(dupVal)} B</small></button></div></div>
+    <div class="row" style="margin:10px 0">${TIERS.map((t, i) => `<span style="--rc:${COL(t.k)}"><span class="tierdot"></span>${t.n}: <b>${fmt(counts[i])}</b> / ${fmt(t.hi - t.lo + 1)}</span>`).join(' ')}</div>
+    <div class="colgrid">${list.slice(colFilter.page * per, colFilter.page * per + per).map(x => cardHTML(x.r, x.d, 'sm', x.n > 1 ? `<span class="cnt">x${x.n}</span>` : '')).join('') || '<span class="muted">No sites here yet.</span>'}</div>
+    ${pages > 1 ? `<div class="row" style="justify-content:center;margin-top:12px"><button class="btn" id="pp"${colFilter.page ? '' : ' disabled'}>Previous</button><span class="muted">Page ${colFilter.page + 1} of ${pages}</span><button class="btn" id="pn"${colFilter.page < pages - 1 ? '' : ' disabled'}>Next</button></div>` : ''}
+    <p class="muted" style="font-size:12px">Click a card to visit, sell a copy or hide a site you never want to see again.</p></div>`;
+  $('q').oninput = e => { colFilter.q = e.target.value.trim().toLowerCase(); colFilter.page = 0; renderCol(); $('q').focus(); $('q').setSelectionRange(99, 99); };
+  $('tf').onchange = e => { colFilter.tier = e.target.value; colFilter.page = 0; renderCol(); };
+  $('so').onchange = e => { colFilter.sort = e.target.value; renderCol(); };
+  if ($('pp')) $('pp').onclick = () => { colFilter.page--; renderCol(); };
+  if ($('pn')) $('pn').onclick = () => { colFilter.page++; renderCol(); };
+  $('sellDup').onclick = () => { let n = 0, v = 0; for (const d in S.owned) { const o = S.owned[d]; if (o.n > 1) { n += o.n - 1; v += (o.n - 1) * tierOf(o.r).val; o.n = 1; } } S.sold += n; addBytes(v); SFX.coin(); save(); toast(`Sold ${fmt(n)} duplicates for ${fmt(v)} B.`); renderCol(); };
+  document.querySelectorAll('#main .card').forEach(c => c.onclick = () => cardMenu(c.dataset.d));
+}
+function cardMenu(d) {
+  const o = S.owned[d], t = tierOf(o.r);
+  modal(`<div style="display:flex;justify-content:center;margin-bottom:10px">${cardHTML(o.r, d, 'big')}</div><p class="muted" style="text-align:center">You own ${o.n} ${o.n === 1 ? 'copy' : 'copies'} · earns ${fmtR(t.inc * (1 + 0.25 * up('ads')))} B/min · sells for ${fmt(t.val)} B</p>
+    <div class="row" style="justify-content:center"><button class="btn b" id="cV">Visit</button><button class="btn r" id="cS">Sell one</button><button class="btn" id="cH">Hide this site</button></div>`, m => {
+    m.querySelector('#cV').onclick = () => visit(d);
+    m.querySelector('#cS').onclick = () => { o.n--; S.sold++; addBytes(t.val); SFX.coin(); if (o.n <= 0) delete S.owned[d]; save(); m.remove(); renderCol(); };
+    m.querySelector('#cH').onclick = () => { S.hidden[d] = 1; addBytes(t.val * o.n); delete S.owned[d]; save(); m.remove(); toast(`${d} is hidden and will never be crawled again. You got ${fmt(t.val * o.n)} B for it.`); renderCol(); };
+  });
+}
+function renderTrade() {
+  const t = TI[tradeTier], next = TIERS[t.i - 1];
+  const dups = Object.entries(S.owned).filter(([d, o]) => tierOf(o.r) === t).reduce((s, [d, o]) => s + o.n - 1, 0);
+  const all = Object.entries(S.owned).filter(([d, o]) => tierOf(o.r) === t).reduce((s, [d, o]) => s + o.n, 0);
+  $('main').innerHTML = `<div class="panel"><b style="font-size:18px">Trade Up</b><p class="muted">Feed 5 sites of one tier into the contract and get 1 random site from the next tier up. Duplicates are used first.</p>
+    <div class="row">${TIERS.slice(1).map(x => `<button class="btn ${x.k === tradeTier ? 'g' : ''}" data-t="${x.k}" style="--rc:${COL(x.k)}"><span class="tierdot"></span>${x.n}</button>`).join('')}</div>
+    <div class="row" style="margin-top:16px;justify-content:center;align-items:center;gap:20px">
+      <div style="text-align:center"><div style="font:400 40px var(--big);color:${COL(t.k)}">5x</div><div>${t.n}</div><div class="muted">You have ${fmt(all)} (${fmt(dups)} duplicates)</div></div>
+      <div style="font:400 40px var(--big)">&rarr;</div>
+      <div style="text-align:center"><div style="font:400 40px var(--big);color:${COL(next.k)}">1x</div><div>${next.n}</div><div class="muted">rank #${fmt(next.lo)} to #${fmt(next.hi)}</div></div></div>
+    <div class="row" style="justify-content:center;margin-top:16px"><button class="btn g" id="tgo"${dups >= 5 ? '' : ' disabled'}>Trade 5 duplicates</button><button class="btn r" id="tgoAll"${all >= 5 ? '' : ' disabled'}>Trade any 5 (can use your last copies)</button></div></div>`;
+  document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tradeTier = b.dataset.t; renderTrade(); });
+  $('tgo').onclick = () => tradeUp(true); $('tgoAll').onclick = () => tradeUp(false);
+}
+async function tradeUp(dupsOnly) {
+  const t = TI[tradeTier], next = TIERS[t.i - 1];
+  let need = 5;
+  const owned = Object.entries(S.owned).filter(([d, o]) => tierOf(o.r) === t).sort((a, b) => b[1].n - a[1].n || b[1].r - a[1].r);
+  for (const [d, o] of owned) { while (need > 0 && o.n > (dupsOnly ? 1 : 0)) { o.n--; need--; } if (o.n <= 0) delete S.owned[d]; if (!need) break; }
+  if (need) { toast('Not enough sites for that.'); return; }
+  const res = await domainAt(randomRankIn(next));
+  S.trades++;
+  const r = own(res[0], res[1]); checkGoals(); save();
+  showReveal([Object.assign({ r: res[0], d: res[1] }, r)], res, 'Trade-up result');
+}
+const SHOP = [
+  { k: 'ads', n: 'Ad Revenue', d: 'Every site you own earns 25% more traffic.', max: 12, cost: l => 400 * Math.pow(1.9, l) },
+  { k: 'luck', n: 'SEO Luck', d: 'Rare, Epic, Legendary and Mythic odds go up by 10% each level.', max: 10, cost: l => 1500 * Math.pow(1.85, l) },
+  { k: 'speed', n: 'Fibre Crawler', d: 'The reel spins faster.', max: 2, cost: l => [800, 3000][l] },
+  { k: 'autopark', n: 'Domain Parking', d: 'Duplicate Commons are sold automatically.', max: 1, cost: () => 2500 },
+  { k: 'bulk', n: 'Bulk Crawl', d: 'Unlocks the x50 crawl.', max: 1, cost: () => 6000 }
+];
+function renderShop() {
+  $('main').innerHTML = `<div class="tiles">${SHOP.map(s => { const l = up(s.k), maxed = l >= s.max, c = Math.round(s.cost(l)); return `<div class="tile"><h4>${s.n} <span class="muted">${s.max > 1 ? `lv ${l}/${s.max}` : maxed ? 'owned' : ''}</span></h4><div class="muted">${s.d}</div><button class="btn ${maxed ? '' : 'g'}" data-s="${s.k}"${maxed || S.bytes < c ? ' disabled' : ''}>${maxed ? 'Maxed' : 'Buy for ' + fmt(c) + ' B'}</button></div>`; }).join('')}</div>`;
+  document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const s = SHOP.find(x => x.k === b.dataset.s), c = Math.round(s.cost(up(s.k))); if (S.bytes < c) return; S.bytes -= c; S.spent += c; S.up[s.k] = up(s.k) + 1; SFX.buy(); save(); renderWallet(); renderShop(); toast(s.n + ' upgraded.'); });
+}
+function renderGoals() {
+  const tl = [...tlds()].sort();
+  $('main').innerHTML = `<div class="panel"><b style="font-size:18px">Website sets</b><div class="tiles" style="margin-top:10px">${SETS.map(s => { const ds = s.d.filter(d => TOPSET.has(d)), got = ds.filter(d => S.owned[d]).length, done = S.goals['set:' + s.n]; return `<div class="tile ${done ? 'done' : ''}"><h4>${s.n}</h4><div class="muted">${ds.map(d => `<span style="color:${S.owned[d] ? 'var(--fg)' : 'var(--mut)'}">${S.owned[d] ? '' : ''}${esc(d)}</span>`).join(' · ')}</div><div class="prog"><i style="width:${ds.length ? got / ds.length * 100 : 0}%"></i></div><div class="muted">${got}/${ds.length} · reward ${fmt(s.reward)} B${done ? ' · done' : ''}</div></div>`; }).join('')}</div></div>
+    <div class="panel" style="margin-top:14px"><b style="font-size:18px">Goals</b><div class="tiles" style="margin-top:10px">${GOALS.map(g => `<div class="tile ${S.goals[g.id] ? 'done' : ''}"><h4>${g.n}</h4><div class="muted">${g.d}</div><div class="muted">${S.goals[g.id] ? 'Done' : 'Reward ' + fmt(g.reward) + ' B'}</div></div>`).join('')}</div></div>
+    <div class="panel" style="margin-top:14px"><b style="font-size:18px">Web ending sticker book: ${tl.length}</b><div class="tldgrid" style="margin-top:10px">${tl.map(x => `<span class="got">${esc(x)}</span>`).join('') || '<span>none yet</span>'}</div></div>`;
+}
+function renderOdds() {
+  const luck = 1 + 0.1 * up('luck'); let rest = 1;
+  const rows = TIERS.map(t => { const p = t.k === 'common' ? rest : t.p * luck; if (t.k !== 'common') rest -= p; return `<tr style="--rc:${COL(t.k)}"><td><span class="tierdot"></span>${t.n}</td><td>#${fmt(t.lo)} to #${fmt(t.hi)}</td><td>${(p * 100).toFixed(p < 0.01 ? 3 : 2)}%</td><td>1 in ${fmt(Math.round(1 / p))}</td><td>${fmt(t.val)} B</td><td>${fmtR(t.inc)} B/min</td></tr>`; }).join('');
+  $('main').innerHTML = `<div class="panel"><b style="font-size:18px">The odds</b><p class="muted">These are the real odds for one crawl${up('luck') ? ', including your SEO Luck' : ''}. Each tier is a rank range on the list of the million most popular websites, and every site in a tier is equally likely.</p>
+    <div style="overflow-x:auto"><table class="odds"><tr><th>Tier</th><th>Website rank</th><th>Chance</th><th>Odds</th><th>Sells for</th><th>Earns</th></tr>${rows}</table></div>
+    <p class="muted">Pity: an Epic or better is guaranteed within ${PITY_EPIC} crawls and a Legendary within ${PITY_LEG}. A 10-crawl always includes a Rare or better.</p></div>
+    <div class="panel" style="margin-top:14px"><b style="font-size:18px">Your stats</b><table class="odds" style="margin-top:8px">
+    <tr><td>Crawls</td><td>${fmt(S.pulls)}</td></tr><tr><td>Bytes spent</td><td>${fmt(S.spent)}</td></tr><tr><td>Bytes earned</td><td>${fmt(S.earned)}</td></tr>
+    <tr><td>Sites sold</td><td>${fmt(S.sold)}</td></tr><tr><td>Trade-ups</td><td>${fmt(S.trades)}</td></tr><tr><td>Best ever</td><td>${S.best ? esc(S.best[1]) + ' (#' + fmt(S.best[0]) + ')' : '-'}</td></tr></table>
+    <div class="row" style="margin-top:12px"><button class="btn r" id="reset">Reset everything</button></div></div>`;
+  $('reset').onclick = () => modal('<h3>Reset Webling?</h3><p class="muted">This deletes every site, Byte and upgrade on this device. It cannot be undone.</p><div class="row"><button class="btn r" id="rY">Delete everything</button><button class="btn" id="rN">Keep it</button></div>', m => {
+    m.querySelector('#rY').onclick = () => { try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); };
+    m.querySelector('#rN').onclick = () => m.remove();
+  });
+}
+
+// ---------- boot ----------
+(function boot() {
+  $('logo').innerHTML = 'WEBLING'.split('').map((c, i) => `<span style="--c:${['#ff4fd8', '#ffb020', '#a35cff', '#3d9bff', '#3ddc84', '#ffd23f', '#ff8a9e'][i]}">${c}</span>`).join('');
+  ['ledsL', 'ledsR'].forEach(id => { let h = ''; for (let y = 30; y < 2000; y += 44) h += `<i style="top:${y}px;animation-delay:${(y * 37 % 1700) / 1000}s;${y % 3 ? '' : 'background:#ffb020;box-shadow:0 0 6px #ffb020'}"></i>`; $(id).innerHTML = h; });
+  sndIcon();
+  fetch('webling/top.json').then(r => r.json()).then(t => {
+    TOP = t; TOPSET = new Set(t.map(x => x[1]));
+    return Promise.all([chunk(0), chunk(1 + Math.floor(Math.random() * 9)), chunk(10 + Math.floor(Math.random() * 90))]);
+  }).then(() => {
+    const gain = tickIncome();
+    if (gain > 5) toast(`Your sites earned ${fmt(gain)} B while you were away.`);
+    const today = new Date().toDateString();
+    if (S.daily !== today) { S.daily = today; addBytes(250); setTimeout(() => toast('Daily bonus: +250 B, and a free crawl is waiting.'), gain > 5 ? 2800 : 300); }
+    save(); renderNav(); renderTab();
+  }).catch(() => { $('main').innerHTML = '<div class="panel">Could not load the website list. Check your connection and reload.</div>'; });
+  setInterval(() => { tickIncome(); save(); if (TAB === 'shop') renderShop(); }, 5000);
+  window.WB = { S, pull, domainAt, TIERS, tierOf, renderTab, save, tickIncome };
+})();
+</script>
+</body>
+</html>
