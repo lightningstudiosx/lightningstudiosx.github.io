@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" id="favicon" href="icons/tabpet.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tab Pet · Kai.fun</title>
+<meta name="description" content="A tiny pixel pet that lives in your browser tabs. It wanders between them and eats the words in their titles. Play with it here, then take it home with the free Chrome extension.">
+<meta name="theme-color" content="#cdd8ff">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<script src="bdp.js" defer></script>
+<style>
+:root{--ink:#1d1a24;--soft:#5f5a77;--bg:#e9edff;--strip:#cdd8ff;--tab:#b9c6f2;--pink:#ff6f91;--pix:"Press Start 2P",monospace;--ui:"Fredoka","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 var(--ui)}
+body{background-image:radial-gradient(circle at 1px 1px,rgba(29,26,36,.08) 1px,transparent 0);background-size:22px 22px}
+a{color:#5a33a8}
+.top{display:flex;align-items:center;gap:10px;padding:12px 18px}
+.top .sp{flex:1}
+.home{font:700 15px var(--ui);color:var(--ink);text-decoration:none;border:2.5px solid var(--ink);border-radius:10px;padding:4px 12px;background:#fff;box-shadow:3px 3px 0 var(--ink)}
+.home:hover,.btn:hover{background:#ffe680}
+.btn{font:700 15px var(--ui);color:var(--ink);border:2.5px solid var(--ink);border-radius:10px;padding:7px 14px;background:#fff;box-shadow:3px 3px 0 var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.btn.big{font-size:19px;padding:12px 22px;background:var(--ink);color:#fff;box-shadow:4px 4px 0 var(--pink)}
+.btn.big:hover{background:#3a3450}
+main{max-width:1060px;margin:0 auto;padding:0 16px 60px}
+h1{font:400 clamp(30px,6vw,58px)/1.1 var(--pix);margin:14px 0 8px;letter-spacing:-.02em;text-shadow:4px 4px 0 var(--pink)}
+.sub{font-size:19px;color:var(--soft);max-width:640px;margin:0 0 22px}
+
+/* ---- the pretend browser ---- */
+.win{background:#fff;border:3px solid var(--ink);border-radius:16px;box-shadow:7px 7px 0 var(--ink);overflow:hidden}
+.strip{position:relative;background:var(--strip);height:64px;padding:16px 10px 0 64px;display:flex;align-items:flex-end;gap:3px;user-select:none}
+.dots{position:absolute;left:14px;top:22px;display:flex;gap:6px}
+.dots i{width:11px;height:11px;border-radius:50%;border:2px solid var(--ink);background:#ff6f91}.dots i+i{background:#ffd25e}.dots i+i+i{background:#a8e36b}
+.ftab{position:relative;flex:1 1 0;min-width:0;max-width:230px;height:42px;background:var(--tab);border:2.5px solid var(--ink);border-bottom:none;border-radius:12px 12px 0 0;display:flex;align-items:center;gap:7px;padding:0 8px 4px 10px;cursor:pointer;transition:background .15s,flex .25s}
+.ftab.on{background:#fff;z-index:2}
+.ftab .fi{width:16px;height:16px;border-radius:4px;border:2px solid var(--ink);flex:none;image-rendering:pixelated;background-size:cover}
+.ftab .tt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;font:600 14px var(--ui)}
+.ftab .tt.empty{color:#8d88a6;font-style:italic;font-weight:500}
+.ftab .x{width:20px;height:20px;border-radius:6px;border:none;background:transparent;font:700 14px var(--ui);cursor:pointer;color:var(--soft);flex:none}
+.ftab .x:hover{background:#ff6f91;color:#fff}
+.ftab.new{animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+.plus{flex:none;width:34px;height:34px;margin:0 4px 5px;border:2.5px solid var(--ink);border-radius:10px;background:#fff;font:700 20px var(--ui);cursor:pointer}
+#pet{position:absolute;top:-2px;width:64px;height:64px;image-rendering:pixelated;z-index:5;cursor:pointer;transition:left .1s linear;filter:drop-shadow(0 3px 0 rgba(29,26,36,.25))}
+.bubble{position:absolute;top:-44px;z-index:6;background:#fff;border:2.5px solid var(--ink);border-radius:12px;padding:3px 10px;font:600 14px var(--ui);white-space:nowrap;pointer-events:none;transform:translateX(-50%)}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-6px;border:6px solid transparent;border-top-color:var(--ink)}
+.bar{display:flex;gap:10px;align-items:center;padding:10px 14px;border-top:2.5px solid var(--ink);border-bottom:2.5px solid var(--ink);background:#fff}
+.bar .nav{font:700 18px var(--ui);color:#9d98b5}
+.addr{flex:1;display:flex;align-items:center;background:#f1f3fb;border:2px solid #c9cfe6;border-radius:22px;padding:0 14px}
+.addr span{color:#8d88a6;font:600 14px var(--ui)}
+.addr input{flex:1;border:none;background:transparent;font:600 16px var(--ui);padding:9px 6px;outline:none;color:var(--ink)}
+.page{display:grid;grid-template-columns:1.1fr 1fr;gap:22px;padding:22px;min-height:300px}
+.big{font:700 26px/1.2 var(--ui);margin:0 0 6px}
+.say{font:500 17px var(--ui);color:var(--soft);margin:0 0 14px;min-height:48px}
+.meter{display:flex;align-items:center;gap:10px;margin:8px 0}
+.meter label{width:60px;font-weight:700}
+.meter .m{flex:1;height:16px;border:2.5px solid var(--ink);border-radius:10px;overflow:hidden;background:#f6f4ff}
+.meter i{display:block;height:100%;transition:width .4s}
+#mFull{background:#ffb347}#mHappy{background:var(--pink)}
+.name{font:700 22px var(--ui);border:none;border-bottom:2.5px dashed #b9b2d6;background:transparent;padding:2px 0;width:100%;color:var(--ink)}
+.name:focus{outline:none;border-bottom-color:#7b55c4}
+.colors{display:flex;gap:8px;margin:12px 0}
+.colors span{width:26px;height:26px;border-radius:50%;border:2.5px solid var(--ink);cursor:pointer}
+.colors span.on{outline:3px solid #7b55c4;outline-offset:2px}
+.stomach{display:flex;flex-wrap:wrap;gap:6px;max-height:170px;overflow:auto;align-content:flex-start}
+.stomach span{background:#f6f4ff;border:2px solid #cfc8e8;border-radius:14px;padding:2px 10px;font:600 14px var(--ui)}
+.stomach span.fresh{animation:pop .4s cubic-bezier(.2,1.6,.4,1);border-color:#ffb347;background:#fff3df}
+h3{font:400 12px var(--pix);margin:16px 0 8px;color:var(--soft)}
+.crumb{position:fixed;z-index:20;font:700 16px var(--ui);pointer-events:none;color:var(--ink)}
+.heart{position:absolute;z-index:7;color:var(--pink);font-size:22px;pointer-events:none;animation:float 1s ease-out forwards}
+@keyframes float{to{transform:translateY(-50px);opacity:0}}
+.hint{font-size:14px;color:var(--soft);margin:12px 4px 0}
+
+/* ---- take it home ---- */
+.home2{margin-top:42px;display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:start}
+.card{background:#fff;border:3px solid var(--ink);border-radius:16px;box-shadow:6px 6px 0 var(--ink);padding:20px 22px}
+.card h2{font:400 18px/1.4 var(--pix);margin:0 0 12px}
+.steps{margin:14px 0 0;padding-left:22px}
+.steps li{margin:8px 0}
+code{background:#f1f3fb;border:1.5px solid #c9cfe6;border-radius:6px;padding:1px 6px;font:600 14px ui-monospace,Consolas,monospace}
+.mock{position:relative;background:var(--strip);border:3px solid var(--ink);border-radius:12px;padding:12px 10px 0;display:flex;gap:3px;align-items:flex-end;overflow:hidden}
+.mock .ftab{max-width:none;cursor:default}
+.ext{background:#fff7d6;border:3px solid var(--ink);border-radius:16px;box-shadow:6px 6px 0 #ffb347;padding:16px 20px;margin:0 0 22px;display:flex;gap:16px;align-items:center}
+.ext canvas{image-rendering:pixelated;flex:none}
+.small{font-size:14px;color:var(--soft)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 18px;border-radius:12px;font:600 15px var(--ui);z-index:50}
+@media (max-width:760px){.page,.home2{grid-template-columns:1fr}.strip{padding-left:10px}.dots{display:none}.ftab .x{display:none}}
+</style>
+</head>
+<body>
+<div class="top"><a class="home" href="index.html">&larr; Kai.fun</a><span class="sp"></span><button class="btn" id="snd">Sound: on</button></div>
+<main>
+  <h1>Tab Pet</h1>
+  <p class="sub">A tiny pixel pet that lives in your browser tabs. It wanders from tab to tab and eats the words in their titles. Look up: it's in this tab's title right now.</p>
+
+  <div class="ext" id="extBox" hidden>
+    <canvas id="extPet" width="64" height="64"></canvas>
+    <div style="flex:1"><b id="extName">Your Tab Pet</b> is installed. <span id="extWhere"></span><div class="small" id="extStats"></div></div>
+    <button class="btn" id="extCall">Call it here</button>
+  </div>
+
+  <div class="win">
+    <div class="strip" id="strip"><div class="dots"><i></i><i></i><i></i></div><canvas id="pet" width="64" height="64" title="Click to pet"></canvas></div>
+    <div class="bar"><span class="nav">&larr; &rarr; &#8635;</span>
+      <label class="addr"><span>feed://</span><input id="feed" maxlength="40" placeholder="type any word and press Enter to make a tab for it to eat" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <div class="page">
+      <div>
+        <input class="name" id="name" maxlength="20" spellcheck="false" title="Rename your pet">
+        <p class="say" id="say"></p>
+        <div class="meter"><label>Full</label><div class="m"><i id="mFull"></i></div></div>
+        <div class="meter"><label>Happy</label><div class="m"><i id="mHappy"></i></div></div>
+        <div class="colors" id="colors"></div>
+        <p class="hint">Click the pet to pet it. Close the tab it's standing on and watch it jump. The <b>+</b> makes a new tab.</p>
+      </div>
+      <div>
+        <h3>STOMACH <span id="count"></span></h3>
+        <div class="stomach" id="stomach"></div>
+      </div>
+    </div>
+  </div>
+
+  <section class="home2">
+    <div class="card">
+      <h2>Take it home</h2>
+      <p>The <b>Tab Pet</b> Chrome extension lets your pet live in your real tabs. It shows up in the tab title and favicon, wanders to another tab every so often, and chomps the first word of whatever tab it's in. Close its tab and it escapes to the one you're looking at.</p>
+      <p><a class="btn big" href="tabpet-extension.zip" download>Download the extension (free)</a></p>
+      <ol class="steps">
+        <li>Unzip <code>tabpet-extension.zip</code> somewhere you'll keep it.</li>
+        <li>Open <code>chrome://extensions</code> in Chrome (Edge and Brave work too).</li>
+        <li>Turn on <b>Developer mode</b> (top right).</li>
+        <li>Click <b>Load unpacked</b> and pick the unzipped <code>tabpet-extension</code> folder.</li>
+        <li>Pin <b>Tab Pet</b> to your toolbar (the puzzle-piece menu) so you can feed it, rename it and call it over.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h2>What it does</h2>
+      <div class="mock" id="mock"></div>
+      <ul class="steps" style="list-style:square">
+        <li>Lives in one tab at a time: title and favicon.</li>
+        <li>Gets hungry over about an hour. Hungry pets roam more and beg in the title.</li>
+        <li>Eats the first word of a tab title, letter by letter, then puts the title back when it leaves.</li>
+        <li>Toolbar popup: pet it, feed it words, rename it, pick a colour, call it to your tab, or put it to sleep.</li>
+      </ul>
+      <p class="small"><b>Privacy:</b> everything stays on your computer. It reads tab titles so it has something to eat, and it never sends anything anywhere: no network requests at all. It can't run on browser pages like <code>chrome://</code> or the web store.</p>
+    </div>
+  </section>
+</main>
+<div id="toast" hidden></div>
+<script>
+// pet-art.js - TAB PET: the pet, drawn as 16x16 pixel art in code (so it fits a favicon), plus its text faces
+// for tab titles. Shared by the extension (content script, popup) and the kai.fun page.
+var TabPetArt = (() => {
+  // [body, outline, belly]
+  const COLORS = {
+    bubblegum: ['#ff8fb4', '#a8366a', '#ffd3e2'], sky: ['#7fcbff', '#235f96', '#d4eeff'], lime: ['#a8e36b', '#3f7a1f', '#e2f7c9'],
+    butter: ['#ffd25e', '#9a6a00', '#fff0c2'], grape: ['#b993ff', '#5a33a8', '#e7dbff'], tangerine: ['#ff9d5c', '#a3471a', '#ffe0c9'],
+  };
+  const COLOR_NAMES = Object.keys(COLORS);
+
+  // which pixels are body: a round blob with two ear nubs (16x16 grid)
+  const inBody = (x, y, bob) => {
+    const cy = 9.6 + bob, dx = (x + 0.5 - 8) / 6.6, dy = (y + 0.5 - cy) / 5.4;
+    if (dx * dx + dy * dy <= 1) return true;
+    // ears
+    const ey = Math.round(3.6 + bob);
+    if ((y === ey || y === ey + 1) && (x === 3 || x === 4 || x === 11 || x === 12) && !(y === ey && (x === 4 || x === 11))) return true;
+    return false;
+  };
+
+  // frame: idle | blink | walk1 | walk2 | chomp | chomp2 | happy | hungry | sleep | surprised
+  function draw(ctx, s, frame, colorName, t) {
+    const [fill, line, belly] = COLORS[colorName] || COLORS.bubblegum;
+    ctx.clearRect(0, 0, 16 * s, 16 * s);
+    const px = (x, y, c) => { ctx.fillStyle = c; ctx.fillRect(x * s, y * s, s, s); };
+    const bob = frame === 'walk1' || frame === 'happy' ? -1 : 0;
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      if (!inBody(x, y, bob)) continue;
+      const edge = !inBody(x - 1, y, bob) || !inBody(x + 1, y, bob) || !inBody(x, y - 1, bob) || !inBody(x, y + 1, bob);
+      let c = edge ? line : fill;
+      if (!edge) { const bx = (x + 0.5 - 8) / 3.6, by = (y + 0.5 - (12 + bob)) / 2.4; if (bx * bx + by * by <= 1) c = belly; }
+      px(x, y, c);
+    }
+    // feet
+    const fy = 15;
+    if (frame === 'walk1') { px(4, fy - 1, line); px(5, fy, line); px(10, fy, line); px(11, fy, line); }
+    else if (frame === 'walk2') { px(4, fy, line); px(5, fy, line); px(10, fy - 1, line); px(11, fy, line); }
+    else if (frame !== 'sleep') { px(4, fy, line); px(5, fy, line); px(10, fy, line); px(11, fy, line); }
+    const ey = 8 + bob, k = '#1d1a24', w = '#ffffff';
+    // cheeks
+    if (frame !== 'hungry') { px(3, ey + 2, '#ff6f91'); px(12, ey + 2, '#ff6f91'); }
+    switch (frame) {
+      case 'blink': case 'sleep':
+        px(5, ey + 1, k); px(6, ey + 1, k); px(9, ey + 1, k); px(10, ey + 1, k); break;
+      case 'happy':
+        px(5, ey + 1, k); px(6, ey, k); px(7, ey + 1, k); px(8, ey + 1, k); px(9, ey, k); px(10, ey + 1, k); break;
+      case 'hungry':
+        px(5, ey + 1, k); px(6, ey, k); px(9, ey, k); px(10, ey + 1, k); px(5, ey + 2, '#5ab4ff'); break;
+      case 'surprised':
+        for (const [x, y] of [[5, ey - 1], [6, ey - 1], [5, ey], [6, ey], [9, ey - 1], [10, ey - 1], [9, ey], [10, ey]]) px(x, y, k);
+        px(5, ey - 1, w); px(9, ey - 1, w); break;
+      default:
+        px(5, ey, k); px(5, ey + 1, k); px(10, ey, k); px(10, ey + 1, k); px(5, ey, w); px(10, ey, w);
+        px(6, ey, k); px(6, ey + 1, k); px(9, ey, k); px(9, ey + 1, k);
+    }
+    // mouth
+    const my = ey + 3;
+    if (frame === 'chomp') { for (let x = 6; x <= 9; x++) { px(x, my, k); px(x, my + 1, k); } px(7, my + 1, '#ff6f91'); px(8, my + 1, '#ff6f91'); }
+    else if (frame === 'chomp2') { px(6, my, k); px(7, my + 1, k); px(8, my + 1, k); px(9, my, k); }
+    else if (frame === 'happy') { px(6, my, k); px(7, my + 1, k); px(8, my + 1, k); px(9, my, k); }
+    else if (frame === 'hungry') { px(6, my + 1, k); px(7, my, k); px(8, my, k); px(9, my + 1, k); }
+    else if (frame === 'surprised') { px(7, my, k); px(8, my, k); px(7, my + 1, k); px(8, my + 1, k); }
+    else if (frame !== 'sleep') { px(7, my, k); px(8, my, k); }
+    if (frame === 'sleep') { const z = Math.floor((t || 0) / 2) % 2; px(13, 2 + z, line); px(14, 2 + z, line); px(14, 3 + z, line); px(13, 4 + z, line); px(14, 4 + z, line); }
+  }
+
+  // tiny text faces for the tab title
+  const FACES = {
+    idle: '(o.o)', blink: '(-.-)', walk1: '(o.o)', walk2: '(o.o)', chomp: '(O<', chomp2: '(o-', happy: '(^.^)', hungry: '(;_;)',
+    sleep: '(-.-)zZ', surprised: '(O.O)',
+  };
+  // a data URL of one frame (for favicons and the extension's icons)
+  function dataUrl(frame, colorName, size, t) {
+    const c = document.createElement('canvas'); c.width = c.height = size || 32;
+    const g = c.getContext('2d'); draw(g, (size || 32) / 16, frame, colorName, t);
+    return c.toDataURL('image/png');
+  }
+  return { COLORS, COLOR_NAMES, draw, FACES, dataUrl };
+})();
+if (typeof self !== 'undefined') self.TabPetArt = TabPetArt;
+
+</script>
+<script>
+"use strict";
+(() => {
+  const $ = (id) => document.getElementById(id), A = TabPetArt;
+  const NAMES = ['Tab', 'Pixel', 'Bloop', 'Mochi', 'Tofu', 'Nibbles', 'Byte', 'Pudding', 'Ctrl', 'Gummy', 'Fig', 'Noodle'];
+  const TITLES = ['How to boil water - Search', 'Homework FINAL (2) (real)', 'Cat sits in box for 9 hours', 'Inbox (1,204)', 'Untitled document',
+    'Weather: cloudy with a chance of tabs', 'Recipes that need no oven', '10 facts about penguins', 'Buy socks online', 'Why is the sky - Search',
+    'Bread dough rising timelapse', 'Kai.fun', 'Calendar - Thursday', 'Pizza near me', 'Learn piano in 3 days', 'Login - Bank of Nothing'];
+  const ICONS = ['#ff6f91', '#7fcbff', '#a8e36b', '#ffd25e', '#b993ff', '#ff9d5c', '#1d1a24'];
+  const store = { get(k, d) { try { const v = localStorage.getItem('tabpet.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('tabpet.' + k, JSON.stringify(v)); } catch (e) { /* */ } } };
+
+  // ---------------------------------------------------------------- sound
+  let ac = null, sOn = store.get('sound', true);
+  const actx = () => { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } } if (ac.state === 'suspended') ac.resume(); return ac; };
+  const beep = (f, len, type, vol, f2) => { if (!sOn) return; const c = actx(); if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = type || 'square'; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + len); g.gain.setValueAtTime(vol || 0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g).connect(c.destination); o.start(t); o.stop(t + len + 0.02); };
+  const SND = { chomp: () => beep(180 + Math.random() * 60, 0.06, 'square', 0.04, 90), hop: () => beep(300, 0.18, 'triangle', 0.07, 900), pet: () => { beep(880, 0.1, 'sine', 0.06, 1320); setTimeout(() => beep(1320, 0.12, 'sine', 0.05, 1760), 90); },
+    pop: () => beep(500, 0.08, 'triangle', 0.06, 1000), gulp: () => beep(400, 0.2, 'sine', 0.07, 120), sad: () => beep(500, 0.4, 'triangle', 0.05, 200) };
+  $('snd').textContent = 'Sound: ' + (sOn ? 'on' : 'off');
+  $('snd').onclick = () => { sOn = !sOn; store.set('sound', sOn); $('snd').textContent = 'Sound: ' + (sOn ? 'on' : 'off'); if (sOn) SND.pop(); };
+  const toast = (m) => { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2400); };
+
+  // ---------------------------------------------------------------- the pet (this page's own pet, separate from the extension)
+  let P = store.get('pet', null);
+  if (!P) P = { name: NAMES[Math.floor(Math.random() * NAMES.length)], color: A.COLOR_NAMES[Math.floor(Math.random() * 6)], hunger: 55, happy: 70, at: Date.now(), eaten: [], total: 0 };
+  const clamp = (v) => Math.max(0, Math.min(100, v));
+  const age = () => { const m = (Date.now() - P.at) / 60000; P.hunger = clamp(P.hunger + m * 1.6); P.happy = clamp(P.happy - m * (P.hunger > 70 ? 1.8 : 0.6)); P.at = Date.now(); };
+  age();
+  const save = () => store.set('pet', P);
+
+  // ---------------------------------------------------------------- fake tabs
+  let tabs = [], nextId = 1, active = 0;
+  const mkTab = (title, fresh) => ({ id: nextId++, title, eaten: 0, color: ICONS[Math.floor(Math.random() * ICONS.length)], fresh });
+  const shuffled = TITLES.slice().sort(() => Math.random() - 0.5);
+  for (let i = 0; i < 5; i++) tabs.push(mkTab(shuffled[i]));
+  const strip = $('strip'), petC = $('pet'), pctx = petC.getContext('2d');
+
+  function renderTabs() {
+    strip.querySelectorAll('.ftab,.plus').forEach((e) => e.remove());
+    tabs.forEach((t, i) => {
+      const d = document.createElement('div');
+      d.className = 'ftab' + (i === active ? ' on' : '') + (t.fresh ? ' new' : ''); t.fresh = false;
+      d.dataset.id = t.id;
+      const rest = t.title.slice(t.eaten).replace(/^\s+/, '');
+      d.innerHTML = `<span class="fi" style="background:${t.color}"></span><span class="tt${rest ? '' : ' empty'}">${rest ? esc(rest) : 'eaten'}</span><button class="x" title="Close tab">×</button>`;
+      strip.appendChild(d);
+    });
+    const plus = document.createElement('button'); plus.className = 'plus'; plus.textContent = '+'; plus.title = 'New tab'; strip.appendChild(plus);
+  }
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const tabEl = (t) => strip.querySelector(`.ftab[data-id="${t.id}"]`);
+  strip.addEventListener('click', (e) => {
+    actx();
+    if (e.target.closest('.plus')) { if (tabs.length >= 8) return toast('That is a lot of tabs. Close one first.'); tabs.push(mkTab(TITLES[Math.floor(Math.random() * TITLES.length)], true)); SND.pop(); renderTabs(); return; }
+    const td = e.target.closest('.ftab'); if (!td) return;
+    const i = tabs.findIndex((t) => t.id === +td.dataset.id);
+    if (e.target.closest('.x')) {
+      if (tabs.length <= 1) return toast('It needs at least one tab to live in.');
+      const t = tabs[i];
+      tabs.splice(i, 1); if (active >= tabs.length) active = tabs.length - 1;
+      if (pet.tab === t) { pet.tab = null; pet.mode = 'jump'; pet.vy = -7; pet.y = 0; say('Hey! I was in there!'); SND.sad(); }
+      renderTabs(); return;
+    }
+    active = i; renderTabs();
+  });
+
+  // ---------------------------------------------------------------- pet behaviour
+  const pet = { x: 80, y: 0, vy: 0, tab: null, mode: 'idle', t: 0, until: 0, word: '', wordEnd: 0, happyUntil: 0, face: 1, sayUntil: 0 };
+  const sayEl = document.createElement('div'); sayEl.className = 'bubble'; sayEl.hidden = true; strip.appendChild(sayEl);
+  function say(txt, ms) { sayEl.textContent = txt; sayEl.hidden = false; pet.sayUntil = Date.now() + (ms || 2200); }
+  const tabX = (t) => { const el = tabEl(t); if (!el) return null; const r = el.getBoundingClientRect(), s = strip.getBoundingClientRect(); return r.left - s.left + 4; };
+
+  function pickTab() {
+    const food = tabs.filter((t) => /[\p{L}\p{N}]{3,}/u.test(t.title.slice(t.eaten)));
+    const pool = food.length ? food : tabs;
+    const others = pool.filter((t) => t !== pet.tab);
+    return (others.length ? others : pool)[Math.floor(Math.random() * (others.length || pool.length))];
+  }
+  // interrupted mid-word: spit the letters back out
+  function abandonMeal() { if (pet.mode === 'eat' && pet.tab) { pet.tab.eaten = Math.max(0, pet.wordEnd - pet.word.length); pet.mode = 'idle'; } }
+  function nextWord(t) { const m = /^\s*[^\p{L}\p{N}]*([\p{L}\p{N}'-]{2,24})/u.exec(t.title.slice(t.eaten)); return m ? m[1] : ''; }
+
+  function frame() {
+    if (pet.mode === 'walk' || pet.mode === 'jump') return pet.t % 2 ? 'walk1' : 'walk2';
+    if (pet.mode === 'eat') return pet.t % 2 ? 'chomp' : 'chomp2';
+    if (pet.mode === 'sleep') return 'sleep';
+    if (pet.mode === 'surprised') return 'surprised';
+    if (Date.now() < pet.happyUntil) return 'happy';
+    if (P.hunger >= 75) return pet.t % 6 < 3 ? 'hungry' : 'idle';
+    return pet.t % 15 === 0 ? 'blink' : 'idle';
+  }
+
+  function crumb(ch, t) {
+    const el = tabEl(t); if (!el) return;
+    const r = el.querySelector('.tt').getBoundingClientRect(), pr = petC.getBoundingClientRect();
+    const c = document.createElement('span'); c.className = 'crumb'; c.textContent = ch;
+    c.style.left = r.left + 'px'; c.style.top = r.top + 'px'; document.body.appendChild(c);
+    c.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: `translate(${pr.left + 40 - r.left}px,${pr.top + 34 - r.top}px) rotate(${Math.random() * 300}deg) scale(.4)`, opacity: 0 }], { duration: 420, easing: 'ease-in' }).onfinish = () => c.remove();
+  }
+
+  function step() {
+    pet.t++;
+    const now = Date.now();
+    if (now > pet.sayUntil) sayEl.hidden = true;
+    if (pet.mode === 'jump') {
+      pet.y += pet.vy; pet.vy += 1.4;
+      if (pet.y >= 0) { pet.y = 0; pet.mode = 'idle'; pet.until = now + 600; }
+    } else if (pet.mode === 'walk') {
+      const tx = tabX(pet.tab);
+      if (tx == null) { pet.mode = 'idle'; pet.tab = null; }
+      else {
+        const d = tx - pet.x; pet.face = d < 0 ? -1 : 1;
+        pet.x += Math.sign(d) * Math.min(Math.abs(d), 26);
+        if (Math.abs(d) < 2) { pet.mode = 'arrived'; pet.until = now + 500; SND.hop(); active = tabs.indexOf(pet.tab); renderTabs(); }
+      }
+    } else if (pet.mode === 'arrived' && now > pet.until) {
+      const w = nextWord(pet.tab);
+      if (!w) { pet.mode = 'idle'; pet.until = now + 1200; say('Nothing left to eat here.'); }
+      else if (P.hunger < 4) { pet.mode = 'idle'; pet.until = now + 4000; say('Too full…', 1800); }
+      else { pet.mode = 'eat'; pet.word = w; pet.wordEnd = pet.tab.eaten + pet.tab.title.slice(pet.tab.eaten).indexOf(w) + w.length; }
+    } else if (pet.mode === 'eat') {
+      const t = pet.tab;
+      if (!tabs.includes(t)) { pet.mode = 'idle'; }
+      else if (pet.t % 2 === 0) {
+        while (t.eaten < t.title.length && /[^\p{L}\p{N}'-]/u.test(t.title[t.eaten]) && t.eaten < pet.wordEnd - pet.word.length) t.eaten++;
+        const ch = t.title[t.eaten]; t.eaten++; crumb(ch, t); SND.chomp();
+        if (t.eaten >= pet.wordEnd) {
+          P.eaten.unshift({ w: pet.word, t: Date.now() }); P.eaten = P.eaten.slice(0, 80); P.total++;
+          P.hunger = clamp(P.hunger - Math.min(30, 4 + pet.word.length * 3)); P.happy = clamp(P.happy + 3);
+          save(); SND.gulp(); pet.happyUntil = now + 1600; renderStats(true);
+          pet.mode = 'idle'; pet.until = now + 1500 + Math.random() * 2500;
+          if (Math.random() < 0.35) say(['Yum. "' + pet.word + '".', 'Crunchy.', 'Tastes like ' + pet.word + '.', 'More words!'][Math.floor(Math.random() * 4)], 1800);
+        }
+        const el = tabEl(t); if (el) { const rest = t.title.slice(t.eaten).replace(/^\s+/, ''); const tt = el.querySelector('.tt'); tt.textContent = rest || 'eaten'; tt.classList.toggle('empty', !rest); }
+      }
+    } else if (pet.mode === 'idle' && now > pet.until) {
+      // hungry pets eat in the same tab or wander for words; full ones nap sometimes
+      if (P.hunger < 8 && Math.random() < 0.3) { pet.mode = 'sleep'; pet.until = now + 6000; }
+      else if (pet.tab && nextWord(pet.tab) && Math.random() < 0.55) { pet.mode = 'arrived'; pet.until = now; }
+      else { pet.tab = pickTab(); pet.mode = 'walk'; }
+    } else if (pet.mode === 'sleep' && now > pet.until) { pet.mode = 'idle'; }
+    else if (pet.mode === 'surprised' && now > pet.until) { pet.mode = 'idle'; }
+    // draw
+    A.draw(pctx, 4, frame(), P.color, pet.t);
+    petC.style.left = pet.x + 'px'; petC.style.top = (-2 + pet.y) + 'px';
+    petC.style.transform = pet.face < 0 ? 'scaleX(-1)' : '';
+    sayEl.style.left = pet.x + 32 + 'px';
+    if (!extActive) realTab();
+  }
+
+  // ---------------------------------------------------------------- the real tab: the pet lives in this page's title too
+  let lastIcon = '', fav = $('favicon');
+  function realTab() {
+    const f = frame();
+    const hungry = P.hunger >= 75 && pet.t % 10 < 4;
+    const title = hungry ? A.FACES.hungry + ' feed me' : A.FACES[f] + ' Tab Pet · Kai.fun';
+    if (document.title !== title) document.title = title;
+    if (f !== lastIcon) { lastIcon = f; fav.type = 'image/png'; fav.href = A.dataUrl(f, P.color, 32, pet.t); }
+  }
+
+  // ---------------------------------------------------------------- stats panel
+  function renderStats(fresh) {
+    if (document.activeElement !== $('name')) $('name').value = P.name;
+    $('mFull').style.width = (100 - P.hunger).toFixed(0) + '%';
+    $('mHappy').style.width = P.happy.toFixed(0) + '%';
+    $('count').textContent = '(' + P.total + ')';
+    $('stomach').innerHTML = P.eaten.slice(0, 60).map((e, i) => `<span class="${fresh && i === 0 ? 'fresh' : ''}">${esc(e.w)}</span>`).join('') || '<span>empty</span>';
+    $('colors').innerHTML = A.COLOR_NAMES.map((c) => `<span data-c="${c}" class="${c === P.color ? 'on' : ''}" style="background:${A.COLORS[c][0]}" title="${c}"></span>`).join('');
+    const m = pet.mode;
+    $('say').textContent = m === 'eat' ? P.name + ' is eating "' + pet.word + '".' : m === 'sleep' ? P.name + ' is napping. Full bellies do that.' :
+      P.hunger >= 75 ? P.name + ' is starving. Type a word above!' : P.hunger < 10 ? P.name + ' is stuffed.' : P.name + ' is looking for words to eat.';
+  }
+  $('name').onchange = () => { P.name = $('name').value.trim().slice(0, 20) || P.name; save(); renderStats(); };
+  $('colors').onclick = (e) => { const c = e.target.dataset.c; if (c) { P.color = c; save(); renderStats(); SND.pop(); } };
+  $('feed').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter') return;
+    const w = $('feed').value.trim(); if (!w) return;
+    actx(); $('feed').value = '';
+    if (tabs.length >= 8) tabs.shift();
+    abandonMeal();
+    const t = mkTab(w, true); tabs.push(t); active = tabs.length - 1; renderTabs(); SND.pop();
+    pet.tab = t; pet.mode = 'walk'; say(P.hunger < 4 ? 'I’m full, but I’ll look.' : 'Ooh, ' + w.split(/\s+/)[0] + '!', 1500);
+  });
+  petC.addEventListener('click', () => {
+    actx(); SND.pet(); pet.happyUntil = Date.now() + 2500; P.happy = clamp(P.happy + 10); save(); renderStats();
+    for (let i = 0; i < 3; i++) { const h = document.createElement('span'); h.className = 'heart'; h.textContent = '♥'; h.style.left = pet.x + 10 + Math.random() * 40 + 'px'; h.style.top = '-10px'; strip.appendChild(h); setTimeout(() => h.remove(), 1000); }
+  });
+
+  // ---------------------------------------------------------------- mock tab strip (in "What it does")
+  (() => {
+    const mock = $('mock'), c = document.createElement('canvas');
+    const titles = ['YouTube', 'subscribe - news', 'Recipes for soup'];
+    mock.innerHTML = titles.map((t, i) => `<div class="ftab${i === 1 ? ' on' : ''}"><span class="fi" style="background:${ICONS[i + 1]}"></span><span class="tt">${t}</span></div>`).join('');
+    const on = mock.children[1], fi = on.querySelector('.fi'), tt = on.querySelector('.tt');
+    let k = 0;
+    setInterval(() => {
+      k++;
+      const word = 'subscribe', eaten = Math.min(word.length, Math.max(0, (k % 40) - 8));
+      const f = eaten > 0 && eaten < word.length ? (k % 2 ? 'chomp' : 'chomp2') : k % 13 === 0 ? 'blink' : 'idle';
+      tt.textContent = A.FACES[f] + ' ' + (word.slice(eaten) + ' - news').replace(/^\s*-\s/, '');
+      fi.style.backgroundImage = `url(${A.dataUrl(f, P.color, 32, k)})`; fi.style.backgroundColor = 'transparent'; fi.style.border = 'none';
+    }, 300);
+  })();
+
+  // ---------------------------------------------------------------- talk to the extension, if it is installed
+  let extActive = false, extSt = null;
+  const ectx = $('extPet').getContext('2d');
+  window.addEventListener('message', (e) => {
+    if (e.source !== window || !e.data) return;
+    if (e.data.tabpetReady) { extActive = true; document.title = 'Tab Pet · Kai.fun'; $('extBox').hidden = false; window.postMessage({ tabpetCmd: 'get' }, location.origin); }
+    if (e.data.tabpetReply) {
+      extSt = e.data.st; if (!extSt) return;
+      $('extName').textContent = extSt.name;
+      $('extWhere').textContent = e.data.hereNow ? 'It’s living in this tab right now: look at the tab title.' : extSt.host != null ? 'It’s living in another one of your tabs.' : 'It’s looking for a tab.';
+      $('extStats').textContent = extSt.total + ' words eaten · ' + extSt.hops + ' tabs visited · ' + (100 - extSt.hunger).toFixed(0) + '% full';
+      if (e.data.tabpetReply === 'call') toast(extSt.name + ' is on the way.');
+    }
+  });
+  if (document.documentElement.dataset.tabpetExt) window.postMessage({ tabpetCmd: 'get' }, location.origin);
+  $('extCall').onclick = () => window.postMessage({ tabpetCmd: 'call' }, location.origin);
+  setInterval(() => { if (extActive) { window.postMessage({ tabpetCmd: 'get' }, location.origin); } }, 4000);
+  setInterval(() => { if (extSt) A.draw(ectx, 4, Date.now() % 4000 < 200 ? 'blink' : 'idle', extSt.color, 0); }, 200);
+
+  // ---------------------------------------------------------------- go
+  renderTabs(); renderStats();
+  pet.tab = tabs[0]; pet.mode = 'walk'; pet.x = 10;
+  setInterval(step, 140);
+  setInterval(() => { age(); save(); renderStats(); }, 5000);
+  window.TABPET_debug = () => ({ P, pet, tabs });
+})();
+</script>
+</body>
+</html>
