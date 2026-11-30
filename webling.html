@@ -140,6 +140,7 @@ input.t,select.t{font:700 15px var(--mono);background:#0a0918;color:var(--fg);bo
     <button data-tab="trade">Trade Up</button>
     <button data-tab="shop">Upgrades</button>
     <button data-tab="goals">Sets &amp; Goals</button>
+    <button data-tab="look">Look Up</button>
     <button data-tab="odds">Odds &amp; Stats</button>
   </nav>
   <main id="main"></main>
@@ -405,7 +406,7 @@ function renderNav() {
   const today = new Date().toDateString(), gb = document.querySelector('[data-tab="crawl"]');
   gb.innerHTML = 'The Crawler' + (S.freeDay !== today ? '<span class="dot">1</span>' : '');
 }
-function renderTab() { ({ crawl: renderCrawl, col: renderCol, trade: renderTrade, shop: renderShop, goals: renderGoals, odds: renderOdds })[TAB](); }
+function renderTab() { ({ crawl: renderCrawl, col: renderCol, trade: renderTrade, shop: renderShop, goals: renderGoals, look: renderLook, odds: renderOdds })[TAB](); }
 function renderCrawl() {
   if (TAB !== 'crawl') return;
   const today = new Date().toDateString(), free = S.freeDay !== today;
@@ -522,6 +523,89 @@ function renderOdds() {
     m.querySelector('#rY').onclick = () => { try { localStorage.removeItem(KEY); } catch (e) {} location.reload(); };
     m.querySelector('#rN').onclick = () => m.remove();
   });
+}
+
+// ---------- look up ----------
+const SECOND = new Set(['co', 'com', 'org', 'net', 'ac', 'gov', 'edu', 'gob', 'or', 'ne', 'go', 'mil', 'gv', 'nic', 'sch', 'ltd', 'plc']);
+function nameKey(dom) { const p = dom.split('.'); if (p.length >= 3 && p[p.length - 1].length === 2 && SECOND.has(p[p.length - 2])) return p[p.length - 3]; return p.length >= 2 ? p[p.length - 2] : p[0]; }
+let META = null; const BUCKETS = {};
+function bucket(b) {
+  if (BUCKETS[b]) return Promise.resolve(BUCKETS[b]);
+  return fetch('webling/k/' + String(b).padStart(3, '0') + '.txt').then(r => { if (!r.ok) throw new Error('data'); return r.text(); })
+    .then(t => (BUCKETS[b] = t.split(/\r?\n/).filter(Boolean).map(l => { const i = l.lastIndexOf(' '); return [+l.slice(i + 1), l.slice(0, i)]; })));
+}
+function cleanHost(q) {
+  q = q.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/[\/?#:].*$/, '').replace(/\.+$/, '');
+  return q.replace(/[^a-z0-9.-]/g, '');
+}
+function siteOdds(r) {
+  const t = tierOf(r), luck = 1 + 0.1 * up('luck');
+  let p = t.p * luck; if (t.k === 'common') { p = 1; TIERS.forEach(x => { if (x.k !== 'common') p -= x.p * luck; }); }
+  const n = META ? META.counts[t.i] : (t.hi - t.lo + 1);
+  return Math.round(n / p);
+}
+let LQ = '', LRES = null;
+async function lookup(q) {
+  const host = cleanHost(q);
+  if (!host) { LRES = null; renderLook(); return; }
+  LQ = q; LRES = { loading: true, host }; renderLook();
+  const key = host.includes('.') ? nameKey(host) : host;
+  let rows;
+  try { if (!META) META = await fetch('webling/meta.json').then(r => r.json()); rows = await bucket(hash(key) % META.nb); }
+  catch (e) { LRES = { error: true, host }; renderLook(); return; }
+  const same = rows.filter(x => nameKey(x[1]) === key).sort((a, b) => a[0] - b[0]);
+  let exact = null;
+  if (host.includes('.')) {
+    // the exact site, then without www, then its parent domains (mail.google.com -> google.com)
+    const tries = [host]; if (host.startsWith('www.')) tries.push(host.slice(4));
+    const p = host.split('.'); for (let i = 1; i < p.length - 1; i++) tries.push(p.slice(i).join('.'));
+    for (const h of tries) { const hit = rows.find(x => x[1] === h); if (hit) { exact = hit; break; } }
+  }
+  if (LQ !== q) return;   // a newer search started
+  LRES = { host, key, exact, asked: host.includes('.'), viaParent: !!exact && exact[1] !== host && exact[1] !== host.replace(/^www\./, ''), same: same.filter(x => !exact || x[1] !== exact[1]) };
+  renderLook();
+}
+function renderLook() {
+  if (TAB !== 'look') return;
+  const R = LRES;
+  let body = '';
+  if (!R) body = `<p class="muted">Type any website to see if it is in Webling, how rare it is and your odds of crawling it. Type just a name (like <b>roblox</b>) to see every site with that name.</p>
+    <div class="row">${['youtube.com', 'roblox.com', 'wikipedia.org', 'discord.com', 'minecraft.net', 'chatgpt.com', 'netflix.com'].map(d => `<button class="btn" data-try="${d}">${d}</button>`).join('')}</div>`;
+  else if (R.loading) body = `<p class="muted">Searching the top million for ${esc(R.host)}...</p>`;
+  else if (R.error) body = `<p class="muted">Could not load the website list. Check your connection and try again.</p>`;
+  else {
+    if (R.exact) {
+      const [r, d] = R.exact, t = tierOf(r), o = S.owned[d];
+      body += `<div class="row" style="align-items:flex-start;gap:22px;justify-content:center">${cardHTML(r, d, 'big')}<div style="flex:1;min-width:240px">
+        <h3 style="margin:0 0 6px;font:400 22px var(--big);color:${COL(t.k)}">${t.n.toUpperCase()}</h3>
+        ${R.viaParent ? `<p class="muted">${esc(R.host)} is not listed on its own, so this is the site it belongs to.</p>` : ''}
+        <table class="odds"><tr><td>Rank on the internet</td><td>#${fmt(r)}</td></tr>
+        <tr><td>Top</td><td>${(r / 1e4).toFixed(r < 100 ? 4 : r < 10000 ? 3 : 1)}% of websites</td></tr>
+        <tr><td>Chance per crawl</td><td>about 1 in ${fmt(siteOdds(r))}</td></tr>
+        <tr><td>Sells for</td><td>${fmt(t.val)} B</td></tr><tr><td>Earns</td><td>${fmtR(t.inc * (1 + 0.25 * up('ads')))} B/min</td></tr>
+        <tr><td>You own</td><td>${S.hidden[d] ? 'Hidden by you' : o ? `${o.n} ${o.n === 1 ? 'copy' : 'copies'}` : 'Not yet'}</td></tr></table>
+        <div class="row" style="margin-top:10px"><button class="btn b" id="lV">Visit</button>${S.hidden[d] ? '<button class="btn" id="lU">Unhide</button>' : ''}<button class="btn" id="lB">Copy brag</button></div></div></div>`;
+    } else if (R.asked) {
+      body += `<div class="panel" style="background:var(--panel2)"><b style="font-size:17px">${esc(R.host)} is not in Webling.</b><p class="muted" style="margin:6px 0 0">It is not in the top 1,000,000 websites right now, or it is an adult or gambling site that Webling filters out. Check the spelling too.</p></div>`;
+    }
+    if (R.same.length) {
+      const show = R.same.slice(0, 60);
+      body += `<p style="margin:18px 0 8px"><b>${R.exact || R.asked ? 'Other sites' : 'Sites'} named "${esc(R.key)}"</b> <span class="muted">${fmt(R.same.length)} found${R.same.length > show.length ? ', rarest 60 shown' : ''}</span></p>
+        <div class="colgrid">${show.map(([r, d]) => cardHTML(r, d, 'sm', S.owned[d] ? '<span class="cnt" style="background:var(--gold);color:#111">OWNED</span>' : '')).join('')}</div>`;
+    } else if (!R.asked) body += `<div class="panel" style="background:var(--panel2)"><b>No sites named "${esc(R.key)}" in the top million.</b></div>`;
+  }
+  $('main').innerHTML = `<div class="panel"><b style="font-size:18px">Look up a website</b>
+    <form class="row" id="lf" style="margin:10px 0 14px"><input class="t" id="lq" style="flex:1;min-width:200px" placeholder="google.com, roblox, en.wikipedia.org..." value="${esc(LQ)}" autocomplete="off" spellcheck="false" autocapitalize="off"><button class="btn g">Search</button></form>${body}</div>`;
+  $('lf').onsubmit = e => { e.preventDefault(); lookup($('lq').value); };
+  document.querySelectorAll('[data-try]').forEach(b => b.onclick = () => { $('lq').value = b.dataset.try; lookup(b.dataset.try); });
+  document.querySelectorAll('#main .colgrid .card').forEach(c => c.onclick = () => { $('lq').value = c.dataset.d; lookup(c.dataset.d); });
+  if (R && R.exact) {
+    const [r, d] = R.exact;
+    $('lV').onclick = () => visit(d);
+    $('lB').onclick = () => copy(`${d} is a ${tierOf(r).n} on Webling: rank #${fmt(r)}, about 1 in ${fmt(siteOdds(r))} per crawl. kaifun.fun/webling.html`);
+    if ($('lU')) $('lU').onclick = () => { delete S.hidden[d]; save(); toast(`${d} can be crawled again.`); renderLook(); };
+  }
+  if (!R) $('lq').focus();
 }
 
 // ---------- boot ----------
