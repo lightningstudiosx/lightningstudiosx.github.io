@@ -5,7 +5,7 @@
 <link rel="icon" href="icons/kindafishy.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>Kinda Fishy · Kai.fun</title>
-<meta name="description" content="A pixel art fishing game with 88 very questionable fish. Drop your hook, dodge the Rusty Boots, and reel in a Fish with Legs, Three Fish in a Trench Coat, a Fishatron 2000, a Missing Texture, Stockfish, Kaifish, or The Biggest Fish Ever. Seven rarities, seven depths, day and night, jobs to do, streaks and perfect catches, rods, reels and bait to buy, and a Fishdex to fill.">
+<meta name="description" content="A pixel art fishing game with 140 very questionable fish in five places. Drop your hook, dodge the Rusty Boots, and reel in a Fish with Legs, Three Fish in a Trench Coat, a Fishatron 2000, a Missing Texture, Stockfish, Kaifish, or The Biggest Fish Ever. Sail a boat to Frostbite Lake, a Murky Swamp, a Lava Lake and the Cloud Sea. Seven rarities, seven depths, day and night, jobs to do, streaks and perfect catches, rods, reels and bait to buy, and a Fishdex to fill.">
 <meta name="theme-color" content="#1d6fa5">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -53,6 +53,9 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges}
 #dexStats{color:#5a5442}
 #dexInfo{border:.3cqw solid var(--ink);padding:.8cqw;min-height:4.4cqw;background:#fff;text-align:left;position:sticky;top:-2cqw;z-index:2}
 .fx{cursor:pointer}
+#dexTabs{display:flex;flex-wrap:wrap;gap:.6cqw;justify-content:center;margin-bottom:.8cqw}
+#dexTabs .b{font-size:.9cqw;padding:.5cqw .7cqw}
+.row .b{flex:none;max-width:22cqw}
 #title{flex-direction:column;background:none;justify-content:flex-end;padding-bottom:7cqw;pointer-events:none}
 #title .b{pointer-events:auto;font-size:1.8cqw;padding:1.2cqw 2cqw}
 #rot{display:none}
@@ -63,7 +66,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges}
 <div id="stage"><div id="wrap">
   <canvas id="cv" width="320" height="180"></canvas>
   <a class="home" href="index.html">&larr; Kai.fun</a>
-  <div id="hud"><span class="pill" id="coins">$0</span><button class="b" id="bJobs">JOBS</button><button class="b" id="bShop">SHOP</button><button class="b" id="bDex">FISHDEX 0/88</button><button class="b" id="bSnd">SND ON</button></div>
+  <div id="hud"><span class="pill" id="coins">$0</span><button class="b go" id="bSail" hidden>SAIL</button><button class="b" id="bJobs">JOBS</button><button class="b" id="bShop">SHOP</button><button class="b" id="bDex">FISHDEX 0/140</button><button class="b" id="bSnd">SND ON</button></div>
   <div id="tip"></div>
   <div class="ov" id="title"><button class="b go" id="bStart">GO FISHING</button></div>
   <div class="ov" id="card" hidden><div class="box">
@@ -81,6 +84,11 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges}
     <div id="shopBody"></div>
     <button class="b" data-close>BACK</button>
   </div></div>
+  <div class="ov" id="sail" hidden><div class="box" style="width:74cqw">
+    <h2>SET SAIL</h2>
+    <div id="sailBody"></div>
+    <button class="b" data-close>BACK</button>
+  </div></div>
   <div class="ov" id="jobs" hidden><div class="box" style="width:70cqw">
     <h2>JOBS</h2>
     <p>The town needs fish. Finish a job and it pays on the spot.</p>
@@ -89,6 +97,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges}
   </div></div>
   <div class="ov" id="dex" hidden><div class="box" style="width:88cqw">
     <h2 id="dexTitle">FISHDEX</h2>
+    <div id="dexTabs"></div>
     <p id="dexStats"></p>
     <p id="dexInfo"></p>
     <div id="dexBody"></div>
@@ -97,7 +106,7 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges}
 </div><div id="rot">TURN YOUR PHONE SIDEWAYS FOR A BIGGER POND</div></div>
 <script>
 "use strict";
-// game.js - KINDA FISHY: a pixel fishing game with 88 very questionable fish
+// game.js - KINDA FISHY: a pixel fishing game with 140 very questionable fish
 const KF = {};
 (function () {
   const $ = function (id) { return document.getElementById(id); };
@@ -113,6 +122,20 @@ const KF = {};
     { n: 'THE SHALLOWS', a: '#2f8fc9', b: '#2a82bd' }, { n: 'SEAWEED BIT', a: '#2576ad', b: '#216a9e' }, { n: 'THE BLUE PART', a: '#1c5a8c', b: '#184f7d' },
     { n: 'TWILIGHT', a: '#16406b', b: '#13375e' }, { n: 'THE TRENCH', a: '#102a4c', b: '#0d2240' }, { n: 'THE ABYSS', a: '#0a1730', b: '#081226' }, { n: 'THE GLITCH', a: '#12061f', b: '#1a0830' }
   ];
+  // places you can sail to. Each has its own seven zones and its own fish
+  function zs(names, cols) { return names.map(function (n, i) { return { n: n, a: cols[i * 2], b: cols[i * 2 + 1] }; }); }
+  const PLACES = [
+    { n: 'THE PIER', d: 'Where it all started. Questionable fish, questionable boots.', mult: 1, zones: ZONES, sky: ['#7ec8f2', '#93d3f5', '#a9ddf7', '#c4e8f9', '#ffe9c2'], wave: ['#dff3ff', '#58b4e6'] },
+    { n: 'FROSTBITE LAKE', d: 'A frozen lake with a hole in it. Everything down there is very cold and slightly smug.', mult: 1.4, wave: ['#ffffff', '#a9dcef'], sky: ['#b9dcf0', '#c9e5f4', '#d8edf7', '#e6f3fa', '#f4f9fc'],
+      zones: zs(['THIN ICE', 'SLUSH', 'COLD BIT', 'VERY COLD BIT', 'BRAIN FREEZE', 'ABSOLUTE ZERO', 'THE GLITCH (COLD)'], ['#6cc0dc', '#62b5d2', '#4fa6c8', '#479bbd', '#3a88ad', '#337ea2', '#2a6a90', '#245f84', '#1c4c6e', '#174262', '#11304c', '#0d2840', '#14102a', '#1c1638']) },
+    { n: 'MURKY SWAMP', d: 'Warm, green, and it smells. The fish here have a lot of opinions and most of them are about mud.', mult: 1.9, wave: ['#9ab86a', '#4a6a32'], sky: ['#a8b88a', '#b4c294', '#c0cc9e', '#cbd6a8', '#d8e0b4'],
+      zones: zs(['LILY PADS', 'THE GUNK', 'MUD SOUP', 'BOG BOTTOM', 'THE SQUELCH', 'THE DEEP GOOP', 'THE GLITCH (SOGGY)'], ['#5a7a3a', '#536f35', '#4a6a32', '#42602c', '#3d5a2c', '#365027', '#2f4824', '#293f1f', '#22361b', '#1d2f17', '#172512', '#121f0e', '#120c1a', '#1a1024']) },
+    { n: 'LAVA LAKE', d: 'A lake of lava. Your boat is fine. Your boat is probably fine. The fish are on fire and do not mind.', mult: 2.6, wave: ['#ffd24a', '#ff8a2a'], sky: ['#5a2a2a', '#7a3626', '#9a4422', '#c05a20', '#e8802a'],
+      zones: zs(['HOT', 'HOTTER', 'OUCH', 'VERY OUCH', 'MAGMA', 'CORE-ISH', 'THE GLITCH (CRISPY)'], ['#e8601c', '#d95518', '#c94414', '#b83c12', '#a8320f', '#982c0d', '#86240b', '#781f0a', '#651a08', '#581607', '#431006', '#380d05', '#1a0608', '#260a0c']) },
+    { n: 'THE CLOUD SEA', d: 'Sail off the edge of the map and up. The deeper you fish here, the higher you go. Space is at the bottom.', mult: 3.5, wave: ['#ffffff', '#dbeaff'], sky: ['#ffb4a2', '#ffc8a8', '#ffd9b0', '#ffe8c0', '#fff4d6'],
+      zones: zs(['CLOUDS', 'HIGH UP', 'PLANE HEIGHT', 'STRATOSPHERE', 'SPACE', 'DEEP SPACE', 'THE END OF THE INTERNET'], ['#9fd4f5', '#93cbef', '#78b8ea', '#6dade2', '#5592d4', '#4c87c9', '#3a69b0', '#335ea3', '#232f6e', '#1e2862', '#0f1238', '#0c0e2e', '#120620', '#1a0a2e']) }
+  ];
+  function PZ() { return PLACES[save.place].zones; }
   const WORLD = SURF + ZH * 7;
 
   // ---------- tiny 3x5 font
@@ -159,7 +182,7 @@ const KF = {};
 
   // ---------- the first 35 fish (named by the user)
   const F = [];
-  function add(name, rar, w, h, desc, draw, opt) { F.push(Object.assign({ id: F.length, n: name, r: rar, w: w, h: h, d: desc, img: sprite(w, h, draw, opt && opt.raw), sc: 1, move: 'swim', cm: 20 }, opt)); }
+  function add(name, rar, w, h, desc, draw, opt) { F.push(Object.assign({ id: F.length, n: name, r: rar, w: w, h: h, d: desc, img: sprite(w, h, draw, opt && opt.raw), p: 0, sc: 1, move: 'swim', cm: 20 }, opt)); }
   const fishy = function (s) { s.fish({ c: '#ff8a3c', b: '#ffc06a', f: '#e0552a' }); };
   // COMMON
   add('Noob Fish', 0, 18, 10, 'Just got here. Does not know how to swim yet. Is doing its best.', function (s) { s.fish({ c: '#f5cd30', f: '#4b974b' }); s.over(8, 0, 5, 10, '#0d69ac'); s.r(14, 6, 2, 1, '#14182b'); }, { cm: 18 });
@@ -277,17 +300,82 @@ const KF = {};
     s.fish({ c: '#ffd84a', b: '#ffeaa0', f: '#e0a800', eye: false }); for (let yy = 0; yy < 12; yy++) for (let xx = 0; xx < 6; xx++) if (((xx >> 1) + (yy >> 1)) % 2) s.over(xx, yy, 1, 1, INK);
     s.r(9, 3, 5, 7, INK); s.t('K', 10, 4, '#ffd84a'); s.r(16, 2, 3, 3, '#fff'); s.p(17, 3, INK); s.r(16, 0, 1, 2, '#e63946'); s.r(18, 0, 1, 2, '#e63946'); s.r(20, 0, 1, 2, '#e63946');
   }, { cm: 72, move: 'dart' });
+  // ---------- fish from far-off places, reached by boat
+  function P(p, name, rar, w, h, desc, draw, opt) { add(name, rar, w, h, desc, draw, Object.assign({ p: p }, opt)); }
+  // FROSTBITE LAKE
+  P(1, 'Ice Cube Fish', 0, 12, 12, 'Was told to chill out. Took it too far. Is a cube now and honestly prefers it.', function (s) { s.r(0, 0, 12, 12, '#cdeefc'); s.r(0, 0, 12, 2, '#eefaff'); s.r(10, 2, 2, 10, '#a9dcef'); s.r(0, 10, 12, 2, '#a9dcef'); s.r(1, 3, 1, 4, '#fff'); s.eye(3, 4); s.eye(7, 4); s.r(4, 8, 4, 1, INK); }, { move: 'still', cm: 4 });
+  P(1, 'Snowball Fish', 0, 12, 11, 'Was a snowball. Got thrown into the lake. Decided to make the best of it.', function (s) { s.r(0, 3, 3, 5, '#a9dcef'); s.e(6.5, 5.5, 5, 5, '#f4f9ff'); s.p(5, 8, '#d8e8f2'); s.p(9, 9, '#d8e8f2'); s.p(4, 2, '#fff'); s.eye(7, 3); s.p(10, 6, INK); }, { cm: 10 });
+  P(1, 'Penguin', 1, 12, 16, 'Not a fish. Has eaten several fish. Got caught by association.', function (s) { s.e(6, 9.5, 5.5, 6, '#22232e'); s.e(6.5, 10.5, 3.5, 4.5, '#f4f1e8'); s.e(6, 4, 4, 3.5, '#22232e'); s.eye(6, 3); s.r(9, 4, 3, 2, '#ffb02e'); s.r(2, 15, 3, 1, '#ffb02e'); s.r(7, 15, 3, 1, '#ffb02e'); s.r(1, 8, 2, 5, '#14141c'); }, { cm: 45 });
+  P(1, 'Mitten Fish', 1, 14, 12, 'Lost by a child in 1998. Has been looking for the other mitten ever since.', function (s) { s.e(6, 3.5, 4.5, 3.5, '#e63946'); s.r(2, 3, 9, 6, '#e63946'); s.r(11, 3, 2, 4, '#e63946'); s.r(1, 9, 11, 3, '#f4f1e8'); s.p(3, 10, '#d8d2bf'); s.p(7, 10, '#d8d2bf'); s.eye(6, 4); s.r(4, 6, 1, 1, '#ff8a8a'); }, { move: 'still', cm: 20 });
+  P(1, 'Narwhal Fish', 2, 26, 10, 'The unicorn of the sea. It knows. It will not let you forget it.', function (s) { s.fish({ ww: 20, c: '#9fb4c8', b: '#e8eef3', f: '#7f95a8' }); s.p(8, 3, '#6f8498'); s.p(11, 2, '#6f8498'); s.p(13, 4, '#6f8498'); s.r(20, 3, 6, 1, '#f4f1e8'); s.p(21, 3, '#c9c3b0'); s.p(23, 3, '#c9c3b0'); }, { move: 'dart', cm: 400 });
+  P(1, 'Fish on a Stick', 2, 10, 18, 'Frozen solid. Tastes of strawberry. Please do not lick the fish.', function (s) { s.r(0, 1, 10, 12, '#ff6b8b'); s.r(1, 0, 8, 1, '#ff6b8b'); s.r(1, 1, 2, 6, '#ff9db1'); s.r(3, 5, 5, 3, '#e0485f'); s.p(2, 5, '#e0485f'); s.p(2, 7, '#e0485f'); s.p(6, 5, INK); s.r(4, 13, 2, 5, '#d8b07a'); }, { move: 'still', cm: 15 });
+  P(1, 'Snowman Fish', 3, 14, 18, 'Built by children. Swam off in the night. The children are still upset about it.', function (s) { s.r(0, 10, 2, 5, '#a9dcef'); s.e(7, 12.5, 6, 5, '#f4f9ff'); s.e(7, 5, 4.5, 4, '#f4f9ff'); s.r(4, 0, 6, 2, '#22232e'); s.r(3, 2, 8, 1, '#22232e'); s.p(5, 4, INK); s.p(8, 4, INK); s.r(9, 5, 3, 1, '#ff8a3c'); s.p(7, 11, INK); s.p(7, 14, INK); s.r(3, 9, 8, 1, '#e63946'); }, { move: 'still', cm: 120 });
+  P(1, 'Yeti Fish', 3, 20, 14, 'Blurry in every photo ever taken of it. Including this one.', function (s) { s.fish({ y0: 2, hh: 12, c: '#eef2f5', b: '#ffffff', f: '#c9d1d9', eye: false, mouth: false }); for (let x = 6; x < 17; x += 2) s.p(x, 1, '#eef2f5'); s.e(15, 7, 3, 3, '#7fa8c9'); s.p(14, 6, INK); s.p(16, 6, INK); s.r(14, 8, 3, 1, INK); }, { ghost: true, cm: 210 });
+  P(1, 'Fish Frozen in a Block of Ice', 4, 20, 14, 'Frozen since the last ice age. Still alive. Very annoyed about the wait.', function (s) { s.r(0, 0, 20, 14, '#cdeefc'); s.fish({ x0: 3, y0: 3, ww: 14, hh: 8, c: '#ff8a3c', f: '#e0552a' }); s.x.fillStyle = 'rgba(220,244,255,.45)'; s.x.fillRect(1, 1, 20, 14); s.r(1, 1, 1, 6, '#fff'); s.r(2, 1, 4, 1, '#fff'); s.r(17, 9, 1, 4, '#a9dcef'); }, { move: 'still', cm: 35 });
+  P(1, 'Polar Bear Fish', 4, 22, 14, 'Half polar bear, half fish. Fully cold. Fully cranky.', function (s) { s.fish({ y0: 3, hh: 11, c: '#f4f9ff', b: '#ffffff', f: '#dfe8ef', eye: false }); s.r(11, 1, 3, 3, '#f4f9ff'); s.r(15, 1, 3, 3, '#f4f9ff'); s.p(12, 2, '#c9d1d9'); s.p(16, 2, '#c9d1d9'); s.eye(15, 5); s.r(19, 7, 2, 2, INK); }, { cm: 250 });
+  P(1, 'Aurora Fish', 5, 22, 10, 'Lights up the sky at night. Lights up the lake in the day. Never turns off. Bad at sleeping.', function (s) { s.fish({ c: '#5ff5a0', f: '#3fc4c4' }); const cols = ['#5ff5a0', '#3fe0c8', '#6a8cff', '#b46bff']; for (let x = 6; x < 22; x++) s.over(x, 0, 1, 10, cols[Math.floor((x - 6) / 4) % 4]); s.eye(16, 2); s.p(20, 5, INK); }, { ghost: true, cm: 60 });
+  P(1, 'Absolute Zero Fish', 5, 18, 10, 'The coldest thing there is. Does not move. Does not want to. Wear gloves.', function (s) { s.fish({ c: '#f4fbff', b: '#ffffff', f: '#bfe9ff' }); s.t('0', 5, 3, '#4aa3ff'); s.t('K', 9, 3, '#4aa3ff'); }, { move: 'still', cm: 30 });
+  P(1, 'Brain Freeze', 6, 16, 12, 'Somebody ate a whole ice cream in one go. This is the feeling, and it has fins now.', function (s) { s.r(0, 3, 3, 6, '#a9dcef'); s.e(9, 6.5, 6.5, 5, '#f7a8c8'); [[6, 3], [7, 4], [9, 3], [11, 5], [8, 7], [12, 8], [5, 8], [10, 9]].forEach(function (q) { s.p(q[0], q[1], '#d97aa0'); }); s.r(7, 0, 1, 2, '#dff4ff'); s.r(10, 0, 1, 2, '#dff4ff'); s.p(13, 1, '#dff4ff'); s.eye(11, 4); }, { glitch: true, cm: 14 });
+  // MURKY SWAMP
+  P(2, 'Frog', 0, 14, 10, 'Not a fish. Has made that very clear. Said ribbit in a really rude way.', function (s) { s.e(7, 6, 6.5, 4, '#5cb85c'); s.e(7, 7, 4, 2.5, '#a8e6a0'); s.e(4, 2, 2, 2, '#5cb85c'); s.e(10, 2, 2, 2, '#5cb85c'); s.eye(3, 1); s.eye(9, 1); s.r(4, 5, 6, 1, '#2e7d32'); s.r(0, 9, 3, 1, '#4a9a4a'); s.r(11, 9, 3, 1, '#4a9a4a'); }, { move: 'still', cm: 8 });
+  P(2, 'Muddy Fish', 0, 18, 10, 'Was a goldfish once. Now it is mostly mud. Its friends have stopped recognising it.', function (s) { s.fish({ c: '#7a5a3a', b: '#a07a52', f: '#5a3e24' }); s.p(7, 3, '#5a3e24'); s.p(10, 6, '#5a3e24'); s.p(12, 3, '#4a321c'); s.p(6, 7, '#4a321c'); }, { cm: 20 });
+  P(2, 'Catfish', 1, 20, 12, 'Has whiskers. Has ears. Says it is a cat online. Is a fish.', function (s) { s.fish({ y0: 2, hh: 10, c: '#8a8a7a', b: '#c8c6b0', f: '#6a6a5c' }); s.r(11, 0, 2, 2, '#8a8a7a'); s.r(15, 0, 2, 2, '#8a8a7a'); s.p(11, 1, '#f7a8c8'); s.p(16, 1, '#f7a8c8'); s.r(16, 6, 4, 1, '#e8e2d0'); s.r(16, 9, 4, 1, '#e8e2d0'); }, { cm: 70 });
+  P(2, 'Lily Pad Fish', 1, 16, 10, 'Spends all day hiding under a lily pad. You found it. It is furious.', function (s) { s.fish({ x0: 3, y0: 4, ww: 11, hh: 6, c: '#ffa21f', f: '#ff7a00', fin: false }); s.e(8, 2.5, 7.5, 2.5, '#4caf50'); s.clr(8, 0, 1, 2); s.p(5, 1, '#7bd17f'); s.p(11, 2, '#7bd17f'); s.r(12, 0, 2, 1, '#f7a8d8'); }, { move: 'still', cm: 18 });
+  P(2, 'Alligator (Technically)', 2, 30, 9, 'Technically a reptile. Technically on your hook. Technically your problem now.', function (s) { s.r(0, 4, 4, 2, '#4a7a3a'); s.r(4, 2, 20, 5, '#4a7a3a'); s.r(24, 3, 6, 3, '#4a7a3a'); for (let x = 6; x < 23; x += 3) s.p(x, 1, '#3a6a2a'); s.r(6, 6, 16, 1, '#a8c88a'); s.p(25, 6, '#fff'); s.p(27, 6, '#fff'); s.eye(21, 1); s.r(8, 7, 2, 2, '#3a6a2a'); s.r(18, 7, 2, 2, '#3a6a2a'); s.p(29, 3, INK); }, { move: 'dart', cm: 380, short: 'ALLIGATOR' });
+  P(2, 'Mosquito Fish', 2, 14, 10, 'Mosquito fish are real fish that eat mosquitoes. This one IS a mosquito. Nobody can explain it.', function (s) { s.fish({ y0: 3, ww: 11, hh: 6, c: '#8a8f99', f: '#6a6f79', fin: false }); s.e(5, 1.5, 2.5, 1.5, '#dff4ff'); s.e(8.5, 1.5, 2, 1.5, '#dff4ff'); s.r(11, 6, 3, 1, INK); s.p(4, 9, INK); s.p(7, 9, INK); }, { move: 'dart', cm: 4 });
+  P(2, 'Cauldron Fish', 3, 16, 16, 'A witch dropped her soup. The soup now has a fish in it. Or the fish has soup. Hard to say.', function (s) { s.e(8, 10, 7, 5.5, '#2b2b33'); s.clr(0, 0, 16, 6); s.r(1, 5, 14, 2, '#3a3a44'); s.r(2, 5, 12, 1, '#7cf06a'); s.p(4, 3, '#7cf06a'); s.p(9, 2, '#7cf06a'); s.r(10, 1, 3, 4, '#ff8a3c'); s.r(9, 0, 5, 1, '#e0552a'); s.r(3, 15, 2, 1, '#2b2b33'); s.r(11, 15, 2, 1, '#2b2b33'); }, { move: 'still', cm: 50 });
+  P(2, 'Will-o-Wisp Fish', 3, 14, 10, 'Leads travellers deep into the swamp. Then just sort of floats there. It did not plan this far ahead.', function (s) { s.r(0, 4, 3, 2, '#8affd8'); s.p(1, 3, '#8affd8'); s.p(2, 6, '#8affd8'); s.e(8, 5, 5.5, 4.5, '#8affd8'); s.e(8, 5, 3, 2.5, '#e6fff6'); s.p(9, 4, INK); s.p(11, 4, INK); }, { ghost: true, cm: 12 });
+  P(2, 'Toad King', 4, 18, 16, 'Rules the whole swamp. Has never left the swamp. Thinks the swamp is the whole world.', function (s) { s.e(9, 11, 8.5, 5, '#7a8f3a'); s.e(9, 12, 5.5, 3, '#c8c88a'); s.e(5, 6, 2.5, 2, '#7a8f3a'); s.e(13, 6, 2.5, 2, '#7a8f3a'); s.eye(4, 5); s.eye(12, 5); s.p(3, 11, '#5a6f2a'); s.p(15, 10, '#5a6f2a'); s.r(6, 9, 7, 1, '#4a5a1a'); s.r(6, 2, 7, 2, '#ffd84a'); s.p(6, 1, '#ffd84a'); s.r(9, 0, 1, 2, '#ffd84a'); s.p(12, 1, '#ffd84a'); s.p(9, 3, '#e63946'); }, { move: 'still', cm: 40 });
+  P(2, 'Electric Eel', 4, 30, 8, 'Not really an eel. Not really electric. Very good at the bit where you get a shock, though.', function (s) { for (let x = 0; x < 30; x++) { const yc = 4 + Math.round(Math.sin(x * 0.45)), th = x < 3 ? 2 : 4; s.r(x, yc - th / 2, 1, th, '#c8b83a'); if (x > 2 && x < 26) s.p(x, yc - 1 + ((x >> 1) % 2), '#fff27a'); } const yh = 4 + Math.round(Math.sin(26 * 0.45)); s.p(27, yh - 1, INK); }, { move: 'dart', cm: 200 });
+  P(2, 'Hydra Fish', 5, 22, 18, 'Cut off one head and two more grow back. Please stop doing that. It is getting crowded.', function (s) { const c = '#4a8a6a'; s.r(12, 3, 5, 1, c); s.r(13, 7, 5, 1, c); s.r(12, 11, 5, 1, c); s.fish({ y0: 8, hh: 10, ww: 15, c: c, b: '#9ad0b0', f: '#3a6a50', eye: false, mouth: false }); s.e(19, 3, 3, 2, c); s.e(20, 7.5, 2.5, 2, c); s.e(19, 11.5, 3, 2, c); s.p(20, 2, INK); s.p(21, 7, INK); s.p(20, 11, INK); }, { cm: 300 });
+  P(2, 'Bog Mummy Fish', 5, 18, 10, 'Wrapped in bandages for three thousand years. Is not hurt. Just likes the look.', function (s) { s.fish({ c: '#d8cfb0', f: '#b8ae8a', eye: false }); for (let y = 1; y < 10; y += 2) s.over(0, y, 18, 1, '#b8ae8a'); s.over(8, 0, 1, 10, '#c8be9a'); s.r(13, 3, 2, 2, '#ffd84a'); s.p(14, 4, INK); }, { cm: 45 });
+  P(2, 'Sentient Pond Scum', 6, 18, 10, 'Woke up one day and started thinking. Has not stopped since. Has some questions about you.', function (s) { s.e(9, 6, 8.5, 4, '#6a9a3a'); s.e(6, 3, 4, 3, '#6a9a3a'); s.e(13, 4, 4, 3, '#7aaa4a'); s.eye(4, 3); s.eye(9, 5); s.eye(13, 3); s.p(15, 7, '#fff'); s.p(16, 7, INK); }, { move: 'still', cm: 120 });
+  // LAVA LAKE
+  P(3, 'Charcoal Fish', 0, 18, 10, 'Was a fish. Then it was a barbecue. Now it is something in between.', function (s) { s.fish({ c: '#2b2b33', b: '#3a3a44', f: '#14141c' }); [[6, 4], [7, 5], [11, 3], [12, 4], [10, 7]].forEach(function (q) { s.p(q[0], q[1], '#ff8a2a'); }); s.p(8, 5, '#ffd24a'); }, { cm: 18 });
+  P(3, 'Burnt Toast', 0, 14, 12, 'Fell in from somebody\'s breakfast. Still warm. Will always be warm.', function (s) { s.r(0, 3, 14, 9, '#5a3a1e'); s.e(3.5, 3.5, 3.5, 3, '#5a3a1e'); s.e(10.5, 3.5, 3.5, 3, '#5a3a1e'); s.r(2, 4, 10, 6, '#2b1a0e'); s.p(3, 8, '#14141c'); s.p(10, 9, '#14141c'); s.eye(4, 5); s.eye(8, 5); }, { move: 'still', cm: 12 });
+  P(3, 'Fire Fish', 1, 18, 12, 'Its scales are on fire. It says that is normal. It would be rude to say otherwise.', function (s) { s.fish({ y0: 2, hh: 10, c: '#ff8a2a', b: '#ffd24a', f: '#e63946' }); s.p(7, 1, '#ffd24a'); s.r(9, 0, 1, 2, '#ff8a2a'); s.p(9, 1, '#ffd24a'); s.p(11, 1, '#ff8a2a'); s.p(12, 0, '#ffd24a'); }, { cm: 25 });
+  P(3, 'Hot Dog Fish', 1, 20, 8, 'Is it a hot dog? Is it a fish? It is very hot either way.', function (s) { s.r(1, 3, 18, 5, '#e8b06a'); s.r(0, 4, 20, 3, '#e8b06a'); s.r(2, 2, 16, 3, '#c0392b'); s.r(0, 1, 2, 4, '#c0392b'); [4, 7, 10, 13].forEach(function (x, i) { s.p(x, 2 + (i % 2), '#ffd84a'); }); s.p(15, 2, '#fff'); s.p(16, 2, INK); }, { cm: 22 });
+  P(3, 'Salamander', 2, 22, 8, 'Legend says it lives in fire. Legend is right. Legend did not mention that it bites.', function (s) { s.r(0, 3, 3, 2, '#ff8a2a'); s.r(3, 2, 14, 4, '#ff8a2a'); s.e(18.5, 4, 3.5, 2.5, '#ff8a2a'); s.p(6, 3, INK); s.p(10, 4, INK); s.p(13, 3, INK); s.r(5, 6, 1, 2, '#e06a1a'); s.r(14, 6, 1, 2, '#e06a1a'); s.r(6, 0, 1, 2, '#e06a1a'); s.r(13, 0, 1, 2, '#e06a1a'); s.eye(19, 2); }, { move: 'dart', cm: 30 });
+  P(3, 'Lava Lamp Fish', 2, 10, 18, 'Groovy. Does nothing. Does it really, really slowly.', function (s) { s.r(1, 14, 8, 4, '#6b4a8a'); s.r(2, 0, 6, 3, '#6b4a8a'); for (let y = 3; y < 14; y++) { const hw = 2 + Math.round((y - 3) / 4); s.r(5 - hw, y, hw * 2, 1, '#ff6b3a'); } s.e(5, 6, 1.5, 1.5, '#ffd24a'); s.e(4, 11, 2, 1.5, '#ffd24a'); s.p(5, 6, INK); }, { move: 'still', cm: 40 });
+  P(3, 'Fried Egg Fish', 3, 16, 12, 'Fell in the lava for nine seconds. Came out perfect. Sunny side up.', function (s) { s.r(0, 4, 3, 4, '#f4f1e8'); s.e(9, 6, 6.5, 5.5, '#ffffff'); s.e(10, 6, 3, 3, '#ffc21f'); s.p(9, 5, '#fff3b0'); s.p(11, 6, INK); s.p(4, 9, '#e8c88a'); s.p(14, 3, '#e8c88a'); }, { cm: 14 });
+  P(3, 'Volcano Fish', 3, 20, 16, 'Has a tiny volcano on its back. It erupts when the fish is nervous. It is nervous right now.', function (s) { s.fish({ y0: 6, hh: 10, c: '#7a5a4a', b: '#a07a62', f: '#5a3e2e' }); for (let y = 2; y < 7; y++) { const hw = y - 1; s.r(10 - hw, y, hw * 2 + 1, 1, '#5a3e2e'); } s.r(9, 1, 3, 1, '#ff8a2a'); s.p(10, 0, '#ffd24a'); s.p(8, 0, '#ff8a2a'); s.p(12, 0, '#ff8a2a'); s.p(9, 3, '#ff8a2a'); }, { cm: 90 });
+  P(3, 'Dragon Fish', 4, 26, 14, 'A dragon that took a wrong turn at the sky and has been swimming ever since. Too proud to ask for directions.', function (s) { s.fish({ y0: 3, hh: 11, ww: 24, c: '#c0392b', b: '#f4a259', f: '#8a1a14' }); s.r(9, 0, 6, 1, '#8a1a14'); s.r(8, 1, 8, 2, '#a4261e'); s.r(10, 3, 4, 1, '#a4261e'); s.p(17, 2, '#f4f1e8'); s.p(18, 1, '#f4f1e8'); s.r(24, 8, 2, 1, '#ffd24a'); s.p(25, 7, '#ff8a2a'); }, { move: 'dart', cm: 500 });
+  P(3, 'Meteor Fish', 4, 18, 12, 'Fell from space a long time ago. Landed in the lava. Has been bragging about it ever since.', function (s) { s.r(0, 4, 6, 1, '#ffd24a'); s.r(0, 6, 7, 2, '#ff8a2a'); s.r(1, 9, 5, 1, '#e63946'); s.e(11, 6, 6.5, 5.5, '#6f6a66'); s.p(9, 4, '#4f4a46'); s.p(13, 8, '#4f4a46'); s.p(10, 8, '#4f4a46'); s.eye(13, 3); }, { move: 'dart', cm: 70 });
+  P(3, 'Sun Fish', 5, 18, 18, 'The Sun, but a fish. Or a fish, but the Sun. Do not look straight at it. Too late.', function (s) { for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; s.p(Math.round(9 + Math.cos(a) * 8.3), Math.round(9 + Math.sin(a) * 8.3), '#ffb02e'); } s.r(0, 7, 3, 4, '#ffb02e'); s.e(9, 9, 6.5, 6.5, '#ffd84a'); s.e(9, 10.5, 4, 3, '#ffe98a'); s.p(7, 7, INK); s.p(11, 7, INK); s.r(7, 11, 5, 1, '#e0a800'); }, { move: 'still', cm: 99999 });
+  P(3, 'Obsidian Fish', 5, 18, 10, 'Made of cooled-down lava. Sharp. Shiny. Mostly regrets.', function (s) { s.fish({ c: '#2a2238', b: '#3b3254', f: '#1a1626', eye: false }); s.p(7, 3, '#b46bff'); s.p(10, 2, '#d8b8ff'); s.p(12, 6, '#b46bff'); s.r(13, 3, 2, 2, '#c77dff'); s.p(14, 4, INK); }, { cm: 50 });
+  P(3, 'Everything Is Fine Fish', 6, 18, 14, 'The water is lava. The fish is on fire. The fish would like you to know that everything is fine.', function (s) { s.fish({ y0: 4, hh: 10, c: '#4aa3ff', b: '#9cc3e6', f: '#2c6fb0', eye: false }); s.r(13, 6, 2, 1, INK); s.r(3, 1, 2, 4, '#ff8a2a'); s.p(4, 0, '#ffd24a'); s.r(9, 0, 2, 5, '#ff8a2a'); s.p(9, 1, '#ffd24a'); s.r(15, 2, 2, 3, '#ff8a2a'); s.p(16, 1, '#ffd24a'); }, { move: 'still', cm: 22, short: 'EVERYTHING IS FINE' });
+  // THE CLOUD SEA
+  P(4, 'Cloud Fish', 0, 18, 10, 'Mostly water, like you. Unlike you, it floats.', function (s) { s.r(0, 4, 3, 4, '#eef4ff'); s.e(6, 6, 4, 3.5, '#ffffff'); s.e(10, 4, 4.5, 4, '#ffffff'); s.e(14, 6, 3.5, 3.5, '#ffffff'); s.over(0, 8, 18, 2, '#dfe8f5'); s.eye(12, 3); s.p(16, 6, INK); }, { cm: 300 });
+  P(4, 'Paper Plane', 0, 16, 8, 'Somebody wrote I LOVE FISH on the wing. Nobody will say who. Somebody here is lying.', function (s) { for (let y = 0; y <= 4; y++) s.r(0, y, 4 + y * 3, 1, '#ffffff'); for (let y = 5; y < 8; y++) s.r(2, y, 14 - (y - 4) * 4, 1, '#d8dfe8'); s.r(0, 4, 16, 1, '#c9d1d9'); }, { move: 'dart', cm: 25 });
+  P(4, 'Bird', 1, 14, 10, 'A bird. In the sky. Which is fair enough really. You are the strange one here.', function (s) { s.r(0, 4, 3, 2, '#2c6fb0'); s.e(7, 6, 5, 3.5, '#4aa3ff'); s.e(10.5, 3.5, 2.5, 2.5, '#4aa3ff'); s.r(13, 3, 1, 2, '#ffb02e'); s.r(4, 4, 4, 2, '#2c6fb0'); s.p(11, 3, INK); s.r(5, 8, 5, 1, '#cfe6ff'); }, { move: 'dart', cm: 15 });
+  P(4, 'Kite Fish', 1, 12, 18, 'Escaped from a beach in 2011. Has been flying ever since. Is not coming back.', function (s) { for (let y = 0; y < 12; y++) { const hw = y <= 5 ? y + 1 : 11 - y; s.r(6 - hw, y, hw * 2, 1, y < 6 ? '#e63946' : '#ffd84a'); } s.r(5, 0, 1, 12, '#8a1a14'); s.eye(6, 4); for (let y = 12; y < 18; y++) s.p(5 + (y % 2), y, INK); s.r(4, 14, 3, 1, '#4aa3ff'); s.r(4, 17, 3, 1, '#63d463'); }, { move: 'still', cm: 80 });
+  P(4, 'Flying Fish', 2, 20, 12, 'A real fish that can fly. Has waited its whole life to be in the right place. This is the right place.', function (s) { s.fish({ y0: 3, hh: 8, c: '#4aa3ff', b: '#cfe6ff', f: '#2c6fb0' }); s.r(7, 0, 6, 1, '#9cc3e6'); s.r(6, 1, 8, 2, '#bfe0f7'); s.r(7, 10, 6, 2, '#bfe0f7'); }, { move: 'dart', cm: 30 });
+  P(4, 'Balloon Animal Fish', 2, 20, 10, 'Twisted out of balloons at a birthday party. Floated off. Has never popped. Very proud of that.', function (s) { s.e(2, 3, 2, 2, '#ff6bb5'); s.e(2, 7, 2, 2, '#ff6bb5'); s.e(9, 5, 4.5, 3, '#ff6bb5'); s.e(16, 5, 3.5, 3, '#ff6bb5'); s.p(8, 3, '#ffd0ea'); s.p(15, 3, '#ffd0ea'); s.p(4, 5, '#d94a90'); s.p(12, 5, '#d94a90'); s.p(17, 4, INK); }, { cm: 60 });
+  P(4, 'Satellite Fish', 3, 22, 12, 'Beams pictures of fish down to Earth all day. Nobody signed up for this.', function (s) { s.r(0, 4, 7, 4, '#2c4fa0'); s.r(15, 4, 7, 4, '#2c4fa0'); s.r(3, 4, 1, 4, '#4a7ae0'); s.r(18, 4, 1, 4, '#4a7ae0'); s.r(7, 5, 1, 2, '#9aa3ad'); s.r(14, 5, 1, 2, '#9aa3ad'); s.r(8, 2, 6, 8, '#c9d1d9'); s.r(8, 2, 6, 1, '#eef2f5'); s.r(10, 0, 2, 2, '#9aa3ad'); s.r(9, 5, 4, 3, '#7fd0ff'); s.p(11, 6, '#ff8a3c'); }, { move: 'still', cm: 200 });
+  P(4, 'UFO Fish', 3, 20, 12, 'Came in peace. Got lost. Would like to go home now. Does not know the way.', function (s) { s.e(10, 4, 4, 3.5, '#bfe9ff'); s.r(9, 4, 3, 2, '#ff8a3c'); s.p(8, 4, '#ff8a3c'); s.p(11, 4, INK); s.e(10, 8, 9.5, 2.5, '#9aa3ad'); s.r(1, 8, 18, 1, '#c9d1d9'); s.p(4, 9, '#ffd84a'); s.p(10, 10, '#63d463'); s.p(16, 9, '#ff4d6d'); }, { cm: 300 });
+  P(4, 'Moon Fish', 4, 18, 18, 'Waxes. Wanes. Bites hooks. Comes back once a month to do it all again.', function (s) { s.r(0, 6, 3, 6, '#c9d1e8'); s.e(10, 9, 7.5, 7.5, '#e8eefc'); s.e(7, 6, 1.5, 1.5, '#c9d1e8'); s.e(13, 13, 2, 2, '#c9d1e8'); s.p(14, 5, '#c9d1e8'); s.r(8, 8, 2, 1, INK); s.r(12, 8, 2, 1, INK); s.r(10, 11, 3, 1, '#9aa3c0'); }, { move: 'still', cm: 99999 });
+  P(4, 'Saturn Fish', 4, 22, 12, 'Has rings. Wears them on the outside, like a show-off.', function (s) { s.r(0, 4, 3, 4, '#d8a85a'); s.e(11, 6, 5.5, 5.5, '#e8b86a'); s.over(5, 4, 12, 1, '#c8964a'); s.over(5, 8, 12, 1, '#c8964a'); s.r(1, 6, 20, 1, '#f4e0b0'); s.p(13, 4, INK); }, { cm: 99999 });
+  P(4, 'Black Hole Fish', 5, 18, 18, 'Not black. Not a hole. Not technically a fish. Ate the last fish that said otherwise.', function (s) { s.e(9, 9, 8.5, 8.5, '#ff8a2a'); s.e(9, 9, 7, 7, '#ffd24a'); s.e(9, 9, 5.5, 5.5, '#000000'); s.p(7, 8, '#fff'); s.p(11, 8, '#fff'); }, { move: 'still', cm: 99999 });
+  P(4, 'Comet Fish', 5, 22, 10, 'Comes by once every 76 years. Bites a hook. Leaves again. This was your only chance.', function (s) { s.r(0, 3, 10, 1, '#bfe9ff'); s.r(2, 5, 10, 1, '#e6f6ff'); s.r(0, 7, 9, 1, '#9fd4f5'); s.e(15, 5, 5.5, 4.5, '#e6f6ff'); s.e(16, 5, 3, 2.5, '#ffffff'); s.eye(16, 3); s.p(20, 5, INK); }, { move: 'dart', cm: 1100 });
+  P(4, '404 Fish Not Found', 6, 18, 10, 'The page you are looking for is not here. The fish you are looking for is not here either. And yet.', function (s) {
+    s.fish({ c: INK, f: INK, eye: false, mouth: false });
+    const W2 = s.w + 2, H2 = s.h + 2, d = s.x.getImageData(0, 0, W2, H2), a = function (i, j) { return i >= 0 && j >= 0 && i < W2 && j < H2 && d.data[(j * W2 + i) * 4 + 3] > 0; };
+    for (let j = 0; j < H2; j++) for (let i = 0; i < W2; i++) if (a(i, j) && (a(i - 1, j) && a(i + 1, j) && a(i, j - 1) && a(i, j + 1) || (i + j) % 3 === 0)) s.x.clearRect(i, j, 1, 1);
+    s.t('404', 4, 3, '#ff00dc');
+  }, { raw: true, glitch: true, cm: 40.4, short: 'FISH NOT FOUND' });
   KF.F = F;
   const FISHER = sprite(10, 16, person);
 
   // ---------- things to buy
   const RODS = [{ n: 'Twig', z: 2, p: 0 }, { n: 'Bamboo Rod', z: 3, p: 120 }, { n: 'Glass Rod', z: 4, p: 700 }, { n: 'Carbon Rod', z: 5, p: 4000 }, { n: 'Deep Sea Rod', z: 6, p: 18000 }, { n: 'Rod That Should Not Exist', z: 7, p: 75000 }];
   const REELS = [{ n: 'Hand Reel', s: 30, p: 0 }, { n: 'Clicky Reel', s: 38, p: 250 }, { n: 'Smooth Reel', s: 47, p: 3000 }, { n: 'Golden Reel', s: 58, p: 30000 }];
+  const BOATS = [{ n: 'No Boat', p: 0 }, { n: 'Rowboat', p: 500 }, { n: 'Motorboat', p: 4000 }, { n: 'Steel Boat', p: 25000 }, { n: 'Rocket Boat', p: 100000 }];
   const BAITS = [{ n: 'Bread', l: 0, p: 0 }, { n: 'Worm', l: 0.08, p: 180 }, { n: 'Glitter Worm', l: 0.16, p: 2200 }, { n: 'Legendary Sandwich', l: 0.26, p: 25000 }];
 
   // ---------- save
-  let save = { coins: 0, rod: 0, reel: 0, bait: 0, dex: {}, mute: false, q: [], sets: {}, total: 0, earned: 0, bestStreak: 0 };
+  let save = { coins: 0, rod: 0, reel: 0, bait: 0, dex: {}, mute: false, q: [], sets: {}, total: 0, earned: 0, bestStreak: 0, boat: 0, place: 0 };
   try { save = Object.assign(save, JSON.parse(localStorage.getItem('kf.save') || '{}')); } catch (e) { }
+  if (!(save.place >= 0 && save.place <= save.boat && save.place < 5)) save.place = 0;
   function store() { try { localStorage.setItem('kf.save', JSON.stringify(save)); } catch (e) { } }
   KF.save = save;
 
@@ -317,7 +405,7 @@ const KF = {};
   function pick(z) {
     let r = z;
     if (z < 6) { const q = Math.random(); if (z > 0 && q < 0.22) r = z - 1; else if (z < 5 && q > 1 - BAITS[save.bait].l) r = z + 1; }
-    const pool = F.filter(function (f) { return f.r === r; });
+    const pool = F.filter(function (f) { return f.r === r && f.p === save.place; });
     let q = Math.random() * pool.reduce(function (a, f) { return a + (f.wt || 1); }, 0);
     for (const f of pool) { q -= f.wt || 1; if (q <= 0) return f; }
     return pool[pool.length - 1];
@@ -347,7 +435,7 @@ const KF = {};
     if (st.streak > 1) { const sm = 1 + Math.min(10, st.streak - 1) * 0.1; mult *= sm; bonus.push(st.streak + ' IN A ROW: x' + sm.toFixed(1)); }
     if (perfect) { mult *= 1.25; bonus.push('PERFECT CATCH: x1.25'); }
     if (!isNew && cm > save.dex[d.id].best) { mult *= 1.5; bonus.push('NEW SIZE RECORD: x1.5'); }
-    const val = Math.max(1, Math.round(RAR[d.r].v * (0.7 + f.size * 0.4) * (0.9 + (d.id % 5) * 0.06) * mult));
+    const val = Math.max(1, Math.round(RAR[d.r].v * (0.7 + f.size * 0.4) * (0.9 + (d.id % 5) * 0.06) * mult * PLACES[d.p].mult));
     const e = save.dex[d.id] || (save.dex[d.id] = { n: 0, best: 0 });
     e.n++; if (cm > e.best) e.best = cm;
     let extra = 0;
@@ -361,7 +449,7 @@ const KF = {};
     $('cardNew').hidden = !isNew; $('cardName').textContent = d.n; $('cardRar').textContent = RAR[d.r].n; $('cardRar').style.background = RAR[d.r].c;
     $('cardDesc').textContent = d.d;
     $('cardStats').textContent = fmtCm(cm) + '  ·  SOLD FOR $' + val + (Object.keys(save.dex).length === F.length && isNew ? '  ·  FISHDEX COMPLETE!!!' : '');
-    const c = $('cardSprite').getContext('2d'); c.imageSmoothingEnabled = false; c.fillStyle = ZONES[Math.min(6, d.r)].a; c.fillRect(0, 0, 104, 56);
+    const c = $('cardSprite').getContext('2d'); c.imageSmoothingEnabled = false; c.fillStyle = PLACES[d.p].zones[d.r].a; c.fillRect(0, 0, 104, 56);
     const k = Math.min(3, 96 / d.img.width, 50 / d.img.height); c.drawImage(d.img, Math.round(52 - d.img.width * k / 2), Math.round(28 - d.img.height * k / 2), d.img.width * k, d.img.height * k);
     $('card').hidden = false;
   }
@@ -371,7 +459,7 @@ const KF = {};
 
   // ---------- jobs: three little requests from the town, paid on the spot
   function maxR() { return RODS[save.rod].z - 1; }
-  function reachable() { return F.filter(function (f) { return f.r <= maxR(); }); }
+  function reachable() { return F.filter(function (f) { return f.r <= maxR() && f.p <= save.boat; }); }
   function newJob() {
     const m = maxR(), have = save.q.map(function (j) { return j.k; }), kinds = ['rar', 'rar', 'size', 'perfect', 'streak'];
     if (reachable().some(function (f) { return !save.dex[f.id]; })) kinds.push('new', 'new');
@@ -466,6 +554,7 @@ const KF = {};
   function mix(a, b, k) { const p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16), c = function (s) { return Math.round(((p >> s) & 255) * (1 - k) + ((q >> s) & 255) * k); }; return 'rgb(' + c(16) + ',' + c(8) + ',' + c(0) + ')'; }
   // scenery that lives in each zone, behind the fish
   function decor(z, y0, t) {
+    if (save.place) return placeDecor(save.place, z, y0, t);
     if (z <= 2) {   // seaweed swaying up from the bottom of the zone
       const cols = [['#3fae6a', '#2b8a50'], ['#2f9e5a', '#1f7a46'], ['#2a7f6a', '#1d5f50']][z];
       for (let i = 0; i < 6; i++) { const x = (i * 61 + z * 37 + 20) % (W - 10), hgt = 22 + (i * 13 + z * 7) % 24; for (let y = 0; y < hgt; y += 2) { g.fillStyle = cols[(y >> 2) % 2]; g.fillRect(x + Math.round(Math.sin(t * 1.5 + y * 0.15 + i) * (y / hgt) * 4), y0 + ZH - y - 2, 2, 2); } }
@@ -476,6 +565,43 @@ const KF = {};
     } else if (z === 5) {   // things that glow in the dark
       for (let i = 0; i < 14; i++) { const k = 0.5 + 0.5 * Math.sin(t * 1.3 + i * 2.1); if (k < 0.3) continue; g.fillStyle = i % 4 ? 'rgba(120,200,255,' + (k * 0.8).toFixed(2) + ')' : 'rgba(255,120,200,' + (k * 0.8).toFixed(2) + ')'; g.fillRect(Math.round((i * 83 + t * (3 + i % 3)) % W), y0 + 10 + (i * 37) % (ZH - 20) + Math.round(Math.sin(t + i) * 3), 1, 1); }
     }
+  }
+  function drawBoat(y, t) {
+    const k = Math.max(1, Math.min(4, save.boat));
+    const hull = ['', '#8a5a2b', '#eef2f5', '#7d8b99', '#d62839'][k], rim = ['', '#5a3a1e', '#4aa3ff', '#4a5560', '#ffd84a'][k];
+    if (k === 2) { g.fillStyle = '#3a3f4a'; g.fillRect(44, y - 3, 7, 8); g.fillRect(46, y + 5, 2, 9); g.fillStyle = '#e63946'; g.fillRect(44, y - 3, 7, 2); }
+    if (k === 4) { g.fillStyle = '#9aa3ad'; g.fillRect(44, y, 8, 6); const fl = Math.floor(t * 20) % 3; g.fillStyle = '#ffd84a'; g.fillRect(40 - fl, y + 1, 4 + fl, 4); g.fillStyle = '#ff8a3c'; g.fillRect(36 - fl * 2, y + 2, 4, 2); g.fillStyle = '#8a1a14'; g.fillRect(50, y - 4, 4, 4); }
+    for (let i = 0; i < 11; i++) { const ins = Math.floor(i * i / 14); g.fillStyle = i < 2 ? rim : hull; g.fillRect(50 + ins, y + i, 52 - 2 * ins, 1); }
+    g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(52, y + 6, 48, 1);
+    if (k === 3) { g.fillStyle = '#4a5560'; for (let x = 54; x < 100; x += 6) g.fillRect(x, y + 4, 1, 1); }
+    if (k === 4) { g.fillStyle = '#fff'; g.fillRect(84, y + 3, 4, 4); g.fillStyle = '#4aa3ff'; g.fillRect(85, y + 4, 2, 2); }
+  }
+  function placeDecor(p, z, y0, t) {
+    if (p === 1) {   // ice crystals and frozen walls
+      if (z <= 2) for (let i = 0; i < 5; i++) { const x = (i * 67 + z * 29 + 15) % (W - 10), hg = 10 + (i * 11 + z * 5) % 14; for (let y = 0; y < hg; y++) { const w = Math.max(1, Math.round((hg - y) / 3)); g.fillStyle = y % 3 ? '#cdeefc' : '#a9dcef'; g.fillRect(x - w, y0 + ZH - y - 1, w * 2, 1); } }
+      else if (z <= 4) { g.fillStyle = z === 3 ? '#1e5a7a' : '#16465f'; for (let y = 0; y < ZH; y += 4) { const a = 5 + ((y * 7 + z) % 11), b = 5 + ((y * 5 + z * 3) % 11); g.fillRect(0, y0 + y, a, 4); g.fillRect(W - b, y0 + y, b, 4); } }
+      else if (z === 5) for (let i = 0; i < 16; i++) { g.fillStyle = 'rgba(230,246,255,' + (0.3 + 0.3 * Math.sin(t * 2 + i)).toFixed(2) + ')'; g.fillRect((i * 71 + Math.round(t * 2)) % W, y0 + 8 + (i * 29) % (ZH - 16), 1, 1); }
+    } else if (p === 2) {   // reeds, bubbles of swamp gas, glowing things
+      if (z <= 2) for (let i = 0; i < 7; i++) { const x = (i * 47 + z * 31 + 8) % (W - 6), hg = 28 + (i * 17) % 30; for (let y = 0; y < hg; y += 2) { g.fillStyle = (y >> 2) % 2 ? '#6b7a2a' : '#55621f'; g.fillRect(x + Math.round(Math.sin(t * 1.2 + y * 0.1 + i) * (y / hg) * 3), y0 + ZH - y - 2, 1, 2); } }
+      if (z <= 3) for (let i = 0; i < 6; i++) { const y = ZH - ((t * 12 + i * 41) % ZH); g.fillStyle = 'rgba(200,230,140,.5)'; g.fillRect((i * 53 + z * 17) % W, y0 + y, 2, 2); }
+      if (z >= 3 && z <= 4) { g.fillStyle = '#1a2810'; for (let y = 0; y < ZH; y += 4) { const a = 6 + ((y * 7 + z * 5) % 12), b = 6 + ((y * 11 + z) % 12); g.fillRect(0, y0 + y, a, 4); g.fillRect(W - b, y0 + y, b, 4); } }
+      if (z === 5) for (let i = 0; i < 12; i++) { const k = 0.5 + 0.5 * Math.sin(t * 1.1 + i * 1.9); g.fillStyle = 'rgba(160,255,120,' + (k * 0.7).toFixed(2) + ')'; g.fillRect((i * 79 + Math.round(t * 3)) % W, y0 + 10 + (i * 31) % (ZH - 20), 1, 1); }
+    } else if (p === 3) {   // embers rising, black rock
+      if (z <= 5) for (let i = 0; i < 10; i++) { const y = ZH - ((t * (14 + i % 3 * 6) + i * 37) % ZH); g.fillStyle = i % 3 ? '#ffd24a' : '#ff8a2a'; g.fillRect(Math.round((i * 61 + z * 23 + Math.sin(t + i) * 4) % W), y0 + Math.round(y), 1, 1); }
+      if (z >= 2 && z <= 5) { g.fillStyle = '#2a0a04'; for (let y = 0; y < ZH; y += 4) { const a = 4 + ((y * 7 + z * 5) % 10) + z * 2, b = 4 + ((y * 11 + z) % 10) + z * 2; g.fillRect(0, y0 + y, a, 4); g.fillRect(W - b, y0 + y, b, 4); } g.fillStyle = '#ff6a1a'; for (let y = 6; y < ZH; y += 22) g.fillRect(3 + (y % 5), y0 + y, 2, 1); }
+    } else if (p === 4) {   // clouds, then stars, then a planet
+      if (z <= 1) for (let i = 0; i < 4; i++) { const x = Math.round((i * 97 + t * (4 + i)) % (W + 60)) - 40, y = y0 + 16 + i * 24 + z * 6; g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(x, y, 30, 6); g.fillRect(x + 6, y - 4, 16, 4); g.fillRect(x + 22, y + 2, 12, 4); }
+      if (z >= 3 && z <= 5) for (let i = 0; i < 30; i++) { g.fillStyle = 'rgba(255,255,255,' + (0.4 + 0.4 * Math.sin(t * 2 + i * 1.3)).toFixed(2) + ')'; g.fillRect((i * 97 + z * 13) % W, y0 + (i * 53 + z * 7) % ZH, 1, 1); }
+      if (z === 4) { const cx = 262, cy = y0 + 60; for (let yy = -12; yy <= 12; yy++) { const hw = Math.round(Math.sqrt(144 - yy * yy)); g.fillStyle = yy % 5 === 0 ? '#c8964a' : '#e8b86a'; g.fillRect(cx - hw, cy + yy, hw * 2, 1); } g.fillStyle = '#f4e0b0'; g.fillRect(cx - 22, cy, 44, 1); g.fillRect(cx - 18, cy + 1, 36, 1); }
+    }
+  }
+  // things floating on top of the water
+  function surface(cam, t) {
+    const y = SURF - cam;
+    if (save.place === 1) for (let i = 0; i < 4; i++) { const x = Math.round((i * 89 + 120 + t * 2) % (W + 40)) - 20, w = 14 + (i * 7) % 12; g.fillStyle = '#f4fbff'; g.fillRect(x, y - 2, w, 3); g.fillStyle = '#cdeefc'; g.fillRect(x + 1, y + 1, w - 2, 1); }
+    if (save.place === 2) for (let i = 0; i < 5; i++) { const x = Math.round((i * 71 + 130 + Math.sin(t * 0.5 + i) * 3) % W); g.fillStyle = '#4caf50'; g.fillRect(x, y - 1, 10, 2); g.fillStyle = '#2e7d32'; g.fillRect(x + 4, y - 1, 1, 1); if (i % 2) { g.fillStyle = '#f7a8d8'; g.fillRect(x + 6, y - 3, 2, 2); } }
+    if (save.place === 3) for (let i = 0; i < 4; i++) { const k = (t * 0.8 + i * 0.37) % 1; g.fillStyle = 'rgba(255,210,74,' + (1 - k).toFixed(2) + ')'; g.fillRect((i * 83 + 120) % W, y - Math.round(k * 10), 2, 2); }
+    if (save.place === 4) for (let i = 0; i < 6; i++) { const x = Math.round((i * 61 + t * 6) % (W + 40)) - 20; g.fillStyle = '#ffffff'; g.fillRect(x, y - 2, 22, 4); g.fillRect(x + 5, y - 4, 10, 2); }
   }
   function drawFish(f, c, ox, oy) {
     const d = f.def, sc = d.sc, w = d.img.width * sc, hh = d.img.height * sc;
@@ -493,7 +619,7 @@ const KF = {};
     // sky
     const nf = night();
     if (cam < SURF + 2) {
-      for (let i = 0; i < 5; i++) { g.fillStyle = mix(DAY[i], NIGHT[i], nf); g.fillRect(0, i * 13 - cam, W, 14); }
+      for (let i = 0; i < 5; i++) { g.fillStyle = mix(PLACES[save.place].sky[i], NIGHT[i], nf); g.fillRect(0, i * 13 - cam, W, 14); }
       if (nf > 0.2) for (let i = 0; i < 26; i++) { g.fillStyle = 'rgba(255,255,255,' + ((nf - 0.2) * (0.6 + 0.4 * Math.sin(t * 2 + i * 1.7))).toFixed(2) + ')'; g.fillRect((i * 97 + 13) % W, (i * 53) % 50 + 2 - cam, 1, 1); }
       if (nf < 0.5) { const y = Math.round(10 + nf * 90) - cam; g.fillStyle = '#fff3a8'; g.fillRect(250, y, 14, 14); g.fillStyle = '#ffe066'; g.fillRect(252, y + 2, 10, 10); }
       else { const y = Math.round(10 + (1 - nf) * 90) - cam; g.fillStyle = '#e8eefc'; g.fillRect(40 + 160, y, 10, 10); g.fillStyle = '#b9c3dc'; g.fillRect(202, y + 2, 3, 3); g.fillRect(206, y + 6, 2, 2); }
@@ -503,12 +629,13 @@ const KF = {};
     // water zones
     for (let z = 0; z < 7; z++) {
       const y0 = SURF + z * ZH - cam; if (y0 > H || y0 + ZH < 0) continue;
-      g.fillStyle = ZONES[z].a; g.fillRect(0, y0, W, ZH);
-      g.fillStyle = ZONES[z].b; for (let y = 0; y < ZH; y += 4) g.fillRect(((y * 7 + z * 13) % 23) - 23 + Math.round(Math.sin(t + y) * 2), y0 + y, W + 46, 1);
+      const Z = PZ();
+      g.fillStyle = Z[z].a; g.fillRect(0, y0, W, ZH);
+      g.fillStyle = Z[z].b; for (let y = 0; y < ZH; y += 4) g.fillRect(((y * 7 + z * 13) % 23) - 23 + Math.round(Math.sin(t + y) * 2), y0 + y, W + 46, 1);
       for (let y = ZH - 8; y < ZH; y += 2) for (let x = (y / 2) % 2 * 2; x < W; x += 4) g.fillRect(x, y0 + y, 2, 2);   // dither into the next zone
       if (z === 6) { for (let i = 0; i < 26; i++) { const k = Math.floor(t * 3 + i * 7.3), x = (k * 53 + i * 97) % W, y = (k * 31 + i * 61) % ZH; g.fillStyle = i % 3 ? '#ff00dc' : i % 2 ? '#000' : '#00e5ff'; g.fillRect(x - x % 4, y0 + y - y % 4, 4 + (i % 3) * 4, 4); } }
       decor(z, y0, t);
-      text(g, ZONES[z].n, 6, y0 + 8, 'rgba(255,255,255,.45)'); text(g, RAR[z].n, 6, y0 + 16, RAR[z].c);
+      text(g, Z[z].n, 6, y0 + 8, 'rgba(255,255,255,.45)'); text(g, RAR[z].n, 6, y0 + 16, RAR[z].c);
       if (z >= RODS[save.rod].z && z === RODS[save.rod].z) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, y0 - 7, W, 9); text(g, 'YOUR LINE ENDS HERE. BUY A LONGER ROD', 80, y0 - 5, '#ffd84a'); }
     }
     // light rays near the top
@@ -520,25 +647,28 @@ const KF = {};
     for (const f of st.fish) if (f.def.sc > 1) drawFish(f, g, 0, cam);
     for (const f of st.fish) if (f.def.sc === 1) drawFish(f, g, 0, cam);
     // surface waves
-    if (cam < SURF + 6) { for (let x = 0; x < W; x += 2) { const y = SURF - cam + Math.round(Math.sin(x * 0.12 + t * 2.4) * 1.4); g.fillStyle = '#dff3ff'; g.fillRect(x, y, 2, 1); g.fillStyle = '#58b4e6'; g.fillRect(x, y + 1, 2, 2); } }
+    if (cam < SURF + 6) { for (let x = 0; x < W; x += 2) { const y = SURF - cam + Math.round(Math.sin(x * 0.12 + t * 2.4) * 1.4); const wv = PLACES[save.place].wave; g.fillStyle = wv[0]; g.fillRect(x, y, 2, 1); g.fillStyle = wv[1]; g.fillRect(x, y + 1, 2, 2); } surface(cam, t); }
     // pier and fisher
     if (cam < SURF + 30) {
       const py = SURF - 12 - cam;
-      g.fillStyle = '#5a3a1e'; g.fillRect(20, py + 4, 4, 40); g.fillRect(58, py + 4, 4, 40); g.fillRect(84, py + 4, 4, 40);
-      g.fillStyle = '#8a5a2b'; g.fillRect(0, py, 92, 5); g.fillStyle = '#a8713a'; g.fillRect(0, py, 92, 1); g.fillStyle = '#5a3a1e'; for (let x = 10; x < 92; x += 12) g.fillRect(x, py + 1, 1, 4);
-      g.drawImage(FISHER, 66, py - 17);
-      if (Object.keys(save.dex).length === F.length) { g.fillStyle = '#ffd84a'; g.fillRect(68, py - 20, 8, 2); g.fillRect(68, py - 22, 2, 2); g.fillRect(71, py - 23, 2, 3); g.fillRect(74, py - 22, 2, 2); }
+      const dy = st.rodDy = save.place ? 4 + Math.round(Math.sin(t * 2)) : 0;
+      if (!save.place) {
+        g.fillStyle = '#5a3a1e'; g.fillRect(20, py + 4, 4, 40); g.fillRect(58, py + 4, 4, 40); g.fillRect(84, py + 4, 4, 40);
+        g.fillStyle = '#8a5a2b'; g.fillRect(0, py, 92, 5); g.fillStyle = '#a8713a'; g.fillRect(0, py, 92, 1); g.fillStyle = '#5a3a1e'; for (let x = 10; x < 92; x += 12) g.fillRect(x, py + 1, 1, 4);
+        g.drawImage(FISHER, 66, py - 17);
+      } else { g.drawImage(FISHER, 66, py - 17 + dy); drawBoat(py + dy - 2, t); }
+      if (Object.keys(save.dex).length === F.length) { g.fillStyle = '#ffd84a'; g.fillRect(68, py - 20 + dy, 8, 2); g.fillRect(68, py - 22 + dy, 2, 2); g.fillRect(71, py - 23 + dy, 2, 3); g.fillRect(74, py - 22 + dy, 2, 2); }
       // rod
-      if (nf > 0.15) { g.fillStyle = 'rgba(255,216,74,' + (nf * 0.18).toFixed(2) + ')'; g.fillRect(36, py - 24, 30, 26); g.fillStyle = '#3d2410'; g.fillRect(50, py - 14, 1, 14); g.fillStyle = '#ffd84a'; g.fillRect(49, py - 18, 3, 4); }
-      g.fillStyle = '#3d2410'; const bend = st.mode === 'fight' ? 3 : 0; for (let i = 0; i < 22; i++) g.fillRect(76 + i, py - 8 - Math.round(i * 0.75) + Math.round(i * i * bend / 480), 1, 1 + (i < 8 ? 1 : 0));
+      if (nf > 0.15) { g.fillStyle = 'rgba(255,216,74,' + (nf * 0.18).toFixed(2) + ')'; const lx = save.place ? 58 : 50; g.fillRect(lx - 14, py - 24 + dy, 30, 26); g.fillStyle = '#3d2410'; g.fillRect(lx, py - 14 + dy, 1, 14); g.fillStyle = '#ffd84a'; g.fillRect(lx - 1, py - 18 + dy, 3, 4); }
+      g.fillStyle = '#3d2410'; const bend = st.mode === 'fight' ? 3 : 0; for (let i = 0; i < 22; i++) g.fillRect(76 + i, py + dy - 8 - Math.round(i * 0.75) + Math.round(i * i * bend / 480), 1, 1 + (i < 8 ? 1 : 0));
     }
     if (nf > 0 && cam < SURF + 120) { g.fillStyle = 'rgba(5,10,40,' + (nf * 0.28 * Math.max(0, 1 - cam / (SURF + 120))).toFixed(3) + ')'; g.fillRect(0, 0, W, H); }
     // line and hook
     if (st.mode !== 'idle' && st.mode !== 'title') {
-      const tx = 97, ty = SURF - 36 - cam + (st.mode === 'fight' ? 3 : 0), hx = Math.round(st.hook.x), hy = Math.round(st.hook.y) - cam;
+      const tx = 97, ty = SURF - 36 - cam + (st.rodDy || 0) + (st.mode === 'fight' ? 3 : 0), hx = Math.round(st.hook.x), hy = Math.round(st.hook.y) - cam;
       g.fillStyle = 'rgba(255,255,255,.75)'; const n = Math.max(1, Math.abs(hy - ty)); for (let i = 0; i <= n; i += 1) g.fillRect(Math.round(tx + (hx - tx) * (i / n) * (i / n)), ty + i * Math.sign(hy - ty || 1), 1, 1);
       g.fillStyle = '#e63946'; g.fillRect(hx - 1, hy - 4, 3, 3); g.fillStyle = '#d9dee3'; g.fillRect(hx, hy - 1, 1, 4); g.fillRect(hx - 2, hy + 3, 3, 1); g.fillRect(hx - 2, hy + 1, 1, 2);
-    } else if (cam < SURF) { g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(97, SURF - 36 - cam, 1, 30); g.fillStyle = '#e63946'; g.fillRect(96, SURF - 7 - cam, 3, 3); }
+    } else if (cam < SURF) { g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(97, SURF - 36 - cam + (st.rodDy || 0), 1, 30 - (st.rodDy || 0)); g.fillStyle = '#e63946'; g.fillRect(96, SURF - 7 - cam, 3, 3); }
     for (const p of st.fx) { g.fillStyle = p.c; g.fillRect(Math.round(p.x), Math.round(p.y) - cam, 1, 1); }
     for (const p of st.pops) { const sc = p.s.length === 1 ? 2 : 1, x = Math.round(p.x - textW(p.s, sc) / 2), y = Math.round(p.y - p.t * 14) - cam; text(g, p.s, x + 1, y + 1, '#14182b', sc); text(g, p.s, x, y, p.c, sc); }
     if (st.streak > 1 && st.mode !== 'title') { const s = 'STREAK ' + st.streak + '  X' + (1 + Math.min(10, st.streak) * 0.1).toFixed(1); g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(W - textW(s) - 10, H - 12, textW(s) + 6, 9); text(g, s, W - textW(s) - 7, H - 10, '#ffd84a'); }
@@ -566,27 +696,33 @@ const KF = {};
   }
 
   // ---------- hud, shop, fishdex
-  function hud() { $('coins').textContent = '$' + save.coins; $('bDex').textContent = 'FISHDEX ' + Object.keys(save.dex).length + '/' + F.length; $('bSnd').textContent = save.mute ? 'SND OFF' : 'SND ON'; }
+  function hud() { $('coins').textContent = '$' + save.coins; $('bSail').hidden = !save.boat; $('bDex').textContent = 'FISHDEX ' + Object.keys(save.dex).length + '/' + F.length; $('bSnd').textContent = save.mute ? 'SND OFF' : 'SND ON'; }
   function tip() {
     const m = st.mode;
     $('tip').textContent = st.msg || (m === 'idle' ? 'CLICK THE WATER TO CAST' : m === 'drop' ? 'MOVE OR DRAG TO STEER · TAP TO REEL UP EARLY' : m === 'rise' || m === 'reel' ? 'REELING UP...' : m === 'fight' ? 'HOLD TO LIFT THE GREEN BAR · KEEP THE FISH INSIDE IT' : '');
   }
   function shop() {
     const body = $('shopBody'); body.innerHTML = '';
-    [['rod', RODS, 'ROD', function (o) { return 'Reaches ' + ZONES[o.z - 1].n + ' (' + RAR[o.z - 1].n + ' fish)'; }], ['reel', REELS, 'REEL', function (o) { return 'A bigger green bar when you reel'; }], ['bait', BAITS, 'BAIT', function (o) { return 'Rarer fish turn up more often'; }]].forEach(function (k) {
+    [['rod', RODS, 'ROD', function (o) { return 'Reaches ' + PZ()[o.z - 1].n + ' (' + RAR[o.z - 1].n + ' fish)'; }], ['boat', BOATS, 'BOAT', function (o) { const i = BOATS.indexOf(o); return 'Sails to ' + PLACES[i].n + ' (fish there sell for x' + PLACES[i].mult + ')'; }], ['reel', REELS, 'REEL', function (o) { return 'A bigger green bar when you reel'; }], ['bait', BAITS, 'BAIT', function (o) { return 'Rarer fish turn up more often'; }]].forEach(function (k) {
       const cur = k[1][save[k[0]]], nxt = k[1][save[k[0]] + 1], row = document.createElement('div'); row.className = 'row';
       row.innerHTML = '<div><b>' + k[2] + ': ' + cur.n.toUpperCase() + '</b>' + (nxt ? 'Next: ' + nxt.n + '. ' + k[3](nxt) + '.' : 'The best there is.') + '</div>';
-      if (nxt) { const b = document.createElement('button'); b.className = 'b go'; b.textContent = '$' + nxt.p; b.disabled = save.coins < nxt.p; b.onclick = function () { if (save.coins < nxt.p) { sfx.no(); return; } save.coins -= nxt.p; save[k[0]]++; refreshJobs(); store(); hud(); sfx.buy(); shop(); }; row.appendChild(b); }
+      if (nxt) { const b = document.createElement('button'); b.className = 'b go'; b.textContent = '$' + nxt.p; b.disabled = save.coins < nxt.p; b.onclick = function () { if (save.coins < nxt.p) { sfx.no(); return; } save.coins -= nxt.p; save[k[0]]++; refreshJobs(); store(); hud(); sfx.buy(); shop(); if (k[0] === 'boat') { st.msg = 'NEW BOAT! PRESS SAIL TO GO TO ' + PLACES[save.boat].n; st.msgT = 4; } }; row.appendChild(b); }
       body.appendChild(row);
     });
   }
   function dex() {
     const body = $('dexBody'); body.innerHTML = ''; let last = -1;
     $('dexTitle').textContent = 'FISHDEX ' + Object.keys(save.dex).length + '/' + F.length;
+    const tabs = $('dexTabs'); tabs.innerHTML = '';
+    PLACES.forEach(function (pl, i) {
+      const all = F.filter(function (f) { return f.p === i; }), got = all.filter(function (f) { return save.dex[f.id]; }).length;
+      const b = document.createElement('button'); b.className = 'b' + (i === dexPlace ? ' go' : ''); b.textContent = (i > save.boat && !got ? '???' : pl.n) + ' ' + got + '/' + all.length;
+      b.onclick = function () { sfx.click(); dexPlace = i; dex(); }; tabs.appendChild(b);
+    });
     $('dexStats').textContent = 'CAUGHT ' + save.total + '  ·  EARNED $' + save.earned + '  ·  BEST STREAK ' + save.bestStreak;
     $('dexInfo').textContent = 'TAP A FISH TO READ ABOUT IT';
-    F.slice().sort(function (a, b) { return a.r - b.r || a.id - b.id; }).forEach(function (d) {
-      if (d.r !== last) { last = d.r; const hd = document.createElement('div'); hd.className = 'rh'; hd.style.background = RAR[d.r].c; hd.textContent = RAR[d.r].n + '  ·  ' + ZONES[d.r].n; body.appendChild(hd); }
+    F.filter(function (f) { return f.p === dexPlace; }).sort(function (a, b) { return a.r - b.r || a.id - b.id; }).forEach(function (d) {
+      if (d.r !== last) { last = d.r; const hd = document.createElement('div'); hd.className = 'rh'; hd.style.background = RAR[d.r].c; hd.textContent = RAR[d.r].n + '  ·  ' + PLACES[d.p].zones[d.r].n; body.appendChild(hd); }
       const e = save.dex[d.id], box = document.createElement('div'); box.className = 'fx' + (e ? '' : ' unk');
       const c = document.createElement('canvas'); c.width = 64; c.height = 32; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
       const k = Math.max(1, Math.min(3, Math.floor(Math.min(60 / d.img.width, 30 / d.img.height))));
@@ -597,13 +733,33 @@ const KF = {};
       box.insertAdjacentHTML('beforeend', e ? d.n + '<small>x' + e.n + ' · best ' + fmtCm(e.best) + '</small>' : '???');
       box.onclick = function () {
         sfx.click(); const info = $('dexInfo');
-        if (e) info.innerHTML = '<b>' + d.n + '</b> · ' + RAR[d.r].n + ' · ' + ZONES[d.r].n + '<br>' + d.d;
-        else info.textContent = '??? · a ' + RAR[d.r].n + ' fish from ' + ZONES[d.r].n + (d.r > maxR() ? '. Your rod does not reach that deep yet.' : '. It is down there somewhere.');
+        if (e) info.innerHTML = '<b>' + d.n + '</b> · ' + RAR[d.r].n + ' · ' + PLACES[d.p].n + ', ' + PLACES[d.p].zones[d.r].n + '<br>' + d.d;
+        else info.textContent = '??? · a ' + RAR[d.r].n + ' fish from ' + PLACES[d.p].zones[d.r].n + ' at ' + PLACES[d.p].n + (d.p > save.boat ? '. You need a better boat to get there.' : d.r > maxR() ? '. Your rod does not reach that deep yet.' : '. It is down there somewhere.');
         info.style.background = RAR[d.r].c;
       };
       body.appendChild(box);
     });
   }
+  let dexPlace = 0;
+  // ---------- sailing
+  function sail() {
+    const body = $('sailBody'); body.innerHTML = '';
+    PLACES.forEach(function (pl, i) {
+      const all = F.filter(function (f) { return f.p === i; }), got = all.filter(function (f) { return save.dex[f.id]; }).length, row = document.createElement('div'); row.className = 'row';
+      row.innerHTML = '<div><b>' + pl.n + (i ? ' · FISH SELL x' + pl.mult : '') + '</b>' + pl.d + '<br>Fishdex ' + got + '/' + all.length + '</div>';
+      const b = document.createElement('button'); b.className = 'b' + (i === save.place ? '' : ' go');
+      if (i === save.place) { b.textContent = 'YOU ARE HERE'; b.disabled = true; }
+      else if (i > save.boat) { b.textContent = 'NEEDS A ' + BOATS[i].n.toUpperCase(); b.disabled = true; }
+      else { b.textContent = 'SAIL'; b.onclick = function () { travel(i); }; }
+      row.appendChild(b); body.appendChild(row);
+    });
+  }
+  function travel(i) {
+    sfx.buy(); closeAll(); save.place = i; store();
+    st.fish.length = 0; st.fx.length = 0; st.pops.length = 0; st.fight = null; st.mode = 'idle'; st.hook.y = SURF; st.cam = 0; st.hold = false;
+    fill(true); st.msg = 'WELCOME TO ' + PLACES[i].n; st.msgT = 3; dexPlace = i;
+  }
+  KF.travel = travel;
   function jobs() {
     const body = $('jobsBody'); body.innerHTML = '';
     save.q.forEach(function (j, i) {
@@ -614,10 +770,11 @@ const KF = {};
       row.appendChild(b); body.appendChild(row);
     });
   }
-  function closeAll() { $('shop').hidden = true; $('dex').hidden = true; $('jobs').hidden = true; }
+  function closeAll() { $('shop').hidden = true; $('dex').hidden = true; $('jobs').hidden = true; $('sail').hidden = true; }
+  $('bSail').onclick = function () { if (st.mode === 'fight') return; sfx.click(); closeAll(); sail(); $('sail').hidden = false; };
   $('bJobs').onclick = function () { if (st.mode === 'fight') return; sfx.click(); closeAll(); jobs(); $('jobs').hidden = false; };
   $('bShop').onclick = function () { if (st.mode === 'fight') return; sfx.click(); closeAll(); shop(); $('shop').hidden = false; };
-  $('bDex').onclick = function () { if (st.mode === 'fight') return; sfx.click(); closeAll(); dex(); $('dex').hidden = false; };
+  $('bDex').onclick = function () { if (st.mode === 'fight') return; sfx.click(); closeAll(); dexPlace = save.place; dex(); $('dex').hidden = false; };
   $('bSnd').onclick = function () { save.mute = !save.mute; store(); hud(); sfx.click(); };
   document.addEventListener('click', function (e) { if (e.target.closest('[data-close]')) { sfx.click(); closeAll(); } });
   $('bStart').onclick = function () { sfx.click(); $('title').hidden = true; st.mode = 'idle'; };
@@ -638,7 +795,7 @@ const KF = {};
   window.addEventListener('pointercancel', stop);
   window.addEventListener('blur', stop);
   document.addEventListener('visibilitychange', stop);
-  function overlay() { return ['title', 'card', 'shop', 'dex', 'jobs'].find(function (id) { return !$(id).hidden; }); }
+  function overlay() { return ['title', 'card', 'shop', 'dex', 'jobs', 'sail'].find(function (id) { return !$(id).hidden; }); }
   window.addEventListener('keydown', function (e) {
     const ov = overlay();
     if (e.code === 'Space' || e.code === 'Enter') {
@@ -649,7 +806,7 @@ const KF = {};
       if (ov) return;   // never cast behind the shop or the Fishdex
       if (e.code === 'Space' && !st.hold) { st.hold = true; if (st.mode === 'idle') cast(); else if (st.mode === 'drop' && st.hook.y > SURF + 14) st.mode = 'rise'; }
     }
-    if (e.code === 'Escape' && (ov === 'shop' || ov === 'dex' || ov === 'jobs')) closeAll();
+    if (e.code === 'Escape' && (ov === 'shop' || ov === 'dex' || ov === 'jobs' || ov === 'sail')) closeAll();
     if (e.code === 'ArrowLeft') st.mx = st.hook.x - 60; if (e.code === 'ArrowRight') st.mx = st.hook.x + 60;
   });
   window.addEventListener('keyup', function (e) { if (e.code === 'Space') st.hold = false; });
