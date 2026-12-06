@@ -1,0 +1,2315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Tide Wars · Kai.fun</title>
+<meta name="description" content="A falling-sand sandcastle defence. Build a castle out of real simulated sand, wet it, pat it, stamp towers with a bucket, then hold back the tide wave by wave. 25 levels on 5 beaches, 45 beach finds, and Infinite Tides.">
+<meta name="theme-color" content="#f8c88e">
+<link rel="icon" href="icons/tidewars.svg" type="image/svg+xml"><link rel="icon" href="icons/tidewars.png" sizes="512x512"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&family=Silkscreen&display=swap" rel="stylesheet">
+<script src="bdp.js" defer></script>
+<style>
+:root{--ink:#3b2414;--paper:#fff6e3;--sand:#f2cc8f;--sand2:#e3b06e;--sea:#3aa6b8;--red:#e8505b;--gold:#ffd23a;--ui:"Fredoka","Trebuchet MS",system-ui,sans-serif;--big:"Lilita One","Arial Black",sans-serif;--pix:"Silkscreen",monospace}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#2a1a10;color:var(--ink);font:600 15px/1.3 var(--ui);user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer}
+.pix{image-rendering:pixelated;image-rendering:crisp-edges}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 30%,#5a3a22,#2a1a10 75%)}
+/* hud */
+#hud{display:flex;align-items:center;gap:8px;padding:6px 8px;background:linear-gradient(#c98a4e,#a86c38);border-bottom:3px solid var(--ink);box-shadow:0 3px 0 rgba(0,0,0,.25);flex-wrap:wrap;z-index:5}
+.ib{width:38px;height:38px;border-radius:10px;border:3px solid var(--ink);background:var(--paper);box-shadow:2px 2px 0 var(--ink);position:relative;flex:none}
+.ib:before,.ib:after{content:"";position:absolute;top:9px;width:5px;height:14px;background:var(--ink);border-radius:2px}
+.ib:before{left:11px}.ib:after{right:11px}
+#lvName{font:400 19px/1 var(--big);color:#fff;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;letter-spacing:.5px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:30vw}
+#lvName small{display:block;font:600 11px var(--ui);-webkit-text-stroke:0;color:#ffe8c4;letter-spacing:0;margin-bottom:2px}
+#goals{display:flex;gap:5px;flex-wrap:wrap;flex:1;min-width:0}
+.chip{font-size:12px;background:rgba(255,246,227,.85);border:2px solid var(--ink);border-radius:20px;padding:2px 8px;white-space:nowrap}
+.chip b{font-weight:700;color:#8a4a1c;margin-right:2px}
+.chip.ok{background:#bff0a8}.chip.ok b{color:#2f6b20}
+#bucket{display:flex;align-items:center;gap:5px;background:var(--paper);border:3px solid var(--ink);border-radius:12px;padding:3px 10px 3px 6px;box-shadow:2px 2px 0 var(--ink)}
+#bucket b{font:400 20px var(--big)}#bucket small{font-size:11px;color:#8a5a2a}
+.bk{width:22px;height:20px;background:var(--red);clip-path:polygon(0 15%,100% 15%,86% 100%,14% 100%);position:relative;border-top:4px solid var(--sand)}
+#tidePanel{min-width:150px}
+#tideLab{font-size:11px;color:#fff;text-shadow:0 1px 0 var(--ink),1px 0 0 var(--ink),-1px 0 0 var(--ink),0 -1px 0 var(--ink);white-space:nowrap}
+.meter{height:12px;border:2px solid var(--ink);border-radius:8px;background:#e9dcc0;overflow:hidden;margin-top:2px}
+.meter i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,#3aa6b8 0 8px,#58c0cf 8px 16px);transition:width .3s}
+/* view */
+#view{flex:1;position:relative;display:flex;align-items:center;justify-content:center;min-height:0}
+#cwrap{position:relative;box-shadow:0 0 0 3px var(--ink),0 8px 30px rgba(0,0,0,.45)}
+canvas#cv{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none;cursor:crosshair}
+body.onTitle #hud,body.onTitle #bar,body.onTitle #tip{display:none}
+body.onTitle #view{background:linear-gradient(180deg,#79b4df 0%,#c9bfb0 30%,#f8c88e 50%,#e8b773 50.1%,#c99a60 100%)}
+body.onTitle canvas#cv{cursor:default}
+.bub{position:absolute;top:2.5%;max-width:46%;background:var(--paper);border:3px solid var(--ink);border-radius:14px;padding:5px 11px 7px;font-size:clamp(11px,1.45vw,16px);line-height:1.25;box-shadow:3px 3px 0 var(--ink);opacity:0;transform:translateY(-8px) scale(.96);transition:.18s;pointer-events:none;z-index:4}
+.bub.on{opacity:1;transform:none}
+.bub .who{display:block;font:400 .72em var(--pix);text-transform:uppercase;letter-spacing:.5px;margin-bottom:1px}
+.bub.g{right:2%;border-radius:14px 14px 3px 14px}.bub.g .who{color:#5f6f86}
+.bub.p{left:2%;border-radius:14px 14px 14px 3px;background:#fff1c8}.bub.p .who{color:#c0392b}
+.banner{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%) scale(.6);font:400 clamp(26px,6vw,70px)/1 var(--big);color:#fff;-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill;text-align:center;opacity:0;pointer-events:none;transition:transform .35s cubic-bezier(.3,1.6,.5,1),opacity .25s;white-space:nowrap;z-index:5}
+.banner small{display:block;font:700 clamp(12px,1.8vw,20px) var(--ui);-webkit-text-stroke:.25em var(--ink);margin-top:.35em}
+.banner.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.banner.blue{color:#9fe6f0}.banner.red{color:#ff8a8a}.banner.gold{color:var(--gold)}
+#toasts{position:absolute;left:50%;top:18%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:6;pointer-events:none}
+.toast{display:flex;align-items:center;gap:8px;background:var(--paper);border:3px solid var(--ink);border-radius:12px;padding:5px 12px 5px 6px;box-shadow:3px 3px 0 var(--ink);animation:tin .35s cubic-bezier(.3,1.6,.5,1);transition:.4s}
+.toast small{display:block;font:400 10px var(--pix);color:#c0392b}.toast b{display:block;font-size:15px}.toast i{font-style:normal;font-size:11px}
+.toast.out{opacity:0;transform:translateY(-10px)}
+@keyframes tin{from{transform:scale(.5);opacity:0}}
+/* bar */
+#bar{display:flex;align-items:center;gap:8px;padding:7px 8px;background:linear-gradient(#a86c38,#8a5428);border-top:3px solid var(--ink)}
+#tools{display:flex;gap:5px;flex:1;overflow-x:auto;scrollbar-width:thin;padding-bottom:2px}
+.tool{flex:none;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:60px;height:56px;border:3px solid var(--ink);border-radius:12px;background:var(--paper);box-shadow:2px 3px 0 var(--ink);padding:2px 0 0}
+.tool .tl{font-size:11px;line-height:1;margin-top:2px}
+.tool .cnt{position:absolute;top:-7px;right:-6px;background:var(--ink);color:#fff;font-size:10px;border-radius:9px;padding:1px 5px;min-width:18px;text-align:center}
+.tool.sel{background:var(--gold);transform:translateY(-3px);box-shadow:2px 6px 0 var(--ink)}
+.tool.empty{opacity:.55}.tool.off{opacity:.35;pointer-events:none}
+.tool.flash{animation:flash .5s 3}
+@keyframes flash{50%{background:#ff8a8a}}
+.opts{display:flex;flex-direction:column;gap:4px}
+.btn{font:700 15px var(--ui);color:var(--ink);background:var(--paper);border:3px solid var(--ink);border-radius:12px;padding:.4em 1em;box-shadow:3px 3px 0 var(--ink);white-space:nowrap}
+.btn:hover{background:#fff0c0}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.go{background:var(--red);color:#fff}.btn.go:hover{background:#ff6b74}
+.btn.sm{font-size:12px;padding:3px 8px;border-radius:9px;box-shadow:2px 2px 0 var(--ink)}
+.btn.big{font-size:16px;padding:.55em .9em;min-width:150px}
+.bell{display:inline-block;width:18px;height:18px;margin-right:6px;vertical-align:-3px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1c-.6 0-1 .4-1 1v.4C4.7 3 3.5 5 3.5 7.5V11L2 12.5V13h12v-.5L12.5 11V7.5C12.5 5 11.3 3 9 2.4V2c0-.6-.4-1-1-1zM6.5 14a1.5 1.5 0 003 0z' fill='%23ffd23a' stroke='%233b2414' stroke-width='1'/%3E%3C/svg%3E") center/contain no-repeat}
+.bdot{display:inline-block;border-radius:50%;background:var(--ink);margin-right:4px;vertical-align:middle}
+.bdot.b0{width:6px;height:6px}.bdot.b1{width:9px;height:9px}.bdot.b2{width:12px;height:12px}
+#tip{background:#6e4220;color:#ffe8c4;font-size:12px;padding:3px 10px 5px;text-align:center;min-height:20px}
+/* title */
+#title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:max(3vh,14px);pointer-events:none}
+#title>*{pointer-events:auto}
+.home{position:absolute;left:12px;top:12px;font:700 14px var(--ui);color:var(--ink);text-decoration:none;background:var(--paper);border:3px solid var(--ink);border-radius:12px;padding:.3em .8em;box-shadow:3px 3px 0 var(--ink);z-index:3}
+.home:hover{background:var(--gold)}
+.corner{position:absolute;right:12px;top:12px;display:flex;gap:6px}
+.tbtns{display:flex;gap:clamp(8px,2vw,22px);flex-wrap:wrap;justify-content:center;padding:0 10px}
+.sign{position:relative;font:400 clamp(16px,2.3vw,26px)/1 var(--big);color:#fff7e6;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;background:repeating-linear-gradient(0deg,#b77a44 0 7px,#a86c38 7px 9px);border:4px solid var(--ink);border-radius:10px;padding:.55em 1.1em .6em;box-shadow:4px 5px 0 var(--ink);transform:rotate(var(--r,-1.5deg));transition:transform .15s}
+.sign:nth-child(2){--r:1.2deg}.sign:nth-child(3){--r:-.6deg}
+.sign:hover{transform:rotate(0) translateY(-3px) scale(1.04)}
+.sign small{display:block;font:600 clamp(10px,1.1vw,13px) var(--ui);-webkit-text-stroke:0;color:#ffe3b8;margin-top:.35em}
+.sign:after{content:"";position:absolute;left:50%;bottom:-18px;width:8px;height:16px;margin-left:-4px;background:#7a4a24;border:3px solid var(--ink);border-top:0;z-index:-1}
+/* overlays */
+.full{position:fixed;inset:0;background:rgba(30,18,8,.62);display:flex;align-items:center;justify-content:center;z-index:20;padding:12px}
+.panel{background:var(--paper);border:4px solid var(--ink);border-radius:18px;box-shadow:6px 6px 0 var(--ink);padding:16px 18px;max-width:980px;width:100%;max-height:calc(100vh - 24px);overflow:auto}
+.panel h2{font:400 clamp(24px,4vw,38px)/1 var(--big);margin:0;color:var(--ink)}
+.phead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.phead h2{flex:1}
+.muted{color:#8a6a4a;font-size:13px}
+.startot{font:400 20px var(--big);background:var(--gold);border:3px solid var(--ink);border-radius:20px;padding:2px 12px}
+#beaches{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.beach{border:3px solid var(--ink);border-radius:14px;padding:10px;box-shadow:3px 4px 0 var(--ink);min-height:170px;display:flex;flex-direction:column}
+.beach.locked{filter:grayscale(.85) brightness(.85)}
+.bhead{display:flex;justify-content:space-between;align-items:center;background:var(--paper);border:2px solid var(--ink);border-radius:10px;padding:3px 9px}
+.bhead b{font:400 18px var(--big)}.bhead span{font-size:12px}
+.bsub{font-size:12px;background:rgba(255,246,227,.82);border-radius:8px;padding:3px 7px;margin:6px 0;flex:1}
+.lvrow{display:flex;gap:6px;justify-content:space-between}
+.lv{flex:1;border:3px solid var(--ink);border-radius:10px;background:var(--paper);box-shadow:2px 2px 0 var(--ink);padding:4px 0 3px;display:flex;flex-direction:column;align-items:center}
+.lv b{font:400 18px/1 var(--big)}
+.lv.done{background:#ffe9a8}.lv.locked{opacity:.45;cursor:default}
+.pips{display:flex;gap:2px;margin-top:2px}.pips i{width:7px;height:7px;border-radius:50%;background:#d8c8a8;border:1px solid var(--ink)}.pips i.on{background:var(--gold)}
+#flagRow{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.flagpick{display:flex;align-items:center;gap:5px;border:3px solid var(--ink);border-radius:10px;background:#fff;padding:3px 8px 3px 4px;font-size:12px;box-shadow:2px 2px 0 var(--ink)}
+.flagpick.sel{background:var(--gold)}.flagpick.locked{opacity:.5;cursor:default}
+.brief{max-width:560px;text-align:center}
+#brGoals{text-align:left;margin:12px auto;display:inline-block}
+#brGoals div{margin:4px 0;font-size:15px}#brGoals .g1{color:#c0392b}
+.newtool{display:flex;gap:10px;align-items:center;text-align:left;background:#fff0c0;border:3px dashed var(--ink);border-radius:12px;padding:8px 12px;margin:8px 0;font-size:13px}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.infb{display:block;width:100%;text-align:left;margin:6px 0}.infb small{display:block;font-weight:600;font-size:12px;opacity:.8}.infb.locked{opacity:.5}
+.bigstars{display:flex;gap:14px;justify-content:center;margin:12px 0}
+.bigstars i{width:58px;height:52px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 36'%3E%3Cpath d='M20 34 L6 16 Q4 6 12 3 Q20 0 28 3 Q36 6 34 16Z' fill='%23d8c8a8' stroke='%233b2414' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='M20 32 L12 5 M20 32 L20 2 M20 32 L28 5 M20 32 L7 13 M20 32 L33 13' stroke='%233b2414' stroke-width='1.4' opacity='.5'/%3E%3C/svg%3E") center/contain no-repeat}
+.bigstars i.got{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 36'%3E%3Cpath d='M20 34 L6 16 Q4 6 12 3 Q20 0 28 3 Q36 6 34 16Z' fill='%23ffd23a' stroke='%233b2414' stroke-width='2.5' stroke-linejoin='round'/%3E%3Cpath d='M20 32 L12 5 M20 32 L20 2 M20 32 L28 5 M20 32 L7 13 M20 32 L33 13' stroke='%23c88a10' stroke-width='1.6'/%3E%3C/svg%3E");animation:pop .45s cubic-bezier(.3,1.8,.5,1) both}
+@keyframes pop{from{transform:scale(0) rotate(-30deg)}}
+.goallist{text-align:left;display:inline-block;margin:4px auto 8px}
+.goallist div{margin:3px 0}.goallist .ok{color:#2f7a20}.goallist .no{color:#b0503a}.goallist em{font-style:normal;color:#8a6a4a;font-size:13px}
+.stats{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+.stats div{background:#fff0c8;border:2px solid var(--ink);border-radius:10px;padding:4px 12px;font-size:12px;text-align:center;min-width:80px}
+.stats b{display:block;font:400 22px var(--big)}
+.newbest{font:400 20px var(--big);color:#c0392b}
+.resfinds{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;margin:6px 0}
+#results .panel{max-width:600px;text-align:center}
+/* book */
+#book .panel{max-width:900px;background:repeating-linear-gradient(180deg,#fffaf0 0 27px,#d8e6f2 27px 29px);position:relative;padding-left:44px}
+#book .panel:before{content:"";position:absolute;left:30px;top:0;bottom:0;width:2px;background:#f08a8a}
+#book h3{font:400 18px var(--big);margin:14px 0 6px;color:#8a4a1c}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:8px}
+.fcard{border:2px solid var(--ink);border-radius:10px;background:#fff;padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:2px;box-shadow:2px 2px 0 var(--ink);transform:rotate(var(--rot,0deg))}
+.fcard:nth-child(3n){--rot:1deg}.fcard:nth-child(4n){--rot:-1.2deg}
+.fcard b{font-size:12px;line-height:1.1;text-align:center}.fcard i{font-style:normal;font-size:10px}
+.fcard.lock{background:#f1e8d6}.fcard.lock b{color:#a08a6a}
+#fdet{position:fixed;inset:0;background:rgba(30,18,8,.5);display:flex;align-items:center;justify-content:center;z-index:30}
+#fdet .panel{max-width:380px;text-align:center}
+#fdName{font:400 26px var(--big);margin:8px 0 2px}
+#fdDesc{font-size:15px;margin:10px 0}
+@media (max-width:760px){
+  #hud{gap:5px;padding:4px 5px}
+  #lvName{font-size:15px;max-width:40vw}
+  #tidePanel{min-width:110px;flex:1}
+  #goals{order:9;flex-basis:100%}
+  .chip{font-size:11px;padding:1px 6px}
+  #bar{flex-wrap:wrap;gap:5px;padding:5px}
+  #tools{flex-basis:100%;order:-1}
+  .tool{width:52px;height:50px}
+  .opts{flex-direction:row}
+  #tideBtn{flex:1}
+  .bub{max-width:62%;font-size:11px;padding:3px 7px 5px}
+  .bub.p{top:auto;bottom:3%}
+  #tip{font-size:11px}
+  .panel{padding:12px}
+  #book .panel{padding-left:34px}#book .panel:before{left:22px}
+}
+</style>
+</head>
+<body class="onTitle">
+<div id="app">
+  <header id="hud">
+    <button id="menuBtn" class="ib" aria-label="Pause menu"></button>
+    <div id="lvName"></div>
+    <div id="goals"></div>
+    <div id="bucket" title="Sand in your bucket"><span class="bk"></span><b id="sandN">0</b><small>sand</small></div>
+    <div id="tidePanel"><div id="tideLab"></div><div class="meter"><i id="tideFill"></i></div></div>
+  </header>
+  <main id="view">
+    <div id="cwrap">
+      <canvas id="cv"></canvas>
+      <div class="bub g" id="gb"><span class="who">Gulliver the gull</span><span class="tx"></span></div>
+      <div class="bub p" id="pb"><span class="who">Pip, chief architect, age 7&frac34;</span><span class="tx"></span></div>
+      <div id="banner" class="banner"></div>
+      <div id="toasts"></div>
+    </div>
+    <div class="scr" id="title">
+      <a class="home" href="index.html">&larr; Kai.fun</a>
+      <div class="corner"><button class="btn sm sfxT">Sound: on</button><button class="btn sm musT">Music: on</button></div>
+      <div class="tbtns">
+        <button class="sign" id="goCampaign">Campaign<small>5 beaches · 25 levels</small></button>
+        <button class="sign" id="goInf">Infinite Tides<small>how high can the sea go?</small></button>
+        <button class="sign" id="goBook">Collection Book<small>shells, sea glass &amp; oddities</small></button>
+      </div>
+    </div>
+  </main>
+  <footer id="bar">
+    <div id="tools"></div>
+    <div class="opts"><button id="brushBtn" class="btn sm" title="Brush size ([ and ])"></button><button id="undoBtn" class="btn sm" title="Undo (Z)">Undo</button></div>
+    <button id="tideBtn" class="btn go big"></button>
+  </footer>
+  <div id="tip"></div>
+</div>
+
+<div class="scr full" id="map" hidden><div class="panel">
+  <div class="phead"><h2>Pick a beach</h2><span class="startot" id="starTot"></span><button class="btn" id="mapInf">Infinite Tides</button><button class="btn" id="mapBook">Collection</button><button class="btn backTitle">Back</button></div>
+  <div id="beaches"></div>
+  <div style="margin-top:14px"><b>Your flag</b> <span class="muted">· earn shells (stars) to unlock more</span></div>
+  <div id="flagRow"></div>
+</div></div>
+
+<div class="scr full" id="brief" hidden><div class="panel brief">
+  <div class="muted" id="brBeach"></div><h2 id="brName"></h2>
+  <div id="brGoals"></div>
+  <div id="brNew"></div>
+  <div class="muted" id="brExtra"></div>
+  <div class="muted" id="brBest"></div>
+  <div class="row"><button class="btn" id="brBack">Back</button><button class="btn go" id="brGo">Build!</button></div>
+</div></div>
+
+<div class="scr full" id="infpick" hidden><div class="panel" style="max-width:520px">
+  <div class="phead"><h2>Infinite Tides</h2><button class="btn" id="infBack">Back</button></div>
+  <p class="muted" style="margin:0 0 6px">Endless tides, each one higher than the last. Repair between them. Your castle keeps whatever survives. Tools you have unlocked in the campaign come with you.</p>
+  <div id="infBeaches"></div>
+  <p class="muted" id="infBest"></p>
+</div></div>
+
+<div class="scr full" id="results" hidden><div class="panel">
+  <h2 id="resTitle"></h2><div class="muted" id="resSub"></div>
+  <div id="resBody"></div>
+  <div class="row" id="resBtns"></div>
+</div></div>
+
+<div class="scr full" id="pause" hidden><div class="panel" style="max-width:440px;text-align:center">
+  <h2>Paused</h2><p class="muted">The sea is waiting. The sea is very patient.</p>
+  <div class="row"><button class="btn go" id="resume">Keep building</button><button class="btn" id="restart">Restart</button></div>
+  <div class="row"><button class="btn" id="pauseBook">Collection</button><button class="btn" id="quit">Beaches</button></div>
+  <div class="row"><button class="btn sm sfxT">Sound: on</button><button class="btn sm musT">Music: on</button></div>
+  <p class="muted" style="margin-top:12px;font-size:12px">Keys: 1-9 tools, 0 flag, [ ] brush, Z undo, Space rings the bell or changes speed, Esc pause.</p>
+</div></div>
+
+<div class="scr full" id="book" hidden><div class="panel">
+  <div class="phead"><h2>Pip's Very Important Collection Book</h2><span class="startot" id="bookCount"></span><button class="btn" id="bookBack">Close</button></div>
+  <div class="muted">Dig where the sand sparkles. Tap things the waves wash ashore before the sea takes them back.</div>
+  <div id="bookPages"></div>
+  <div id="fdet" hidden><div class="panel"><div id="fdIcon"></div><div id="fdName"></div><div class="muted" id="fdMeta"></div><div id="fdDesc"></div><button class="btn" id="fdClose">Back to the book</button></div></div>
+</div></div>
+
+<script>
+"use strict";
+// ===== data.js =====
+// ===== data: constants, beaches, levels, finds, lines, sprites =====
+const W = 200, H = 120, SC = 5;           // sim grid and pixel scale (canvas = 1000x600)
+const E = 0, S = 1, WS = 2, P = 3, A = 4, M = 5, R = 6, SH = 7, D = 8, K = 9, T = 10, B = 11;
+const TNAME = ['air', 'dry sand', 'wet sand', 'packed sand', 'water', 'slurry', 'rock', 'shell', 'driftwood', 'kelp', 'buried find', 'pebble'];
+const LOW_ROW = 94;                       // low-tide water line
+const SAVE_KEY = 'tidewars.save';
+
+const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+
+// ---- beaches -------------------------------------------------------------
+const BEACHES = [
+  { id: 'bay', name: 'Calm Bay', sub: 'Where every great architect starts. Gentle waves. Allegedly.',
+    sky: ['#79b4df', '#f8c88e', '#ffb57c'], sun: '#fff3c2', far: '#5aaabb', farHi: '#9fd8d8', hills: '#c98f6a',
+    water: ['#8fe0e0', '#3aa6b8', '#1a5f80'], foam: '#f6fbf4',
+    dry: ['#f2cc8f', '#eebf7e', '#f6d6a0', '#e8b773'], wet: ['#c99a60', '#bf8e55', '#d3a66b', '#b78650'],
+    packed: ['#e3a965', '#da9d5b', '#e9b475', '#d29452'], mortar: '#b97f45', rock: ['#8d8079', '#7c706a', '#9d918a', '#6f645e'],
+    silt: '#a98a62', card: '#ffcf8a', ink: '#5b3416',
+    grav: 1, wind: 0, dryK: 1, river: 0, vents: 0, rocks: 0 },
+  { id: 'gust', name: 'Gusty Point', sub: 'Wind off the sea. Dry sand blows away grain by grain.',
+    sky: ['#5b6c88', '#a3acbb', '#e2c9a2'], sun: '#fff0d0', far: '#4f7f96', farHi: '#a8c3cc', hills: '#6d7684',
+    water: ['#a6d6dc', '#45899e', '#1c4663'], foam: '#ffffff',
+    dry: ['#e6d1a6', '#dcc497', '#efdcb5', '#d5bb8b'], wet: ['#b49a6c', '#a98f62', '#bea577', '#9f855a'],
+    packed: ['#d8b47c', '#cfa871', '#e0be88', '#c79e66'], mortar: '#a9874f', rock: ['#77777f', '#686871', '#86868e', '#5c5c65'],
+    silt: '#9c8b6b', card: '#b9c6d6', ink: '#2c3a4f',
+    grav: 1, wind: 1, dryK: 1.2, river: 0, vents: 0, rocks: 1 },
+  { id: 'river', name: 'Muddle Creek', sub: 'A little river crosses the beach. Now the sea has a friend.',
+    sky: ['#86c3dc', '#f2dba4', '#ffc58c'], sun: '#fff6c8', far: '#4aa59c', farHi: '#a6dccb', hills: '#7fa86a',
+    water: ['#9ee6cf', '#3ea89a', '#1b6668'], foam: '#f4fff8',
+    dry: ['#e9c992', '#dfbb81', '#f1d6a6', '#d8b277'], wet: ['#b5925f', '#aa8755', '#bf9c69', '#a17f4e'],
+    packed: ['#d9a868', '#cf9d5e', '#e2b479', '#c79457'], mortar: '#a9783f', rock: ['#7f857a', '#70766c', '#8f9588', '#646a60'],
+    silt: '#8f7c58', card: '#a9dcb4', ink: '#24452b',
+    grav: 1, wind: 0, dryK: 1, river: 1, vents: 0, rocks: 0 },
+  { id: 'volc', name: 'Cinder Cove', sub: 'Black volcanic sand. Hot sun, thirsty sand, and the ground burps.',
+    sky: ['#3a2a52', '#c0587a', '#ff9f5f'], sun: '#ffd18a', far: '#3b6b86', farHi: '#d98a7a', hills: '#2a1f2e',
+    water: ['#7fd6d6', '#2b8ea0', '#173e5a'], foam: '#eafcff',
+    dry: ['#4a4245', '#3e373a', '#575053', '#353033'], wet: ['#2c2629', '#252023', '#342d31', '#1f1b1e'],
+    packed: ['#5a4b4b', '#4f4141', '#665656', '#463939'], mortar: '#2a2020', rock: ['#5d4a52', '#4f3e46', '#6a5660', '#43343b'],
+    silt: '#3a3236', card: '#ff9f7a', ink: '#3a1420',
+    grav: 1, wind: 0, dryK: 2.6, river: 0, vents: 1, rocks: 1 },
+  { id: 'moon', name: 'Moon Beach', sub: 'Low gravity. Very slow sand. Very big tides. The Earth is watching.',
+    sky: ['#04050d', '#0b1030', '#212a5a'], sun: '#f4f4ff', far: '#2a2f5e', farHi: '#8c89d6', hills: '#2b2d44',
+    water: ['#d8d2ff', '#7e74d6', '#2f2870'], foam: '#ffffff',
+    dry: ['#b9b9c0', '#aaaab2', '#c7c7cd', '#9e9ea8'], wet: ['#8a8a96', '#7f7f8b', '#9595a1', '#747480'],
+    packed: ['#cfcbd6', '#c3bfcb', '#dad6e0', '#b6b2bf'], mortar: '#8f8a9c', rock: ['#6c6c78', '#5e5e6a', '#7b7b87', '#51515c'],
+    silt: '#8a86a0', card: '#c9c4f5', ink: '#1d1846',
+    grav: 0.42, wind: 0, dryK: 0.6, river: 0, vents: 0, rocks: 1 },
+];
+
+// ---- tools ---------------------------------------------------------------
+// unlock = first global level index (beach*5 + level) where the tool appears
+const TOOLS = {
+  dig:    { n: 'Spade',   unlock: 0,  tip: 'Drag to dig. Everything you dig goes in your bucket.' },
+  pour:   { n: 'Sand',    unlock: 0,  tip: 'Drag to pour dry sand from your bucket. Dry sand piles and slumps.' },
+  can:    { n: 'Water',   unlock: 0,  tip: 'Drag to wet sand. Wet sand stands up in steep walls. It dries out over time.' },
+  flag:   { n: 'Flag',    unlock: 0,  tip: 'Tap your keep to plant the flag (inside the stakes). If water touches it, you lose.' },
+  pat:    { n: 'Pat',     unlock: 2,  tip: 'Drag over WET sand to pat it into packed sand, the toughest stuff on the beach.' },
+  mould:  { n: 'Bucket',  unlock: 5,  tip: 'Tap to stamp a perfect packed tower. Brush size picks the bucket size. Costs sand.' },
+  shell:  { n: 'Shells',  unlock: 6,  tip: 'Drag along sand faces to press shells in. Waves can barely scratch shells.' },
+  wood:   { n: 'Plank',   unlock: 10, tip: 'Drag a line to stake a driftwood plank. Planks never wash away.' },
+  kelp:   { n: 'Kelp',    unlock: 11, tip: 'Paint a kelp net. It soaks up all the push of a wave. Water seeps through slowly.' },
+  pebble: { n: 'Pebbles', unlock: 15, tip: 'Pour heavy pebbles. Waves push them around but can never wash them away.' },
+};
+const TOOL_ORDER = ['dig', 'pour', 'can', 'pat', 'mould', 'shell', 'wood', 'kelp', 'pebble', 'flag'];
+
+// ---- levels --------------------------------------------------------------
+// tides: w = waves, pk = peak rise (cells above low water), wh = wave height, wv = wave speed (2..4), ero = erosion multiplier
+// goals: height (cm above the beach), vol (cm² of castle), towers, find (dig a find), clear (flag cm above high tide), spare (sand left)
+const LEVELS = [
+  [ // Calm Bay
+    { n: 'First Foundations', sand: 320, zone: [72, 136], tides: [{ w: 3, pk: 17, wh: 4, wv: 3 }], goals: [['height', 14], ['vol', 220]], finds: 2,
+      res: {}, intro: [['p', 'Construction begins. Today I build the greatest castle in the history of beaches.'], ['g', 'Bold. The sea is coming in about two minutes.'], ['p', 'Hold and drag to pour sand. Wet it so it stands up. Plant the flag on top. Then I ring the tide.']] },
+    { n: 'Moat Theory', sand: 40, zone: [70, 136], tides: [{ w: 3, pk: 18, wh: 5, wv: 3 }], goals: [['vol', 300], ['find', 1]], finds: 5, shallow: 1,
+      res: {}, intro: [['g', 'Your bucket is nearly empty, genius.'], ['p', 'Correct. A true architect digs a moat and uses the sand to build walls.'], ['p', 'Spade the beach. The sand goes in my bucket. Also: treasure sparkles down there.']] },
+    { n: 'Pat Pat Pat', sand: 260, zone: [72, 136], tides: [{ w: 4, pk: 19, wh: 5, wv: 3 }], goals: [['towers', 1], ['height', 22]], finds: 2,
+      res: {}, intro: [['p', 'New tool: the Pat. Wet sand, patted firmly, becomes PACKED sand.'], ['g', 'You are hitting the ground with your hand.'], ['p', 'It is called engineering, Gulliver. Packed sand laughs at waves.']] },
+    { n: 'Two Towers, One Ocean', sand: 340, zone: [66, 140], tides: [{ w: 4, pk: 20, wh: 6, wv: 3 }], goals: [['towers', 2], ['vol', 450]], finds: 3,
+      res: {}, intro: [['g', 'One tower? Cute. Everybody has one tower.'], ['p', 'Today: two towers. A tower is a tall bit with a dip on both sides.'], ['g', 'And one ocean. Let us see who wins.']] },
+    { n: 'The Big Tide', sand: 360, zone: [66, 140], tides: [{ w: 3, pk: 17, wh: 5, wv: 3 }, { w: 4, pk: 22, wh: 7, wv: 4 }], goals: [['height', 28], ['towers', 2]], finds: 3,
+      res: {}, intro: [['g', 'Two tides this time. A small one, then a big one.'], ['p', 'Between them I get repair time and extra sand. I have a plan.'], ['g', 'You have a spade. Not the same thing.']] },
+  ],
+  [ // Gusty Point
+    { n: 'Bucket Science', sand: 420, zone: [70, 138], tides: [{ w: 4, pk: 20, wh: 6, wv: 3 }], goals: [['towers', 3], ['height', 24]], finds: 3,
+      res: {}, intro: [['p', 'Behold: the Bucket. Tap to stamp a perfect packed tower.'], ['g', 'That is cheating.'], ['p', 'It is called TECHNOLOGY. Wind blows dry sand off here, so keep things wet.']] },
+    { n: 'Shell Armour', sand: 360, zone: [70, 138], tides: [{ w: 4, pk: 21, wh: 6, wv: 4 }], goals: [['vol', 600], ['height', 26]], finds: 3,
+      res: { shell: 70 }, intro: [['p', 'Shells. Press them into the sea side of the walls. Armour.'], ['g', 'Some of those were my lunch.'], ['p', 'They are empty, Gulliver. You ate them already.']] },
+    { n: 'Gale Warning', sand: 380, zone: [70, 138], wind: 2.2, tides: [{ w: 4, pk: 21, wh: 6, wv: 4 }], goals: [['towers', 2], ['clear', 8]], finds: 3,
+      res: { shell: 60 }, intro: [['g', 'Lovely breeze today. Strong enough to blow a seagull backwards.'], ['p', 'Dry sand will blow away. Wet it. Pat it. Keep it wet.'], ['g', 'And keep the flag high. Eight centimetres above the tide line, at least.']] },
+    { n: 'Rogue Wave', sand: 420, zone: [70, 138], tides: [{ w: 5, pk: 20, wh: 6, wv: 3, rogue: 1 }], goals: [['height', 32], ['vol', 650]], finds: 3,
+      res: { shell: 70 }, intro: [['g', 'Rumour says there is one really big wave out there today.'], ['p', 'A rogue wave. I fear no rogue.'], ['g', 'It fears no castle either. Build high, little architect.']] },
+    { n: 'Storm Front', sand: 420, zone: [66, 140], tides: [{ w: 4, pk: 20, wh: 6, wv: 4 }, { w: 5, pk: 24, wh: 8, wv: 4 }], goals: [['towers', 3], ['vol', 800]], finds: 4,
+      res: { shell: 90 }, intro: [['g', 'A storm is rolling in. Two tides. Lots of shouting from the sea.'], ['p', 'I have shells, a bucket, and a stern face.'], ['g', 'The stern face will not help.']] },
+  ],
+  [ // Muddle Creek
+    { n: 'Driftwood Defence', sand: 380, zone: [72, 136], river: 0.3, tides: [{ w: 4, pk: 21, wh: 6, wv: 3 }], goals: [['towers', 2], ['vol', 500]], finds: 3,
+      res: { shell: 50, wood: 4 }, intro: [['p', 'Driftwood planks! Drag a line to stake one. They never wash away.'], ['g', 'Meanwhile, a whole river is sneaking up behind you.'], ['p', 'The creek comes from the left. The sea comes from the right. I will defend BOTH.']] },
+    { n: 'Kelp It Together', sand: 380, zone: [72, 136], river: 0.25, tides: [{ w: 5, pk: 22, wh: 6, wv: 4 }], goals: [['height', 28], ['clear', 6]], finds: 3,
+      res: { shell: 50, wood: 3, kelp: 90 }, intro: [['p', 'Kelp nets. They catch the push of a wave like a goalkeeper.'], ['g', 'It is slimy weed.'], ['p', 'It is slimy weed with a JOB. Paint it in front of the walls.']] },
+    { n: 'Two Waters', sand: 420, zone: [68, 140], river: 0.4, tides: [{ w: 5, pk: 22, wh: 7, wv: 4 }], goals: [['towers', 2], ['vol', 700]], finds: 4,
+      res: { shell: 60, wood: 4, kelp: 80 }, intro: [['g', 'The creek is flowing faster today. Squelchy.'], ['p', 'Dig a moat on the left to catch the creek. Walls on the right for the sea.'], ['g', 'Or just build a boat. Just saying.']] },
+    { n: 'Beaver Fever', sand: 440, zone: [68, 140], river: 0.5, tides: [{ w: 5, pk: 23, wh: 7, wv: 4 }], goals: [['height', 34], ['spare', 60]], finds: 4,
+      res: { shell: 60, wood: 5, kelp: 90 }, intro: [['p', 'Flood warning on the creek. A big wall on the left might be wise.'], ['g', 'And finish with 60 sand still in your bucket. Waste not.'], ['p', 'Efficiency is my middle name. My middle name is actually Rosemary.']] },
+    { n: 'Confluence', sand: 440, zone: [66, 140], river: 0.45, tides: [{ w: 4, pk: 20, wh: 6, wv: 3 }, { w: 4, pk: 23, wh: 7, wv: 4 }, { w: 5, pk: 25, wh: 8, wv: 4 }], goals: [['towers', 3], ['height', 34]], finds: 5,
+      res: { shell: 80, wood: 6, kelp: 120 }, intro: [['g', 'Three tides. Creek and sea together. This is the big one.'], ['p', 'I shall need snacks.'], ['g', 'Finally, something we agree on.']] },
+  ],
+  [ // Cinder Cove
+    { n: 'Pebble Dash', sand: 420, zone: [70, 138], tides: [{ w: 5, pk: 22, wh: 6, wv: 4 }], goals: [['towers', 2], ['vol', 650]], finds: 3,
+      res: { shell: 60, wood: 3, kelp: 80, pebble: 160 }, intro: [['p', 'Black sand! And a bag of pebbles. Waves can shove them but never steal them.'], ['g', 'The sun here is hot. Wet sand dries out fast.'], ['p', 'Then I shall water it. Often. With feeling.']] },
+    { n: 'Hot Sand', sand: 420, zone: [70, 138], dryMul: 1.8, tides: [{ w: 5, pk: 23, wh: 7, wv: 4 }], goals: [['height', 32], ['clear', 8]], finds: 3,
+      res: { shell: 60, wood: 3, kelp: 80, pebble: 140 }, intro: [['g', 'Phew. It is a scorcher. Your walls will dry and slump.'], ['p', 'Packed sand does not dry out. Pat everything.'], ['g', 'Pat everything. Words to live by.']] },
+    { n: 'Steam Room', sand: 440, zone: [68, 140], vents: 2, tides: [{ w: 5, pk: 23, wh: 7, wv: 4 }], goals: [['towers', 3], ['vol', 700]], finds: 4,
+      res: { shell: 60, wood: 4, kelp: 90, pebble: 160 }, intro: [['g', 'See those cracks puffing smoke? Steam vents.'], ['p', 'Build on one and it will blast my castle into the sky.'], ['g', 'I would pay to see that. I have no money. But I would.']] },
+    { n: 'Obsidian Keep', sand: 460, zone: [66, 140], vents: 2, tides: [{ w: 6, pk: 24, wh: 8, wv: 4 }], goals: [['towers', 4], ['height', 36]], finds: 4,
+      res: { shell: 70, wood: 4, kelp: 100, pebble: 180 }, intro: [['p', 'Four towers. A proper keep. Obsidian-level seriousness.'], ['g', 'You are seven.'], ['p', 'Seven and THREE QUARTERS.']] },
+    { n: 'Eruption Tide', sand: 460, zone: [66, 140], vents: 3, tides: [{ w: 5, pk: 23, wh: 7, wv: 4 }, { w: 6, pk: 26, wh: 9, wv: 4, rogue: 1 }], goals: [['towers', 3], ['vol', 900]], finds: 5,
+      res: { shell: 90, wood: 6, kelp: 120, pebble: 220 }, intro: [['g', 'Vents, heat, two tides and a rogue wave. Good luck.'], ['p', 'I do not need luck. I have a bucket.'], ['g', 'The bucket also does not need you. Remember that.']] },
+  ],
+  [ // Moon Beach
+    { n: 'One Small Spade', sand: 460, zone: [70, 138], tides: [{ w: 4, pk: 24, wh: 8, wv: 3 }], goals: [['height', 34], ['towers', 2]], finds: 3,
+      res: { shell: 60, wood: 4, kelp: 90, pebble: 160 }, intro: [['p', 'The Moon. Low gravity. Sand falls slowly. Towers can go HIGH.'], ['g', 'How did a seagull get to the moon? Do not ask.'], ['p', 'The Earth makes the tides here. The tides are enormous.']] },
+    { n: 'Low-G Towers', sand: 480, zone: [70, 138], tides: [{ w: 5, pk: 26, wh: 9, wv: 3 }], goals: [['height', 46], ['towers', 3]], finds: 3,
+      res: { shell: 60, wood: 4, kelp: 90, pebble: 160 }, intro: [['g', 'Tall towers today. Forty-six centimetres.'], ['p', 'That is taller than my cat.'], ['g', 'Your cat is not here. Build.']] },
+    { n: 'Earthrise Tide', sand: 480, zone: [68, 140], tides: [{ w: 5, pk: 28, wh: 9, wv: 4 }], goals: [['vol', 1000], ['clear', 10]], finds: 4,
+      res: { shell: 70, wood: 5, kelp: 110, pebble: 180 }, intro: [['p', 'When the Earth rises, the sea rises. That is science.'], ['g', 'That is not quite science.'], ['p', 'It is MOON science.']] },
+    { n: 'Sea of Tranquility', sand: 500, zone: [66, 140], tides: [{ w: 6, pk: 29, wh: 10, wv: 4, rogue: 1 }], goals: [['towers', 4], ['height', 44]], finds: 4,
+      res: { shell: 80, wood: 5, kelp: 120, pebble: 200 }, intro: [['g', 'The Sea of Tranquility. Sounds relaxing.'], ['p', 'It is not. There is a rogue wave in the forecast.'], ['g', 'Lies in the name. Classic sea.']] },
+    { n: 'The Final Tide', sand: 520, zone: [64, 142], tides: [{ w: 4, pk: 24, wh: 8, wv: 3 }, { w: 5, pk: 28, wh: 9, wv: 4 }, { w: 6, pk: 32, wh: 11, wv: 4, rogue: 1 }], goals: [['towers', 4], ['vol', 1200]], finds: 6,
+      res: { shell: 110, wood: 7, kelp: 150, pebble: 260 }, intro: [['g', 'This is it. Three tides on the Moon. The biggest sea in the sky.'], ['p', 'Gulliver. Whatever happens, it was an honour to be heckled by you.'], ['g', '...Build the castle, kid.']] },
+  ],
+];
+const LEVEL_COUNT = 25;
+const lvKey = (b, l) => b + '-' + l;
+
+const GOAL_TXT = {
+  height: v => 'Castle ' + v + ' cm tall',
+  vol: v => v + ' cm² of castle',
+  towers: v => v + ' tower' + (v > 1 ? 's' : '') + ' standing',
+  find: v => 'Dig up a buried find',
+  clear: v => 'Flag ' + v + ' cm above high tide',
+  spare: v => 'Finish with ' + v + ' sand spare',
+};
+
+// ---- flags (cosmetic, unlocked by stars) -----------------------------------
+const FLAGS = [
+  { id: 'red', n: 'Classic Pennant', need: 0 },
+  { id: 'stripe', n: 'Lifeguard Stripes', need: 6 },
+  { id: 'crab', n: 'Crab Crest', need: 14 },
+  { id: 'tokey', n: 'Tokey the Token', need: 24 },
+  { id: 'nogull', n: 'Anti-Gull League', need: 36 },
+  { id: 'wave', n: 'Respect the Sea', need: 50 },
+  { id: 'gold', n: 'Golden Spade', need: 66 },
+];
+
+// ---- finds ---------------------------------------------------------------
+const RARITY = ['Common', 'Uncommon', 'Rare', 'Legendary'];
+const RARITY_W = [50, 24, 9, 2.5];
+const RARITY_COL = ['#8a7a66', '#3e8f6a', '#3a6fc2', '#c2522a'];
+// [id, name, rarity, beach (-1 any), shape, c1, c2, c3, description]
+const FINDS = [
+  ['cockle', 'Cockle', 0, 0, 'fan', '#f3dcc0', '#d9a77e', '#c48b63', 'Ridged, round and sturdy. Pip rates it "architecturally sound". It is a shell.'],
+  ['whelk', 'Whelk', 0, 0, 'spiral', '#ecd3b2', '#c79a6e', '#fff3de', 'A spiral staircase for someone very small. Nobody is home.'],
+  ['winkle', 'Periwinkle', 0, 0, 'spiral', '#7d6a72', '#4f4049', '#b9a7ae', 'Tiny, dark and polite. Gulliver says they taste of pennies.'],
+  ['dollar', 'Sand Dollar', 1, 0, 'disc', '#f2ead8', '#cfc2a4', '#ffffff', 'Not legal tender. Pip tried. The ice cream van said no.'],
+  ['duck', 'Rubber Duck', 2, 0, 'duck', '#ffd23a', '#e0a417', '#ff8a2b', 'Has sailed every ocean on Earth, and still looks surprised about it.'],
+  ['pearl', 'Pearl', 3, 0, 'disc', '#f4f1ff', '#d6d0ea', '#ffffff', 'An oyster spent years on this. Pip spent four seconds digging it up.'],
+  ['razor', 'Razor Clam', 0, 1, 'razor', '#d9c7a1', '#9c8259', '#f3e6c9', 'Long, thin and sharp-ish. Excellent for pointing at the sea dramatically.'],
+  ['limpet', 'Limpet', 0, 1, 'limpet', '#bba48a', '#8c7660', '#e6d6c0', 'Holds on to rocks harder than anything alive. Pip respects that.'],
+  ['mussel', 'Mussel', 1, 1, 'oval', '#2f3a5c', '#1c2440', '#8aa0d0', 'Blue-black and shiny. Comes in a pair, but the other half got away.'],
+  ['kite', 'Runaway Kite', 2, 1, 'kite', '#ff5d6e', '#3fa7e0', '#ffe25c', 'The wind took it from someone on the cliff. The wind does that here.'],
+  ['shades', 'Cool Sunglasses', 2, 1, 'shades', '#1f2330', '#59607a', '#9fe0ff', 'Pip now wears these while giving orders. It helps.'],
+  ['tooth', 'Shark Tooth', 2, 1, 'tooth', '#f4ecd8', '#cbbf9e', '#ffffff', 'From a shark, long ago. Gulliver is suddenly very quiet.'],
+  ['skimmer', 'Perfect Skimmer', 0, 2, 'rock', '#9aa08f', '#7c8272', '#c7cdbb', 'Flat, smooth, perfectly balanced. Skips eleven times. Pip is keeping it forever.'],
+  ['frog', 'Frog-Shaped Pebble', 1, 2, 'rock', '#6f9b55', '#4e7a3a', '#a6cf86', 'Looks exactly like a frog if you squint and also want it to.'],
+  ['float', 'Fishing Float', 1, 2, 'float', '#ff6b4a', '#f4f4f4', '#ffffff', 'Bobbed down the creek all the way from somewhere with fish.'],
+  ['bottle', 'Message in a Bottle', 2, 2, 'bottle', '#7fc8a0', '#f3ecd2', '#b07a4a', 'The message says: "Build it higher." Signed: a mysterious stranger.'],
+  ['boat', 'Toy Sailboat', 2, 2, 'boat', '#3d7fd6', '#fffbe8', '#ffffff', 'Somebody sailed this down the creek and it made it. Hero.'],
+  ['claw', 'Crayfish Claw', 1, 2, 'claw', '#d9603b', '#a8432a', '#ffb08f', 'Just the claw. The rest of the crayfish is living its best life elsewhere.'],
+  ['pumice', 'Pumice Stone', 0, 3, 'rock', '#d8cdbd', '#b3a796', '#f0e8dc', 'A rock that floats. Gulliver finds this personally offensive.'],
+  ['obsidian', 'Obsidian Chip', 1, 3, 'shard', '#2a2233', '#140f1a', '#8c7aa8', 'Volcano glass. Shinier than anything has a right to be.'],
+  ['lavaglass', 'Lava Glass', 3, 3, 'shard', '#ff4a2b', '#b81f12', '#ffd07a', 'Cooled lava, glowing red even now. Do not lick it. Pip licked it.'],
+  ['dragon', 'Dragon Tooth', 2, 3, 'tooth', '#2a2430', '#141018', '#8f84a0', 'Gulliver says it is a shark tooth. Pip says Gulliver is not a scientist.'],
+  ['ammonite', 'Ammonite Fossil', 2, 3, 'snail', '#b49a7a', '#7d6449', '#e0cba8', 'Very old. Older than the sea, Pip says. Not true, but a nice thought.'],
+  ['egg', 'Mysterious Warm Egg', 1, 3, 'oval', '#e8d9c4', '#c8b49a', '#ffffff', 'Pip is keeping it warm. It is a rock. It is warm because it is a volcanic rock.'],
+  ['moonrock', 'Moon Rock', 0, 4, 'rock', '#9e9ea8', '#7f7f8a', '#cfcfd8', 'Grey, dusty, and definitely from the Moon. Pip will show the whole class.'],
+  ['spoon', 'Astronaut Spoon', 2, 4, 'spoon', '#d8dde6', '#9aa3b3', '#ffffff', 'Someone ate soup in space and left the spoon. Rude, but historic.'],
+  ['meteor', 'Meteorite', 2, 4, 'rock', '#5b4f4a', '#3a302c', '#c9b89a', 'It fell from even further up than the Moon. Show-off.'],
+  ['earthmarble', 'Earthshine Marble', 3, 4, 'disc', '#3d8fe0', '#58b86a', '#ffffff', 'A marble that looks exactly like the Earth. Hold it up and compare.'],
+  ['feather', 'Floaty Feather', 1, 4, 'razor', '#f4f4f8', '#c8c8d8', '#ffffff', 'Gulliver insists this is not his. It is exactly his colour.'],
+  ['mooncrab', 'Moon Crab', 2, 4, 'crab', '#b9b4d8', '#8a84b0', '#ffffff', 'A crab. On the Moon. Wearing no helmet. Asks no questions.'],
+  ['glassg', 'Green Sea Glass', 0, -1, 'shard', '#7fcf9a', '#4ea56f', '#d8ffe4', 'Once a bottle, now a jewel. The sea polished it for about fifty years.'],
+  ['glassw', 'White Sea Glass', 0, -1, 'shard', '#e8f1ee', '#bccdc8', '#ffffff', 'Frosty and smooth. Looks like a bit of cloud that fell into the sea.'],
+  ['glassb', 'Brown Sea Glass', 0, -1, 'shard', '#b97a3a', '#8a5424', '#f2c690', 'Root beer coloured. Pip refuses to say how he knows that.'],
+  ['flipflop', 'Lost Flip-Flop', 0, -1, 'flipflop', '#3fc0d0', '#ff7aa0', '#ffffff', 'There is always one. Somewhere, a foot is very sandy.'],
+  ['scallop', 'Scallop', 1, -1, 'fan', '#ffb08a', '#e0805a', '#fff0e0', 'The classic. Shaped like a fan, coloured like a sunset.'],
+  ['cowrie', 'Cowrie', 1, -1, 'oval', '#e8c08a', '#b9844a', '#fff4e0', 'Glossy as a sweet. People once used these as money. Pip still does.'],
+  ['star', 'Starfish', 1, -1, 'star', '#ff8a4a', '#d9602a', '#ffd0a0', 'Five arms, zero brains, total legend.'],
+  ['key', 'Mystery Key', 1, -1, 'key', '#e0b84a', '#a8822a', '#fff0a8', 'Opens something, somewhere. Pip has tried it on the sea. Nothing.'],
+  ['derek', 'Derek', 1, -1, 'crab', '#e8584a', '#b83a2e', '#ffffff', 'Derek is a crab. Derek lives in the moat now. Derek is not for sale.'],
+  ['glassc', 'Cobalt Sea Glass', 2, -1, 'shard', '#3a6fe0', '#2446a8', '#a8c4ff', 'The deep blue one. Collectors fight over these. Pip will not.'],
+  ['conch', 'Conch', 2, -1, 'spiral', '#ffc0b0', '#e0806a', '#fff0ea', 'Hold it to your ear and you hear the sea. Rude, it is right there.'],
+  ['dino', 'Plastic Dinosaur', 2, -1, 'dino', '#5ab84a', '#3a8a2e', '#c8f0a0', 'Roaring at the tide since whenever it was lost. Respect.'],
+  ['doubloon', 'Pirate Doubloon', 3, -1, 'disc', '#ffd23a', '#d0a017', '#fff4b0', 'Real pirate gold. Probably. Pip has bitten it to be sure.'],
+  ['oldspade', 'The Ancient Spade', 3, -1, 'spade', '#c8873a', '#8a5a28', '#9aa6b0', 'The spade of a legendary architect from long ago. It hums with castle energy.'],
+  ['goldbucket', 'The Golden Bucket', 3, -1, 'bucket', '#ffd23a', '#d0a017', '#fff4b0', 'The highest honour in sandcastle building. Gulliver bows. Slightly.'],
+].map(f => ({ id: f[0], n: f[1], r: f[2], b: f[3], shape: f[4], c: [f[5], f[6], f[7]], d: f[8] }));
+const FIND_BY = {}; FINDS.forEach((f, i) => { f.i = i; FIND_BY[f.id] = f; });
+
+// ---- 12x12 sprite shapes (o outline, 1/2/3 colours, . clear) --------------
+const SHAPES = {
+  disc: ['............', '....oooo....', '..oo1111oo..', '.o13311111o.', '.o13111111o.', 'o1111221111o', 'o1112222111o', 'o1111221111o', '.o11111111o.', '.o11111112o.', '..oo1122oo..', '....oooo....'],
+  shard: ['............', '......oo....', '.....o31o...', '....o3111o..', '...o31111o..', '..o311111o..', '..o1111112o.', '.o11111122o.', '.o1111122o..', '..o11122o...', '...ooooo....', '............'],
+  fan: ['............', '...oooooo...', '..o121212o..', '.o12121212o.', '.o21212121o.', 'o1212121212o', 'o2121212121o', '.o12121212o.', '..o121212o..', '...o3333o...', '...o3333o...', '....oooo....'],
+  spiral: ['.....oo.....', '....o13o....', '....o11o....', '...o1221o...', '...o2112o...', '..o122221o..', '..o211112o..', '.o12222221o.', '.o21111112o.', '..o122221o..', '...oo33oo...', '.....oo.....'],
+  oval: ['............', '............', '...oooooo...', '..o133111o..', '.o13111111o.', '.o11112111o.', '.o11121211o.', '.o11112111o.', '..o111112o..', '...oooooo...', '............', '............'],
+  razor: ['............', '..........o.', '.........o1o', '........o12o', '.......o12o.', '......o12o..', '.....o12o...', '....o12o....', '...o12o.....', '..o12o......', '.o13o.......', '..oo........'],
+  star: ['.....oo.....', '....o11o....', '....o21o....', 'ooooo11ooooo', 'o1111221111o', '.o11122111o.', '..o112211o..', '..o121121o..', '.o121oo121o.', '.o11o..o11o.', 'o11o....o11o', 'ooo......ooo'],
+  tooth: ['............', '..oooooooo..', '.o11111111o.', '.o13111112o.', '..o311112o..', '..o11112o...', '...o1112o...', '...o112o....', '....o12o....', '....o1o.....', '.....o......', '............'],
+  bottle: ['.....oo.....', '....o33o....', '....o11o....', '....o11o....', '...o1111o...', '..o122221o..', '..o122221o..', '..o122221o..', '..o122221o..', '..o111111o..', '...oooooo...', '............'],
+  duck: ['............', '......ooo...', '.....o111o..', '.....o1o1o..', '.....o1113oo', '..oo.o111oo.', '.o11oo1111o.', 'o1111111111o', 'o1111111112o', '.o111111122o', '..oooooooooo', '............'],
+  flipflop: ['...oooo.....', '..o1111o....', '.o111111o...', '.o112211o...', '.o121121o...', '.o211112o...', '.o111111o...', '..o11111o...', '..o11111o...', '..o11111o...', '...o111o....', '....ooo.....'],
+  dino: ['........ooo.', '.......o111o', '.......o1o1o', '.......o111o', '..o...o111o.', '.o1o.o1111o.', '.o11o11111o.', '..o1111111o.', '...o11111o..', '...o1o.o1o..', '...o1o.o1o..', '...ooo.ooo..'],
+  key: ['............', '..oooo......', '.o1111o.....', 'o11oo11o....', 'o1o..o1ooooo', 'o11oo111111o', '.o1111oooo1o', '..oooo...o1o', '..........o.', '............', '............', '............'],
+  spoon: ['....oooo....', '...o3111o...', '...o3111o...', '...o1111o...', '....o11o....', '.....o1o....', '.....o1o....', '.....o1o....', '.....o1o....', '.....o1o....', '.....o1o....', '.....ooo....'],
+  float: ['............', '....oooo....', '..oo3111oo..', '.o31111111o.', '.o11111111o.', 'oooooooooooo', 'o2222222222o', '.o22222222o.', '.o22222222o.', '..oo2222oo..', '....oooo....', '............'],
+  kite: ['.....oo.....', '....o11o....', '...o1112o...', '..o111122o..', '.o11112222o.', '..o112222o..', '...o2222o...', '....o22o....', '.....oo.....', '......o.....', '.......o.o..', '........o...'],
+  shades: ['............', '............', '............', 'oooooooooooo', 'o1131oo1131o', 'o1111oo1111o', '.o111o.o111o', '..ooo...ooo.', '............', '............', '............', '............'],
+  boat: ['............', '.....o......', '.....oo.....', '.....o2o....', '.....o22o...', '.....o222o..', '.....o2222o.', '.....oooooo.', 'oooooooooooo', '.o11111111o.', '..o111111o..', '...oooooo...'],
+  claw: ['............', '.oo.........', 'o11o..oo....', 'o111oo11o...', '.o1111111o..', '..o1111111o.', '...o1111111o', '...o111111o.', '..o11111oo..', '.o111oo.....', '.oooo.......', '............'],
+  rock: ['............', '............', '....oooo....', '..oo1131oo..', '.o11311111o.', '.o11111211o.', 'o1121111111o', 'o1111112111o', '.o12111111o.', '..oo2222oo..', '....oooo....', '............'],
+  snail: ['............', '...oooooo...', '..o111111o..', '.o12222221o.', '.o12111121o.', '.o12122121o.', '.o12121121o.', '.o12122221o.', '.o12111111o.', '..o222222o..', '...oooooo...', '............'],
+  spade: ['.........oo.', '........o11o', '.......o11o.', '......o11o..', '.....o11o...', '..oo.o1o....', '.o33oo1o....', 'o33333o.....', 'o33333o.....', 'o3333o......', '.o33o.......', '..oo........'],
+  bucket: ['...oooooo...', '..o......o..', '.o........o.', 'oooooooooooo', 'o3311111111o', 'o3111111111o', '.o11122111o.', '.o11211211o.', '.o11122111o.', '..o111111o..', '..o111111o..', '..oooooooo..'],
+  limpet: ['............', '............', '............', '.....oo.....', '....o13o....', '...o1312o...', '..o112112o..', '.o12112112o.', 'o1121121121o', 'oooooooooooo', '............', '............'],
+  crab: ['............', '.o.o....o.o.', '.o1o....o1o.', '..o1o..o1o..', '...oooooo...', '..o111111o..', '.o11o11o11o.', 'o1111111111o', '.o11111111o.', '..oooooooo..', '.o.o.o.o.o..', '............'],
+};
+
+// ---- world sprites ------------------------------------------------------------
+const PIP = [ // 9x15, h hat, s skin, e eye, r shirt, b shorts, f feet, w spade handle, m spade metal
+  '..hhhhh..', '.hhhhhhh.', 'hhhhhhhhh', '..sssss..', '..sesse..', '..sssss..', '...sss...', '.rrrrrrr.',
+  'srrrrrrrs', 's.rrrrr.s', '..bbbbb..', '..bb.bb..', '..ss.ss..', '..ss.ss..', '.ff..ff..'];
+const GULL = [
+  ['g.........g..', '.gg......gg..', '..gg....gg...', '...gwwwwg.yy.', '..wwwwwwwwyyo', '.wwwwwwwwk...', '...www.......'],
+  ['.............', '.............', '.....wwww.yy.', '..ggwwwwwwyyo', '.gg.wwwwwk...', 'gg..www......', '.............'],
+  ['.............', '......ww.....', '.....wkwyy...', '.....wwwwyo..', '....gwwwww...', '...gggwww....', '.....y.y.....'],
+];
+const GULL_COL = { g: '#8b95a6', w: '#f6f6f2', y: '#ffb52e', o: '#e0602a', k: '#1d1d24' };
+const PIP_COL = { h: '#ffd84a', s: '#f5c29a', e: '#2b2333', r: '#e8505b', b: '#3a6fc2', f: '#f5c29a' };
+
+// ---- lines ---------------------------------------------------------------
+const LINES = {
+  gTide: ['Here it comes. The wet one.', 'Ah, the sea. Undefeated since forever.', 'Waves incoming. I am legally required to laugh.', 'This is my favourite part. Not for you. For me.', 'Hold on to your spade, kid.', 'And the sea says: no.'],
+  pTide: ['All hands to the walls!', 'Stand firm, castle! You are packed and proud!', 'Sea, you are trespassing.', 'I have a permit for this. It is a drawing.', 'Brace! Brace! I said BRACE!'],
+  gHit: ['Splosh!', 'That one had your name on it.', 'Did you hear that? That was your wall.', 'Crunchy.', 'The sea says hello.', 'Ooh. Structural feedback.', 'Big one! Big one!'],
+  gCrumble: ['That tower is now a puddle with ambitions.', 'Gravity: also undefeated.', 'Very modern. Very melty.', 'Is it supposed to lean like that?', 'Slurry! My favourite.'],
+  gPlant: ['A flag. Wonderful. Something to sink.', 'Nice flag. Shame if a wave got it.', 'Flag planted. Bold choice of location.'],
+  pPlant: ['The flag is planted. This land is mine.', 'By the power of Year Two, I claim this castle.', 'Flag: up. Morale: maximum.'],
+  gIdle: ['Any time now. Well, any tide.', 'I have seen faster architects. Barnacles, mostly.', 'You know you can make it taller? It is allowed.', 'Do you have any chips? Asking for me.', 'The sea is waiting. The sea is very patient.', 'Hint: the bell button brings the tide. Ring it. I dare you.'],
+  gDry: ['That is dry sand, genius. Wet it first.', 'Patting dry sand. Very soothing. Totally useless.'],
+  gNoSand: ['Your bucket is empty. Dig, little mole.', 'No sand left. Try the beach. It is made of sand.'],
+  gFind: ['Ooh, shiny. Gimme.', 'Finders keepers. Unless I am faster.', 'Is it edible? No? Then I do not care.', 'Treasure! I saw it first.'],
+  pFind: ['A priceless artefact! For the collection book.', 'Treasure! I shall catalogue it at once.', 'Into the book it goes.'],
+  gWin: ['Fine. FINE. It survived. I am not impressed. I am a little impressed.', 'The sea will be back. It always comes back.', 'I will allow it.', 'Your castle lives to crumble another tide.'],
+  pWin: ['VICTORY! Write that down, Gulliver.', 'Another triumph of modern sand engineering.', 'I would like to thank my spade.', 'And THAT is why they call me Chief Architect.'],
+  gLose: ['Flag down! Flag down! Ha!', 'And that is why I live in the sky.', 'Down she goes. Soggy flag, soggy feelings.', 'The sea sends its regards.'],
+  pLose: ['That was a test castle. The real one is next.', 'I meant to do that. It is a water feature now.', 'Noooo. Okay. Again.', 'The sea cheated. I will be writing a letter.'],
+  gWind: ['Your tower is blowing away. Grain by grain. Beautiful.', 'Wind says dry sand is for kites.'],
+  gVent: ['Ooh, the ground is burping.', 'Steam vent! Duck!'],
+  gMould: ['Did you just use a bucket? Cheater. Genius. Cheater.', 'Perfect tower. Annoyingly perfect.'],
+  gRepair: ['Tide is out. Patch it up, quick.', 'Repair time. Your castle looks like a sandwich someone sat on.'],
+  gRogue: ['Uh oh. Look at THAT one.', 'Rogue wave! I am going up. Way up.'],
+  gWet: ['Wet sand. Very sturdy. Until it is not.', 'Watering the beach. In case it was thirsty.'],
+};
+
+// ===== sim.js =====
+// ===== sim: the falling-sand beach =====
+const N = W * H, SEABED = LOW_ROW - 1;
+const g = new Uint8Array(N), aux = new Uint8Array(N), shd = new Uint8Array(N), stp = new Uint16Array(N), vis = new Uint32Array(N), Q = new Int32Array(N);
+let stepId = 1, visTok = 1;
+let rs = 0x9e3779b9 | 0;
+function rnd() { rs ^= rs << 13; rs ^= rs >>> 17; rs ^= rs << 5; return (rs >>> 0) / 4294967296; }
+function seed(n) { rs = (n * 2654435761) | 0 || 1; for (let i = 0; i < 8; i++) rnd(); }
+
+const STICKY = new Uint8Array(16); [WS, P, R, SH, D, T, K].forEach(t => STICKY[t] = 1);
+const HOLDS = new Uint8Array(16); [S, WS, P, R, SH, D, T, K, B].forEach(t => HOLDS[t] = 1);  // anything solid
+const SANDY = new Uint8Array(16); [S, WS, P, T, SH, B].forEach(t => SANDY[t] = 1);         // counts as castle
+const DIGGABLE = new Uint8Array(16); [S, WS, P, T, M, SH, K, B].forEach(t => DIGGABLE[t] = 1);
+const ERO = new Float32Array(16); ERO[S] = .8; ERO[WS] = .32; ERO[P] = .1; ERO[T] = .07; ERO[SH] = .01; ERO[K] = .03;
+
+const SIM = { grav: 1, wind: 0, dryRate: 1 / 5000, ero: 1, damp: 1, tide: LOW_ROW, river: 0, riverAcc: 0, riverMul: 1,
+  silt: 0, hits: 0, bigHits: 0, splash: 0, washFinds: [], base: new Int16Array(W), zone: [70, 136] };
+const parts = [];
+
+function fall() { return SIM.grav >= 1 || rnd() < SIM.grav; }
+function put(i, t, a) { g[i] = t; aux[i] = a || 0; shd[i] = (rnd() * 4) | 0; }
+function mv(i, j) { g[j] = g[i]; aux[j] = aux[i]; shd[j] = shd[i]; stp[j] = stepId; g[i] = E; aux[i] = 0; }
+function sw(i, j) { const t = g[j], a = aux[j], s = shd[j]; g[j] = g[i]; aux[j] = aux[i]; shd[j] = shd[i]; g[i] = t; aux[i] = a; shd[i] = s; stp[j] = stepId; stp[i] = stepId; }
+function toSilt(i) { if (g[i] === T) SIM.washFinds.push(i); g[i] = M; aux[i] = 50 + ((rnd() * 70) | 0); SIM.silt++; }
+const vOf = i => (aux[i] & 15) - 8;
+function setV(i, v) { aux[i] = (aux[i] & 0xF0) | (v + 8); }
+
+function addP(x, y, vx, vy, life, col, kind, size) {
+  if (parts.length > 1800) parts.splice(0, 200);
+  parts.push({ x, y, vx, vy, life, max: life, col, kind, size: size || 1 });
+}
+
+// ---------- cell rules ----------
+function diag(i, x, d, intoWater) {
+  const nx = x + d; if (nx < 0 || nx >= W) return false;
+  const s = g[i + d]; if (s !== E && s !== A) return false;
+  const j = i + W + d, tj = g[j];
+  if (tj === E) { mv(i, j); return true; }
+  if (intoWater && tj === A && rnd() < 0.5) { sw(i, j); return true; }
+  return false;
+}
+function waterNear(i, x, y) {
+  return (x > 0 && g[i - 1] === A) || (x < W - 1 && g[i + 1] === A) || g[i + W] === A || (y > 0 && g[i - W] === A);
+}
+function sDry(i, x, y) {
+  const b = i + W;
+  if (rnd() < 0.15 && waterNear(i, x, y)) { g[i] = WS; return; }
+  if (fall()) {
+    const tb = g[b];
+    if (tb === E) { mv(i, b); return; }
+    if (tb === A || tb === M) { if (rnd() < 0.5) { sw(i, b); g[b] = WS; } return; }
+    const d = rnd() < 0.5 ? -1 : 1;
+    if (diag(i, x, d, 1) || diag(i, x, -d, 1)) return;
+  }
+  if (SIM.wind > 0 && y > 1 && g[i - W] === E && rnd() < SIM.wind * 0.0016) {
+    g[i] = E; aux[i] = 0;
+    addP(x + .5, y - .5, -(0.35 + rnd() * 0.5) * SIM.wind, -0.15 - rnd() * 0.25, 400, null, 3, 1);
+  }
+}
+function sWet(i, x, y) {
+  const b = i + W, tb = g[b];
+  if (fall()) {
+    if (tb === E) { mv(i, b); return; }
+    if ((tb === A || tb === M) && rnd() < 0.35) { sw(i, b); return; }
+  }
+  let wn = 0;
+  if (x > 0 && g[i - 1] === A) wn++;
+  if (x < W - 1 && g[i + 1] === A) wn++;
+  if (y > 0 && g[i - W] === A) wn++;
+  if (tb === A) wn++;
+  if (wn >= 2) {
+    if (y < SEABED && rnd() < 0.0011 * wn * SIM.ero) { toSilt(i); return; }
+    if (y < SEABED && rnd() < 0.12 && fall()) { const d = rnd() < 0.5 ? -1 : 1; if (diag(i, x, d, 1) || diag(i, x, -d, 1)) return; }
+  } else if (wn === 0 && y > 0 && g[i - W] === E && rnd() < SIM.dryRate) g[i] = S;
+}
+function sPacked(i, x, y, t) {
+  const b = i + W, tb = g[b];
+  if (tb === E || tb === A || tb === M) {
+    const l = x > 0 ? STICKY[g[i - 1]] : 1, r = x < W - 1 ? STICKY[g[i + 1]] : 1;
+    if (!(l && r) && fall()) { if (tb === E) mv(i, b); else sw(i, b); return; }
+  }
+  if (t === P && y < SEABED && rnd() < 0.004) {
+    let wn = 0;
+    if (x > 0 && g[i - 1] === A) wn++;
+    if (x < W - 1 && g[i + 1] === A) wn++;
+    if (y > 0 && g[i - W] === A) wn++;
+    if (tb === A) wn++;
+    if (wn >= 2 && rnd() < 0.08 * wn * SIM.ero) g[i] = WS;
+  }
+}
+function sHeld(i, x, y) { // shells and kelp: stay put if pressed against anything solid
+  const b = i + W, tb = g[b];
+  if (tb === E || tb === A || tb === M) {
+    if ((x > 0 && HOLDS[g[i - 1]]) || (x < W - 1 && HOLDS[g[i + 1]]) || (y > 0 && HOLDS[g[i - W]])) return;
+    if (fall()) { if (tb === E) mv(i, b); else sw(i, b); }
+  }
+}
+function sPebble(i, x, y) {
+  if (!fall()) return;
+  const b = i + W, tb = g[b];
+  if (tb === E) { mv(i, b); return; }
+  if (tb === A || tb === M) { if (rnd() < 0.6) sw(i, b); return; }
+  const d = rnd() < 0.5 ? -1 : 1;
+  diag(i, x, d, 1) || diag(i, x, -d, 1);
+}
+function sSilt(i, x, y) {
+  const life = aux[i];
+  if (life === 0) { g[i] = WS; return; }
+  aux[i] = life - 1;
+  const b = i + W, tb = g[b];
+  if (fall()) {
+    if (tb === E) { mv(i, b); return; }
+    if (tb === A) { if (rnd() < 0.55) sw(i, b); return; }
+    const d = rnd() < 0.5 ? -1 : 1;
+    if (diag(i, x, d, 1) || diag(i, x, -d, 1)) return;
+  }
+  if (rnd() < 0.35) {
+    const d = rnd() < 0.5 ? -1 : 1, nx = x + d;
+    if (nx >= 0 && nx < W) { const j = i + d, tj = g[j]; if (tj === A) sw(i, j); else if (tj === E && rnd() < 0.3) mv(i, j); }
+  }
+}
+function hit(j, tj, v, d) {
+  const av = v < 0 ? -v : v;
+  if (tj === B) { // shove a pebble
+    if (rnd() < 0.06 * av) { const k = j + d, xk = (j % W) + d; if (xk >= 0 && xk < W && (g[k] === E || g[k] === A)) sw(j, k); }
+    return;
+  }
+  const e = ERO[tj] * av * 0.25 * SIM.ero;
+  if (e > 0 && rnd() < e) { toSilt(j); SIM.hits++; if (av >= 3) SIM.bigHits++; }
+}
+function sWater(i, x, y) {
+  const a = aux[i];
+  let v = (a & 15) - 8;
+  const b = i + W, tb = y < H - 1 ? g[b] : R;
+  if (tb === S && rnd() < 0.03) { g[b] = WS; g[i] = E; aux[i] = 0; return; }
+  if (tb === WS && y < SEABED && rnd() < 0.0025) { g[i] = E; aux[i] = 0; return; }
+  if ((tb === WS || tb === P) && y < SEABED && rnd() < 0.012 && (x === 0 || g[i - 1] !== A) && (x === W - 1 || g[i + 1] !== A) && (y === 0 || g[i - W] !== A)) { g[i] = E; aux[i] = 0; return; }
+  if (tb === E && fall()) { mv(i, b); return; }
+  if (v !== 0) {
+    const d = v > 0 ? 1 : -1, av = v * d;
+    if (rnd() < 0.011 * SIM.damp) { v -= d; aux[i] = (a & 0xF0) | (v + 8); }
+    if ((((stepId * av) & 3) < av)) {
+      const nx = x + d;
+      if (nx < 0) { aux[i] = (a & 0xF0) | 8; return; }
+      if (nx >= W) { g[i] = E; aux[i] = 0; return; }
+      const j = i + d, tj = g[j];
+      if (tj === E) { mv(i, j); return; }
+      if (tj === A) {
+        if (y > 0 && g[i - W] === E && g[i - W + d] === E && rnd() < 0.1) { mv(i, i - W + d); return; }
+        const vj = vOf(j);
+        if (vj * d < av) { setV(j, v); aux[i] = (a & 0xF0) | 8; }
+        return;
+      }
+      if (tj === M) { if (rnd() < 0.5) sw(i, j); return; }
+      hit(j, tj, v, d);
+      if (tj === K) { aux[i] = (a & 0xF0) | 8; return; }
+      if (y > 0 && g[i - W] === E) {
+        if (g[i - W + d] === E && av >= 2) { if (rnd() < 0.35) v -= d; aux[i] = (a & 0xF0) | (v + 8); mv(i, i - W + d); return; }
+        if (av >= 3 && rnd() < 0.5) {
+          v -= d; aux[i] = (a & 0xF0) | (v + 8); mv(i, i - W); SIM.splash++;
+          if (rnd() < 0.3) addP(x + .5, y - 1, -d * rnd() * .3, -0.5 - rnd() * .6, 50, null, 1, 1);
+          return;
+        }
+      }
+      const rr = rnd();
+      if (rr < 0.15) v = -((v / 2) | 0);       // bounce back
+      else if (rr < 0.45) v -= d;              // keep shoving, a bit weaker
+      aux[i] = (a & 0xF0) | (v + 8);
+      return;
+    }
+  }
+  // spread like a liquid
+  let pd = (a >> 4) & 1, d = pd ? 1 : -1;
+  for (let k = 0; k < 2; k++) {
+    const nx = x + d;
+    if (nx >= W) { if (y < (SIM.tide | 0)) { g[i] = E; aux[i] = 0; return; } }
+    else if (nx >= 0) {
+      const sd = g[i + d];
+      if (sd === E) {
+        if (y < H - 1 && g[b + d] === E && fall()) { mv(i, b + d); aux[b + d] = (aux[b + d] & 0x0F) | (pd << 4); return; }
+        let j = i + d;
+        if (nx + d >= 0 && nx + d < W && g[j + d] === E && g[b + d] !== E && rnd() < 0.6) j += d;
+        mv(i, j); aux[j] = (aux[j] & 0x0F) | (pd << 4); return;
+      }
+      if (sd === K && nx + d >= 0 && nx + d < W && g[i + 2 * d] === E && rnd() < 0.04) { mv(i, i + 2 * d); return; }
+    }
+    d = -d; pd ^= 1;
+  }
+  aux[i] = (a & 0x0F) | (pd << 4);
+}
+
+function simStep() {
+  stepId = (stepId + 1) & 65535 || 1;
+  const ltr = stepId & 1;
+  for (let y = H - 2; y >= 0; y--) {
+    const row = y * W;
+    for (let k = 0; k < W; k++) {
+      const x = ltr ? k : W - 1 - k, i = row + x, t = g[i];
+      if (t === E || t === R || t === D || stp[i] === stepId) continue;
+      switch (t) {
+        case S: sDry(i, x, y); break;
+        case WS: sWet(i, x, y); break;
+        case P: case T: sPacked(i, x, y, t); break;
+        case A: sWater(i, x, y); break;
+        case M: sSilt(i, x, y); break;
+        case SH: case K: sHeld(i, x, y); break;
+        case B: sPebble(i, x, y); break;
+      }
+    }
+  }
+  seaBoundary(); riverStep();
+  if ((stepId & 3) === 0) tideFlood();
+  stepParts();
+}
+
+// ---------- the sea ----------
+function seaBoundary() {
+  const tr = Math.max(0, SIM.tide | 0);
+  for (let y = tr; y < H; y++) for (let x = W - 2; x < W; x++) { const i = y * W + x; if (g[i] === E) { g[i] = A; aux[i] = 8; shd[i] = (rnd() * 4) | 0; } }
+  for (let y = 0; y < tr; y++) { const i = y * W + W - 1; if (g[i] === A && vOf(i) >= 0) { g[i] = E; aux[i] = 0; } }
+}
+function tideFlood() { // the sea body (water connected to the right edge) rises to the tide line and drains back above it
+  if (++visTok > 4e9) { vis.fill(0); visTok = 1; }
+  const tr = SIM.tide | 0, tok = visTok; let qh = 0, qt = 0;
+  for (let y = 0; y < H; y++) { const i = y * W + W - 1; if (g[i] === A) { vis[i] = tok; Q[qt++] = i; } }
+  while (qh < qt) {
+    const i = Q[qh++], x = i % W, y = (i / W) | 0;
+    if (y < tr && y > 0 && g[i - W] === E && (aux[i] & 15) === 8 && rnd() < 0.16) { g[i] = E; aux[i] = 0; continue; }
+    for (let k = 0; k < 4; k++) {
+      let j;
+      if (k === 0) { if (x === 0) continue; j = i - 1; } else if (k === 1) { if (x === W - 1) continue; j = i + 1; }
+      else if (k === 2) { if (y === 0) continue; j = i - W; } else { if (y === H - 1) continue; j = i + W; }
+      const t = g[j];
+      if (t === A) { if (vis[j] !== tok) { vis[j] = tok; Q[qt++] = j; } }
+      else if (t === E && j >= tr * W && rnd() < 0.5) { g[j] = A; aux[j] = 8; shd[j] = (rnd() * 4) | 0; vis[j] = tok; }
+    }
+  }
+  SIM.seaCells = qt;
+}
+function riverStep() {
+  if (!SIM.river) return;
+  SIM.riverAcc += SIM.river * SIM.riverMul;
+  while (SIM.riverAcc >= 1) {
+    SIM.riverAcc--;
+    const x = (rnd() * 3) | 0; let y = 0;
+    while (y < H && g[y * W + x] === E) y++;
+    y--;
+    if (y >= 2) { const i = y * W + x; put(i, A, (8 + 1) | 16); }
+  }
+}
+function spawnWave(h, v, len) {
+  const tr = SIM.tide | 0;
+  for (let k = 0; k < len; k++) {
+    const x = W - 1 - k, u = k / len;
+    const hh = Math.round(h * Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.15)), 0.8));
+    for (let y = Math.max(1, tr - hh); y < Math.min(H, tr + 4); y++) {
+      const i = y * W + x;
+      if (g[i] === E) put(i, A, 8 - v);
+      else if (g[i] === A) setV(i, -v);
+    }
+    if (hh > 2 && rnd() < 0.5) addP(x + .5, tr - hh - .5, -v * .2, -.3 - rnd() * .4, 40, null, 1, 1);
+  }
+}
+
+// ---------- particles (kind 0 dust, 1 drop, 2 spark, 3 grain that lands as sand, 4 steam, 5 pebble grain) ----------
+function stepParts() {
+  for (let n = parts.length - 1; n >= 0; n--) {
+    const p = parts[n];
+    p.life--;
+    if (p.kind === 1 || p.kind === 3 || p.kind === 5) p.vy += 0.035 * SIM.grav;
+    else if (p.kind === 4) { p.vy -= 0.004; p.vx *= 0.98; }
+    else if (p.kind === 0) { p.vy += 0.01 * SIM.grav; p.vx *= 0.96; }
+    const ox = p.x, oy = p.y;
+    p.x += p.vx; p.y += p.vy;
+    if (p.kind === 3 || p.kind === 5) {
+      const cx = p.x | 0, cy = p.y | 0;
+      if (cx < 0 || cx >= W || cy >= H || p.life <= 0) { parts.splice(n, 1); continue; }
+      if (cy >= 0 && g[cy * W + cx] !== E) {
+        const px = ox | 0, py = oy | 0;
+        if (px >= 0 && px < W && py >= 0 && py < H && g[py * W + px] === E) put(py * W + px, p.kind === 5 ? B : S);
+        parts.splice(n, 1); continue;
+      }
+    } else if (p.life <= 0 || p.y > H + 2 || p.x < -3 || p.x > W + 3) parts.splice(n, 1);
+  }
+}
+
+// ---------- terrain ----------
+function genBeach(bi, lv, sd) {
+  seed(sd);
+  const bc = BEACHES[bi];
+  g.fill(E); aux.fill(0); stp.fill(0);
+  for (let i = 0; i < N; i++) shd[i] = (rnd() * 4) | 0;
+  const ph = [rnd() * 6.3, rnd() * 6.3, rnd() * 6.3];
+  const base = SIM.base;
+  for (let x = 0; x < W; x++) {
+    let y = x < 22 ? 56 + x * 0.2 : x < 150 ? 60.4 + (x - 22) * 0.23 : 89.8 + (x - 150) * 0.46;
+    y += Math.sin(x * 0.06 + ph[0]) * 1.4 + Math.sin(x * 0.17 + ph[1]) * 0.6 + Math.sin(x * 0.4 + ph[2]) * 0.3;
+    base[x] = Math.round(y);
+    for (let yy = base[x]; yy < H; yy++) {
+      const i = yy * W + x;
+      if (yy >= H - 4 + Math.round(Math.sin(x * 0.3 + ph[1]))) g[i] = R;
+      else g[i] = (yy >= LOW_ROW - 2 || yy - base[x] >= 6) ? WS : S;
+    }
+  }
+  if (bc.rocks) {
+    const n = 2 + ((rnd() * 2) | 0);
+    for (let k = 0; k < n; k++) {
+      const cx = k === 0 ? 150 + rnd() * 40 : 20 + rnd() * 170, cy = base[cx | 0] + 2 + rnd() * 6, rx = 3 + rnd() * 5, ry = 2 + rnd() * 3;
+      if (cx > lv.zone[0] - 6 && cx < lv.zone[1] + 6 && k) continue;
+      for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+        if (x < 0 || x >= W || y < 0 || y >= H) continue;
+        const dx = (x - cx) / rx, dy = (y - cy) / ry;
+        if (dx * dx + dy * dy <= 1 + rnd() * 0.25) g[y * W + x] = R;
+      }
+    }
+  }
+  for (let y = LOW_ROW; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (g[i] === E) put(i, A, 8); }
+  // buried finds
+  let placed = 0, guard = 0;
+  while (placed < (lv.finds || 0) && guard++ < 400) {
+    const x = Math.round(lv.zone[0] - 12 + rnd() * (lv.zone[1] - lv.zone[0] + 40));
+    if (x < 4 || x > W - 10) continue;
+    const y = base[x] + (lv.shallow ? 1 + ((rnd() * 3) | 0) : 2 + ((rnd() * 8) | 0));
+    const i = y * W + x;
+    if (g[i] === S || g[i] === WS) { g[i] = T; placed++; }
+  }
+  // vents
+  SIM.vents = [];
+  const nv = lv.vents || 0;
+  for (let k = 0; k < nv; k++) {
+    const x = Math.round(lv.zone[0] + 10 + (k + 0.3 + rnd() * 0.4) * (lv.zone[1] - lv.zone[0] - 20) / nv);
+    SIM.vents.push({ x, t: 6 + rnd() * 8 + k * 3, warn: 0 });
+  }
+  parts.length = 0; SIM.washFinds.length = 0;
+  SIM.tide = LOW_ROW; SIM.riverAcc = 0;
+}
+function groundTop(x) { // first solid (non-air, non-water) cell from the top
+  for (let y = 0; y < H; y++) { const t = g[y * W + x]; if (t !== E && t !== A && t !== M) return y; }
+  return H;
+}
+function surfaceTop(x) { for (let y = 0; y < H; y++) if (g[y * W + x] !== E) return y; return H; }
+
+// ---------- measuring the castle ----------
+function measure(z0, z1) {
+  z0 = Math.max(0, z0 - 8); z1 = Math.min(W - 1, z1 + 8);
+  const hh = new Int16Array(W); let vol = 0, hmax = 0;
+  for (let x = z0; x <= z1; x++) {
+    const bs = SIM.base[x]; let top = -1;
+    for (let y = 0; y < bs; y++) { const t = g[y * W + x]; if (SANDY[t]) { vol++; if (top < 0) top = y; } }
+    hh[x] = top >= 0 ? bs - top : 0;
+    if (hh[x] > hmax) hmax = hh[x];
+  }
+  return { vol, height: hmax, towers: countTowers(hh, z0, z1), hh };
+}
+function countTowers(hh, x0, x1) {
+  let n = 0, x = x0;
+  while (x <= x1) {
+    const pk = hh[x];
+    if (pk >= 10 && (x === x0 || hh[x - 1] < pk)) {
+      let e = x; while (e + 1 <= x1 && hh[e + 1] === pk) e++;
+      if (e + 1 > x1 || hh[e + 1] < pk) {
+        let mL = pk, l = x - 1; while (l >= x0 && hh[l] <= pk) { if (hh[l] < mL) mL = hh[l]; l--; }
+        let mR = pk, r = e + 1; while (r <= x1 && hh[r] <= pk) { if (hh[r] < mR) mR = hh[r]; r++; }
+        let wl = x, wr = e; while (wl - 1 >= x0 && hh[wl - 1] >= pk - 5) wl--; while (wr + 1 <= x1 && hh[wr + 1] >= pk - 5) wr++;
+        if (pk - Math.max(mL, mR) >= 5 && wr - wl + 1 <= 24) n++;
+      }
+      x = e + 1; continue;
+    }
+    x++;
+  }
+  return n;
+}
+
+// ===== audio.js =====
+// ===== audio: all WebAudio, no files =====
+const AU = { ctx: null, sfxOn: true, musOn: true, out: null, sfx: null, mus: null, surfG: null, noise: null, last: {}, next: 0, step: 0, timer: 0 };
+function auInit() {
+  if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; }
+  try {
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    const c = AU.ctx = new C();
+    AU.out = c.createGain(); AU.out.gain.value = 0.8; AU.out.connect(c.destination);
+    AU.sfx = c.createGain(); AU.sfx.gain.value = AU.sfxOn ? 1 : 0; AU.sfx.connect(AU.out);
+    AU.mus = c.createGain(); AU.mus.gain.value = AU.musOn ? 0.5 : 0; AU.mus.connect(AU.out);
+    const len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    AU.noise = buf;
+    // surf ambience: looping noise, low-passed, slow swell
+    const src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520;
+    const g = AU.surfG = c.createGain(); g.gain.value = 0.0;
+    const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.11; lg.gain.value = 0.025; lfo.connect(lg); lg.connect(g.gain);
+    src.connect(lp); lp.connect(g); g.connect(AU.sfx); src.start(); lfo.start();
+    AU.timer = setInterval(musicTick, 90);
+  } catch (e) { AU.ctx = null; }
+}
+function auSet() {
+  if (!AU.ctx) return;
+  const t = AU.ctx.currentTime;
+  AU.sfx.gain.setTargetAtTime(AU.sfxOn ? 1 : 0, t, 0.05);
+  AU.mus.gain.setTargetAtTime(AU.musOn ? 0.5 : 0, t, 0.1);
+}
+function surfLevel(v) { if (AU.ctx && AU.surfG) AU.surfG.gain.setTargetAtTime(0.03 + v * 0.07, AU.ctx.currentTime, 0.5); }
+function limit(name, ms) { const n = performance.now(); if (AU.last[name] && n - AU.last[name] < ms) return false; AU.last[name] = n; return true; }
+
+function nz(dur, vol, type, f0, f1, q, when, dest) {
+  const c = AU.ctx; if (!c) return;
+  const t = (when || c.currentTime);
+  const s = c.createBufferSource(); s.buffer = AU.noise; s.playbackRate.value = 0.8 + Math.random() * 0.4;
+  const f = c.createBiquadFilter(); f.type = type; f.Q.value = q || 1;
+  f.frequency.setValueAtTime(f0, t); if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + Math.min(0.02, dur / 4)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(dest || AU.sfx);
+  s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
+}
+function tn(freq, dur, type, vol, slide, when, dest, attack) {
+  const c = AU.ctx; if (!c) return;
+  const t = (when || c.currentTime);
+  const o = c.createOscillator(); o.type = type || 'sine';
+  o.frequency.setValueAtTime(freq, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+  const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (attack || 0.008)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(dest || AU.sfx); o.start(t); o.stop(t + dur + 0.05);
+}
+const SFX = {
+  pour() { if (limit('pour', 55)) nz(0.07, 0.05, 'bandpass', 3200 + Math.random() * 1500, 0, 1.2); },
+  dig() { if (limit('dig', 90)) { nz(0.09, 0.12, 'lowpass', 1400, 300, 1); tn(110, 0.06, 'sine', 0.08, 70); } },
+  water() { if (limit('water', 80)) nz(0.12, 0.05, 'highpass', 2500, 0, 0.7); },
+  pat() { if (limit('pat', 130)) { tn(150, 0.09, 'sine', 0.22, 60); nz(0.04, 0.06, 'lowpass', 900, 0, 1); } },
+  stamp() { tn(110, 0.25, 'sine', 0.35, 40); nz(0.22, 0.2, 'lowpass', 1200, 200, 1); tn(620, 0.06, 'triangle', 0.08, 900, AU.ctx && AU.ctx.currentTime + 0.18); },
+  shell() { if (limit('shell', 60)) tn(1800 + Math.random() * 900, 0.05, 'triangle', 0.06); },
+  wood() { tn(190, 0.07, 'square', 0.08, 150); tn(140, 0.1, 'triangle', 0.12, 120, AU.ctx && AU.ctx.currentTime + 0.07); },
+  kelp() { if (limit('kelp', 110)) nz(0.1, 0.05, 'bandpass', 700, 400, 3); },
+  flag() { tn(523, 0.1, 'triangle', 0.12); tn(784, 0.16, 'triangle', 0.12, 0, AU.ctx && AU.ctx.currentTime + 0.09); nz(0.25, 0.05, 'bandpass', 2000, 800, 2); },
+  wave(sz) { nz(1.6, 0.05 + sz * 0.08, 'lowpass', 300, 1600, 0.8); },
+  crash(sz) { if (!limit('crash', 260)) return; nz(0.7, 0.08 + sz * 0.2, 'lowpass', 1500, 250, 0.7); tn(70, 0.5, 'sine', 0.06 + sz * 0.15, 38); },
+  crumble() { if (limit('crumble', 300)) nz(0.35, 0.09, 'lowpass', 420, 160, 1); },
+  splash() { if (limit('splash', 120)) nz(0.12, 0.05, 'bandpass', 2600, 1200, 1.5); },
+  squawk() {
+    if (!AU.ctx || !limit('squawk', 900)) return;
+    const c = AU.ctx, t = c.currentTime;
+    for (let k = 0; k < 2; k++) {
+      const o = c.createOscillator(); o.type = 'sawtooth';
+      const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 3;
+      const g = c.createGain(); const s = t + k * 0.2;
+      o.frequency.setValueAtTime(1150, s); o.frequency.exponentialRampToValueAtTime(700, s + 0.15);
+      g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(0.12, s + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.16);
+      o.connect(f); f.connect(g); g.connect(AU.sfx); o.start(s); o.stop(s + 0.2);
+    }
+  },
+  find() { const t = AU.ctx && AU.ctx.currentTime; [1047, 1319, 1568, 2093].forEach((f, k) => tn(f, 0.25, 'triangle', 0.09, 0, t + k * 0.07)); },
+  bell() { const t = AU.ctx && AU.ctx.currentTime; [0, 0.42].forEach(o => { tn(880, 1.6, 'sine', 0.2, 0, t + o); tn(2213, 0.7, 'sine', 0.06, 0, t + o); tn(1320, 1.1, 'triangle', 0.05, 0, t + o); }); },
+  win() { const t = AU.ctx && AU.ctx.currentTime; [[392, 0], [523, .12], [659, .24], [784, .36], [1047, .52]].forEach(([f, o], k) => tn(f, k === 4 ? .7 : .14, 'square', 0.07, 0, t + o)); [[523, .52], [659, .52]].forEach(([f, o]) => tn(f, .7, 'triangle', .07, 0, t + o)); },
+  lose() {
+    if (!AU.ctx) return; const c = AU.ctx, t = c.currentTime;
+    [[392, 0, .35], [370, .4, .35], [349, .8, .35], [330, 1.2, 1.1]].forEach(([f, o, d]) => {
+      const os = c.createOscillator(); os.type = 'sawtooth'; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+      const g = c.createGain(); os.frequency.setValueAtTime(f, t + o); if (d > 1) { os.frequency.linearRampToValueAtTime(f * 0.94, t + o + d); }
+      const vib = c.createOscillator(), vg = c.createGain(); vib.frequency.value = 6; vg.gain.value = d > 1 ? 6 : 0; vib.connect(vg); vg.connect(os.frequency);
+      g.gain.setValueAtTime(0.0001, t + o); g.gain.exponentialRampToValueAtTime(0.09, t + o + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t + o + d);
+      os.connect(lp); lp.connect(g); g.connect(AU.sfx); os.start(t + o); os.stop(t + o + d + .05); vib.start(t + o); vib.stop(t + o + d + .05);
+    });
+  },
+  click() { tn(900, 0.04, 'triangle', 0.06); },
+  vent() { nz(1.2, 0.18, 'bandpass', 300, 2400, 0.8); tn(55, 0.6, 'sine', 0.15, 35); },
+  nope() { tn(220, 0.12, 'square', 0.05, 180); },
+  star(k) { tn(660 * Math.pow(1.26, k), 0.3, 'triangle', 0.1); },
+};
+
+// ---- music: a lazy beach ukulele that loops forever ----
+const CHORDS = [[60, 64, 67], [65, 69, 72], [67, 71, 74], [57, 60, 64], [65, 69, 72], [60, 64, 67], [67, 71, 74], [60, 64, 67]];
+const PENTA = [72, 74, 76, 79, 81, 84];
+let musMode = 'calm';
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+function pluck(f, t, v, dest) {
+  const c = AU.ctx; const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
+  o.type = 'triangle'; o2.type = 'square'; o.frequency.value = f; o2.frequency.value = f * 1.002;
+  lp.type = 'lowpass'; lp.frequency.setValueAtTime(2600, t); lp.frequency.exponentialRampToValueAtTime(500, t + 0.4);
+  const g2 = c.createGain(); g2.gain.value = 0.18;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+  o.connect(g); o2.connect(g2); g2.connect(g); g.connect(lp); lp.connect(dest); o.start(t); o2.start(t); o.stop(t + 0.75); o2.stop(t + 0.75);
+}
+function musicTick() {
+  const c = AU.ctx; if (!c || !AU.musOn || document.hidden) { if (c) AU.next = c.currentTime + 0.1; return; }
+  const spb = musMode === 'tide' ? 0.17 : 0.24; // seconds per eighth note
+  if (AU.next < c.currentTime) AU.next = c.currentTime + 0.05;
+  while (AU.next < c.currentTime + 0.3) {
+    const s = AU.step++, bar = (s >> 3) % CHORDS.length, e = s & 7, ch = CHORDS[bar], t = AU.next;
+    // strum pattern: down . down up . up down up
+    if ([0, 2, 3, 5, 6, 7].includes(e)) { const v = e === 0 ? 0.06 : 0.035; ch.forEach((n, k) => pluck(mtof(n), t + k * 0.012, v, AU.mus)); }
+    if (e === 0 || e === 4) tn(mtof(ch[0] - 24), 0.35, 'sine', 0.12, 0, t, AU.mus, 0.01);
+    if (musMode === 'tide' && (e === 2 || e === 6)) nz(0.05, 0.03, 'highpass', 6000, 0, 1, t, AU.mus);
+    if ((e === 1 || e === 4 || e === 6) && Math.random() < 0.45) pluck(mtof(PENTA[(Math.random() * PENTA.length) | 0]), t, 0.05, AU.mus);
+    AU.next += spb;
+  }
+}
+
+// ===== render.js =====
+// ===== render: "Golden Hour Grit" - chunky pixel sand, warm low sun, foam and glints =====
+const cv = document.getElementById('cv'), cx = cv.getContext('2d');
+cv.width = W * SC; cv.height = H * SC;
+const simC = document.createElement('canvas'); simC.width = W; simC.height = H;
+const simX = simC.getContext('2d'), simImg = simX.createImageData(W, H), px = new Uint32Array(simImg.data.buffer);
+const skyC = document.createElement('canvas'); skyC.width = W; skyC.height = H;
+const skyX = skyC.getContext('2d');
+const RN = { pal: null, beach: 0, clouds: [], shake: 0, frame: 0, glints: [] };
+const CAM = { x: 0, y: 0, w: W, h: H };
+function setCam(x, y, w, h) { if (CAM.x === x && CAM.y === y && CAM.w === w && CAM.h === h) return; Object.assign(CAM, { x, y, w, h }); cv.width = w * SC; cv.height = h * SC; }
+
+const rgb32 = (c, k) => { k = k == null ? 1 : k; return (255 << 24) | (Math.min(255, c[2] * k) << 16) | (Math.min(255, c[1] * k) << 8) | Math.min(255, c[0] * k); };
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const css = c => 'rgb(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ')';
+
+function buildPalette(bi) {
+  const bc = BEACHES[bi], P4 = arr => arr.map(hex);
+  const pal = { lut: [], lit: [], water: [], bc };
+  const set = (t, cols, litK) => { pal.lut[t] = cols.map(c => rgb32(c)); pal.lit[t] = cols.map(c => rgb32(c, litK || 1.1)); };
+  set(S, P4(bc.dry), 1.08); set(WS, P4(bc.wet), 1.12); set(P, P4(bc.packed), 1.1); set(T, P4(bc.wet), 1.12);
+  set(R, P4(bc.rock), 1.12);
+  const sil = hex(bc.silt); set(M, [sil, mix(sil, [0, 0, 0], .08), mix(sil, [255, 255, 255], .06), mix(sil, [0, 0, 0], .14)]);
+  set(SH, P4(['#fbf3e6', '#ffd9d0', '#f4e6cc', '#e9dccb']), 1.04);
+  set(D, P4(['#9a6a44', '#8a5c38', '#a87850', '#7c5232']), 1.08);
+  set(K, P4(['#3f7a3a', '#346b30', '#4f8c45', '#2c5c2a']), 1.1);
+  set(B, P4(['#8c8f98', '#7a7d86', '#9da0a8', '#6d7078']), 1.1);
+  pal.mortar = rgb32(hex(bc.mortar));
+  const ws = hex(bc.water[0]), wm = hex(bc.water[1]), wd = hex(bc.water[2]);
+  for (let d = 0; d < 24; d++) { const t = d / 23; pal.water[d] = rgb32(t < 0.25 ? mix(ws, wm, t / 0.25) : mix(wm, wd, (t - 0.25) / 0.75)); }
+  pal.surf = rgb32(mix(ws, [255, 255, 255], 0.35));
+  pal.foam = rgb32(hex(bc.foam)); pal.foam2 = rgb32(mix(hex(bc.foam), ws, 0.45));
+  pal.sparkle = rgb32([255, 250, 220]);
+  pal.dryCss = bc.dry.slice(); pal.waterCss = css(mix(ws, [255, 255, 255], .3)); pal.foamCss = bc.foam;
+  RN.pal = pal; RN.beach = bi;
+  buildSky(bi);
+}
+
+function buildSky(bi) {
+  const bc = BEACHES[bi], ctx = skyX, hz = 66;
+  ctx.clearRect(0, 0, W, H);
+  const s0 = hex(bc.sky[0]), s1 = hex(bc.sky[1]), s2 = hex(bc.sky[2]);
+  for (let y = 0; y < hz; y++) {
+    const t = y / hz, band = Math.floor(t * 10) / 10, nb = Math.min(1, band + 0.1), f = (t * 10) % 1;
+    for (let x = 0; x < W; x++) {
+      const tt = ((x + y) % 2 === 0 && f > 0.5) ? nb : band;
+      const c = tt < 0.55 ? mix(s0, s1, tt / 0.55) : mix(s1, s2, (tt - 0.55) / 0.45);
+      ctx.fillStyle = css(c); ctx.fillRect(x, y, 1, 1);
+    }
+  }
+  const moon = bc.id === 'moon';
+  if (moon) {
+    for (let k = 0; k < 90; k++) { ctx.fillStyle = Math.random() < 0.2 ? '#fff6c8' : '#ffffff'; ctx.globalAlpha = 0.4 + Math.random() * 0.6; ctx.fillRect((Math.random() * W) | 0, (Math.random() * hz) | 0, 1, 1); }
+    ctx.globalAlpha = 1;
+    // the Earth
+    disc(ctx, 150, 24, 10, '#2f6fd0'); disc(ctx, 147, 21, 4, '#58b86a'); disc(ctx, 153, 27, 3, '#58b86a'); disc(ctx, 155, 19, 2, '#58b86a');
+    ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(143, 18, 6, 1); ctx.fillRect(150, 30, 5, 1); ctx.fillRect(152, 23, 4, 1);
+    ctx.fillStyle = 'rgba(0,0,20,.45)'; for (let y = -10; y <= 10; y++) for (let x = -10; x <= 10; x++) if (x * x + y * y <= 100 && x * 0.8 - y * 0.6 > 3) ctx.fillRect(150 + x, 24 + y, 1, 1);
+  } else {
+    const sx = bi === 3 ? 120 : 152, sy = bi === 3 ? 50 : 42, sc = hex(bc.sun);
+    for (let r = 22; r > 9; r -= 3) { ctx.fillStyle = 'rgba(' + sc.join(',') + ',' + (0.07 + (22 - r) * 0.012) + ')'; discF(ctx, sx, sy, r); }
+    disc(ctx, sx, sy, 9, bc.sun);
+    ctx.fillStyle = 'rgba(255,255,255,.5)'; discF(ctx, sx - 3, sy - 3, 3);
+  }
+  // distant scenery
+  if (bi === 0) { hillRow(ctx, 0, 80, hz, 7, bc.hills, 11); boat(ctx, 108, hz - 1); }
+  if (bi === 1) { hillRow(ctx, 0, 60, hz, 14, bc.hills, 21); lighthouse(ctx, 30, hz - 14); }
+  if (bi === 2) { hillRow(ctx, 0, 120, hz, 12, bc.hills, 5); hillRow(ctx, 0, 70, hz, 18, '#5f8a52', 13); }
+  if (bi === 3) { volcano(ctx, 46, hz, bc.hills); hillRow(ctx, 150, 200, hz, 5, '#3a2a40', 7); }
+  if (bi === 4) { hillRow(ctx, 0, 200, hz, 6, bc.hills, 9); crater(ctx, 40, hz - 3); crater(ctx, 120, hz - 2); }
+  // far sea
+  const far = hex(bc.far), farHi = hex(bc.farHi);
+  for (let y = hz; y < H; y++) { ctx.fillStyle = css(mix(farHi, far, Math.min(1, (y - hz) / 10))); ctx.fillRect(0, y, W, 1); }
+  RN.clouds = [];
+  const nc = moon ? 0 : bi === 1 ? 9 : 5;
+  for (let k = 0; k < nc; k++) RN.clouds.push({ x: Math.random() * W, y: 6 + Math.random() * 34, w: 10 + Math.random() * 18, v: 0.006 + Math.random() * 0.01 + (bi === 1 ? 0.02 : 0), dark: bi === 1 && Math.random() < 0.6 });
+}
+function disc(c, x, y, r, col) { c.fillStyle = col; discF(c, x, y, r); }
+function discF(c, x0, y0, r) { for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r - y * y)); c.fillRect(x0 - w, y0 + y, w * 2 + 1, 1); } }
+function hillRow(c, x0, x1, hz, h, col, sd) {
+  c.fillStyle = col;
+  for (let x = x0; x < x1; x++) { const k = (x - x0) / (x1 - x0); const hh = Math.max(0, h * Math.sin(Math.PI * k) * (0.8 + 0.2 * Math.sin(x * 0.2 + sd))); c.fillRect(x, hz - Math.round(hh), 1, Math.round(hh)); }
+}
+function boat(c, x, y) { c.fillStyle = '#fff6e6'; c.fillRect(x + 2, y - 6, 1, 5); c.fillRect(x + 3, y - 5, 2, 4); c.fillRect(x + 1, y - 4, 1, 3); c.fillStyle = '#7a4a3a'; c.fillRect(x, y - 1, 7, 1); }
+function lighthouse(c, x, y) { c.fillStyle = '#efe8dc'; c.fillRect(x, y, 4, 12); c.fillStyle = '#d0485a'; c.fillRect(x, y + 3, 4, 2); c.fillRect(x, y + 8, 4, 2); c.fillStyle = '#3a3a4a'; c.fillRect(x - 1, y - 2, 6, 2); c.fillStyle = '#ffe680'; c.fillRect(x + 1, y - 4, 2, 2); }
+function volcano(c, x, hz, col) {
+  c.fillStyle = col;
+  for (let k = -40; k <= 40; k++) { const h = Math.max(0, 30 - Math.abs(k) * 0.75); c.fillRect(x + k, hz - Math.round(h), 1, Math.round(h)); }
+  c.fillStyle = '#ff6a3a'; c.fillRect(x - 3, hz - 30, 7, 1); c.fillStyle = '#ffb04a'; c.fillRect(x - 1, hz - 30, 3, 1);
+  c.fillStyle = 'rgba(80,60,80,.5)'; for (let k = 0; k < 6; k++) discF(c, x + k * 3 - 2, hz - 34 - k * 4, 3 + k);
+}
+function crater(c, x, y) { c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(x, y, 9, 1); c.fillRect(x + 1, y + 1, 7, 1); c.fillStyle = 'rgba(255,255,255,.15)'; c.fillRect(x + 1, y - 1, 7, 1); }
+
+// ---- the sim layer ----
+function drawSim() {
+  const pal = RN.pal, lut = pal.lut, lit = pal.lit, wr = pal.water, fr = RN.frame;
+  for (let x = 0; x < W; x++) {
+    let depth = 0, above = E;
+    for (let y = 0; y < H; y++) {
+      const i = y * W + x, t = g[i];
+      if (t === E) { px[i] = 0; depth = 0; above = E; continue; }
+      if (t === A) {
+        const a = aux[i], v = (a & 15) - 8, av = v < 0 ? -v : v;
+        let c;
+        if (av >= 2) {
+          const d = v > 0 ? 1 : -1, xf = x + d, front = xf < 0 || xf >= W || g[i + d] === E;
+          c = (above === E || front) ? (av >= 3 || (shd[i] & 1) ? pal.foam : pal.foam2) : depth < 2 ? pal.foam2 : pal.surf;
+        }
+        else if (depth === 0) c = above === E ? (((x * 7 + (fr >> 3) + y * 3) % 41) === 0 ? pal.sparkle : pal.surf) : wr[0];
+        else c = wr[depth < 23 ? depth : 23];
+        if (av === 1 && depth < 3) c = pal.foam2;
+        px[i] = c; depth++; above = A; continue;
+      }
+      depth = 0;
+      const s = shd[i];
+      let c = (above === E) ? lit[t][s] : lut[t][s];
+      if (t === P) { if (y % 4 === 0 || (x + ((y >> 2) & 1) * 3) % 6 === 0) c = pal.mortar; else if (above === E) c = lit[t][s]; }
+      else if (t === T && ((((fr >> 2) + x * 13 + y * 7) % 70) === 0)) c = pal.sparkle;
+      else if (t === D && (y + (x >> 2)) % 3 === 0) c = lut[t][3];
+      else if (t === K && (x + y + (fr >> 4)) % 4 === 0) c = lut[t][2];
+      px[i] = c; above = t;
+    }
+  }
+  simX.putImageData(simImg, 0, 0);
+}
+
+function drawSprite(ctx, rows, cols, x, y, sc, flip) {
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r];
+    for (let c = 0; c < row.length; c++) {
+      const ch = row[c]; if (ch === '.' || ch === ' ') continue;
+      const col = cols[ch]; if (!col) continue;
+      ctx.fillStyle = col;
+      ctx.fillRect(x + (flip ? row.length - 1 - c : c) * sc, y + r * sc, sc, sc);
+    }
+  }
+}
+function findCols(f) { return { o: '#3b2a20', 1: f.c[0], 2: f.c[1], 3: f.c[2] }; }
+function findIcon(f, size, locked) {
+  const cvs = document.createElement('canvas'); cvs.width = cvs.height = 12; const c = cvs.getContext('2d');
+  const cols = locked ? { o: '#7a6a58', 1: '#cbb89a', 2: '#cbb89a', 3: '#cbb89a' } : findCols(f);
+  drawSprite(c, SHAPES[f.shape], cols, 0, 0, 1);
+  cvs.style.width = cvs.style.height = (size || 48) + 'px'; cvs.className = 'pix';
+  return cvs;
+}
+
+// ---- flag pennants ----
+const FLAG_ART = {
+  red: (u, v) => v === 0 && u > 0 ? '#ff7a82' : '#e8505b',
+  stripe: (u, v) => v % 2 ? '#ffffff' : '#e8505b',
+  crab: (u, v) => (u >= 2 && u <= 4 && v >= 1 && v <= 3) ? (v === 1 && (u === 2 || u === 4) ? '#2b2333' : '#d23a2e') : '#ffb04a',
+  tokey: (u, v) => (v === 1 && (u === 2 || u === 4)) || (v === 3 && u >= 2 && u <= 4) ? '#2b2333' : (v === 2 && (u === 1 || u === 5) ? '#ff8fb1' : '#ffd23a'),
+  nogull: (u, v) => u === v + 1 ? '#e8505b' : (u === 3 && v === 1 ? '#8b95a6' : '#ffffff'),
+  wave: (u, v) => (v === 2 && u % 3 !== 2) || (v === 1 && u % 3 === 2) ? '#ffffff' : '#2f7fd0',
+  gold: (u, v) => (u === 3 && v <= 2) || (v === 3 && u >= 2 && u <= 4) ? '#8a5a28' : (v === 0 ? '#fff0a0' : '#ffd23a'),
+};
+function drawFlag(ctx, X, Y, design, t, s) { // X,Y = pixel position of the pole base
+  s = s || SC;
+  ctx.fillStyle = '#6b4a2b'; ctx.fillRect(X, Y - 11 * s, s, 11 * s);
+  ctx.fillStyle = '#ffd23a'; ctx.fillRect(X - (s >> 2), Y - 12 * s, s + (s >> 1), s);
+  const art = FLAG_ART[design] || FLAG_ART.red;
+  for (let u = 0; u < 7; u++) {
+    const wave = Math.round(Math.sin(t * 6 + u * 0.9) * 0.6 * (u / 6));
+    const hgt = 5 - Math.floor(u / 3);
+    for (let v = 0; v < hgt; v++) {
+      const vv = Math.round(v * 5 / hgt);
+      ctx.fillStyle = art(u, Math.min(4, vv) - (vv > 3 ? 1 : 0));
+      ctx.fillRect(X + (u + 1) * s, Y - 11 * s + (v + wave + Math.floor(u / 3) * 0.5) * s, s, s);
+    }
+  }
+}
+function flagIcon(design, size) {
+  const c = document.createElement('canvas'); c.width = 12; c.height = 14; const x = c.getContext('2d');
+  drawFlag(x, 2, 13, design, 0.3, 1); c.style.width = (size || 36) + 'px'; c.style.height = ((size || 36) * 14 / 12) + 'px'; c.className = 'pix';
+  return c;
+}
+
+// ---- main draw ----
+function render(G) {
+  RN.frame++;
+  const ctx = cx;
+  ctx.imageSmoothingEnabled = false;
+  ctx.save();
+  ctx.translate(-CAM.x * SC, -CAM.y * SC);
+  if (RN.shake > 0.2) { ctx.translate((Math.random() - .5) * RN.shake * 2, (Math.random() - .5) * RN.shake * 2); RN.shake *= 0.88; } else RN.shake = 0;
+  ctx.drawImage(skyC, 0, 0, W * SC, H * SC);
+  // drifting clouds
+  for (const c of RN.clouds) {
+    c.x -= c.v; if (c.x < -c.w - 5) c.x = W + 5;
+    ctx.fillStyle = c.dark ? 'rgba(90,100,120,.55)' : 'rgba(255,250,240,.75)';
+    const X = Math.round(c.x), Y = Math.round(c.y), w = Math.round(c.w);
+    ctx.fillRect(X * SC, Y * SC, w * SC, 2 * SC); ctx.fillRect((X + 3) * SC, (Y - 1) * SC, (w - 7) * SC, SC); ctx.fillRect((X + 5) * SC, (Y - 2) * SC, Math.max(2, w - 13) * SC, SC);
+  }
+  // far sea glints
+  ctx.fillStyle = 'rgba(255,255,240,.7)';
+  for (let k = 0; k < 7; k++) { const gx = (RN.frame * 0.3 + k * 37) % W, gy = 67 + ((k * 5) % 9); if (((RN.frame >> 4) + k) % 3) ctx.fillRect(Math.round(gx) * SC, gy * SC, 2 * SC, SC); }
+  if (G.drawUnder) G.drawUnder(ctx);
+  drawSim();
+  ctx.drawImage(simC, 0, 0, W * SC, H * SC);
+  if (G.drawOver) G.drawOver(ctx);
+  // particles
+  const dry = RN.pal.dryCss;
+  for (const p of parts) {
+    let col = p.col;
+    if (!col) col = p.kind === 1 ? RN.pal.waterCss : p.kind === 5 ? '#8c8f98' : dry[(p.x * 7 | 0) & 3];
+    const a = p.kind === 0 || p.kind === 4 || p.kind === 2 ? Math.max(0, p.life / p.max) : 1;
+    ctx.globalAlpha = p.kind === 4 ? a * 0.6 : a;
+    ctx.fillStyle = col;
+    const sz = p.kind === 4 ? (1 + (1 - a) * 2.5) * SC : p.kind === 2 ? (p.life % 8 < 4 ? SC : SC * 0.6) : SC * (p.size || 1);
+    ctx.fillRect(p.x * SC - sz / 2, p.y * SC - sz / 2, sz, sz);
+  }
+  ctx.globalAlpha = 1;
+  if (G.drawTop) G.drawTop(ctx);
+  ctx.restore();
+}
+
+// ===== game.js =====
+// ===== game: flow, tools, screens, title =====
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+const pick = a => a[(Math.random() * a.length) | 0];
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+// ---------- save ----------
+function loadSave() {
+  const d = { stars: {}, best: {}, finds: {}, flag: 'red', inf: { best: 0, tides: 0 }, sfx: 1, mus: 1, brush: 1 };
+  try { return Object.assign(d, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { return d; }
+}
+let SV = loadSave();
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SV)); } catch (e) { } }
+AU.sfxOn = !!SV.sfx; AU.musOn = !!SV.mus;
+const totalStars = () => Object.values(SV.stars).reduce((a, b) => a + b, 0);
+const findsCount = () => FINDS.filter(f => SV.finds[f.id]).length;
+function unlocked(b, l) { if (b === 0 && l === 0) return true; const pb = l === 0 ? b - 1 : b, pl = l === 0 ? 4 : l - 1; return (SV.stars[lvKey(pb, pl)] || 0) > 0; }
+function highestUnlocked() { let h = 0; for (let b = 0; b < 5; b++) for (let l = 0; l < 5; l++) if (unlocked(b, l)) h = b * 5 + l; return h; }
+
+// ---------- state ----------
+const G = {
+  mode: 'title', phase: 'title', bi: 0, li: 0, lv: null, inf: false, infN: 0, infScore: 0,
+  sand: 0, res: { shell: 0, wood: 0, kelp: 0, pebble: 0 }, tools: [], tool: 'pour', brush: SV.brush == null ? 1 : SV.brush,
+  flag: null, undo: [], ptr: { down: false, x: 0, y: 0, lx: 0, ly: 0, over: false }, woodStart: null,
+  tides: [], tideIdx: 0, tideT: 0, waveIdx: 0, speed: 1, paused: false, time: 0, lapT: 4,
+  washed: [], found: [], dug: 0, stampAnim: null, lastVol: 0, volCheckT: 0, idleT: 0, endT: 0, liveM: null,
+  gull: { x: -30, y: 22, vx: 0.3, f: 0, wait: 2, state: 'away', perch: false },
+  pipJump: 0, lostWhy: '',
+};
+const BRUSH_R = [2.2, 3.6, 5.6], BRUSH_N = ['S', 'M', 'L'];
+
+// ---------- talk ----------
+const TALK = { q: [], cur: null, until: 0 };
+function say(who, text, urgent) {
+  if (!text) return;
+  if (urgent) {
+    TALK.q = TALK.q.filter(x => x.intro);
+    TALK.q.unshift({ who, text, intro: false });
+    if (TALK.cur) TALK.until = Math.min(TALK.until, performance.now() + 500);
+  } else {
+    if (TALK.q.length >= 2) return;
+    TALK.q.push({ who, text, intro: false });
+  }
+  if (who === 'g' && G.mode === 'play') { SFX.squawk(); gullVisit(); }
+}
+function sayLines(lines) { lines.forEach(([w, t]) => TALK.q.push({ who: w, text: t, intro: true })); }
+function sayPool(who, key, urgent) { say(who, pick(LINES[key]), urgent); }
+function talkTick(now) {
+  if (TALK.cur && now < TALK.until) return;
+  const gb = $('#gb'), pb = $('#pb');
+  if (TALK.cur) { (TALK.cur.who === 'g' ? gb : pb).classList.remove('on'); TALK.cur = null; TALK.until = now + 250; return; }
+  const n = TALK.q.shift(); if (!n) return;
+  TALK.cur = n; TALK.until = now + 1800 + n.text.length * 48;
+  const b = n.who === 'g' ? gb : pb;
+  b.querySelector('.tx').textContent = n.text; b.classList.add('on');
+}
+function talkClear() { TALK.q = []; TALK.cur = null; $('#gb').classList.remove('on'); $('#pb').classList.remove('on'); }
+
+// ---------- banners and toasts ----------
+let bannerT = 0;
+function banner(txt, sub, cls) {
+  const b = $('#banner'); b.className = 'banner on ' + (cls || ''); b.innerHTML = txt + (sub ? '<small>' + sub + '</small>' : '');
+  clearTimeout(bannerT); bannerT = setTimeout(() => b.classList.remove('on'), 2300);
+}
+function toastFind(f, isNew) {
+  const t = el('div', 'toast'); t.appendChild(findIcon(f, 40));
+  t.appendChild(el('div', '', '<small>' + (isNew ? 'NEW FIND!' : 'Found another') + '</small><b>' + f.n + '</b><i style="color:' + RARITY_COL[f.r] + '">' + RARITY[f.r] + '</i>'));
+  $('#toasts').appendChild(t); setTimeout(() => t.classList.add('out'), 2600); setTimeout(() => t.remove(), 3200);
+}
+
+// ---------- tides ----------
+function makeTide(sp) {
+  const n = sp.w, dur = 12 + n * 5.5, waves = [];
+  for (let k = 0; k < n; k++) {
+    const t = dur * (0.16 + 0.62 * (n > 1 ? k / (n - 1) : 0.5)), bell = Math.sin(Math.PI * t / dur);
+    waves.push({ t, h: 1.6 * sp.wh * (0.6 + 0.4 * bell) * (0.9 + Math.random() * 0.2), v: k === 0 ? Math.max(2, sp.wv - 1) : sp.wv, len: 22 + sp.wh * 2.4, rogue: false });
+  }
+  if (sp.rogue) { const k = Math.min(n - 1, Math.round(n * 0.55)); Object.assign(waves[k], { h: sp.wh * 2.6, v: 4, len: 48, rogue: true }); }
+  return { dur, pk: sp.pk, waves, n };
+}
+const tideCurve = u => (u <= 0 || u >= 1) ? 0 : Math.pow(Math.sin(Math.PI * u), 0.7);
+function infSpec(n) { return { w: Math.min(8, 3 + Math.floor(n / 2)), pk: Math.min(30, 9 + n * 2), wh: Math.min(13, 4.5 + n * 0.7), wv: n < 2 ? 3 : 4, rogue: n % 4 === 3 }; }
+const peakRow = () => LOW_ROW - (G.inf ? G.tides[G.tideIdx].pk : Math.max(...G.tides.map(t => t.pk)));
+const curPeakRow = () => LOW_ROW - G.tides[Math.min(G.tideIdx, G.tides.length - 1)].pk;
+
+// ---------- level start ----------
+function applyBeach(bi, lv) {
+  const bc = BEACHES[bi];
+  SIM.grav = bc.grav; SIM.wind = lv.wind != null ? lv.wind : bc.wind; SIM.dryRate = (1 / 5000) * bc.dryK * (lv.dryMul || 1);
+  SIM.ero = 1; SIM.damp = bc.grav < 1 ? 0.6 : 1; SIM.river = bc.river ? (lv.river || 0.3) : 0; SIM.riverMul = 0.12;
+  SIM.zone = lv.zone;
+}
+function startLevel(b, l) {
+  const lv = LEVELS[b][l];
+  G.inf = false; G.bi = b; G.li = l; G.lv = lv;
+  applyBeach(b, lv);
+  genBeach(b, lv, b * 131 + l * 17 + 5);
+  buildPalette(b);
+  G.sand = lv.sand; G.res = { shell: lv.res.shell || 0, wood: lv.res.wood || 0, kelp: lv.res.kelp || 0, pebble: lv.res.pebble || 0 };
+  const gi = b * 5 + l;
+  G.tools = TOOL_ORDER.filter(t => TOOLS[t].unlock <= gi);
+  G.tides = lv.tides.map(makeTide);
+  beginPlay();
+  sayLines(lv.intro);
+}
+function startInfinite(b) {
+  const lv = { n: 'Infinite Tides', zone: [66, 140], finds: 5, sand: 460, res: {} };
+  G.inf = true; G.bi = b; G.li = -1; G.lv = lv; G.infN = 0; G.infScore = 0;
+  applyBeach(b, lv); if (b === 2) SIM.river = 0.35;
+  genBeach(b, lv, (Math.random() * 1e6) | 0);
+  buildPalette(b);
+  const hi = Math.max(highestUnlocked(), b * 5);
+  G.tools = TOOL_ORDER.filter(t => TOOLS[t].unlock <= hi);
+  G.sand = lv.sand;
+  G.res = { shell: G.tools.includes('shell') ? 60 : 0, wood: G.tools.includes('wood') ? 4 : 0, kelp: G.tools.includes('kelp') ? 90 : 0, pebble: G.tools.includes('pebble') ? 160 : 0 };
+  G.tides = [makeTide(infSpec(0))];
+  beginPlay();
+  sayLines([['g', 'Infinite Tides. The sea never gets bored. Do you?'], ['p', 'Every tide is higher than the last. I build between them. Forever.'], ['g', 'Forever is a long time for a seven-year-old.']]);
+}
+function beginPlay() {
+  G.mode = 'play'; G.phase = 'build'; G.tideIdx = 0; G.tideT = 0; G.waveIdx = 0; G.speed = 1; G.paused = false;
+  G.flag = null; G.undo = []; G.washed = []; G.found = []; G.dug = 0; G.stampAnim = null; G.endT = 0; G.idleT = 0; G.lapT = 3;
+  G.gull.state = 'away'; G.gull.wait = 3; G.gull.perch = false; G.pipJump = 0; G.lostWhy = '';
+  if (!G.tools.includes(G.tool)) G.tool = 'pour';
+  musMode = 'calm';
+  document.body.classList.remove('onTitle');
+  showScreen(null);
+  talkClear();
+  buildToolbar(); fit();
+  $('#lvName').innerHTML = G.inf ? '<small>' + BEACHES[G.bi].name + '</small>Infinite Tides' : '<small>' + BEACHES[G.bi].name + ' · ' + (G.li + 1) + '/5</small>' + G.lv.n;
+  G.liveM = measure(G.lv.zone[0], G.lv.zone[1]);
+  hud(true);
+  surfLevel(0.2);
+}
+
+// ---------- the tide ----------
+function ringTide() {
+  auInit();
+  if (G.phase !== 'build') return;
+  if (!G.flag) { selectTool('flag'); say('g', 'No flag, no castle. Plant your flag first, Chief.', true); SFX.nope(); flashTool('flag'); return; }
+  G.phase = 'tide'; G.tideT = 0; G.waveIdx = 0; G.undo = [];
+  if (G.tool === 'flag') selectTool(G.tools.includes('pat') ? 'pat' : 'pour');
+  SFX.bell(); musMode = 'tide';
+  const tn = G.tides.length > 1 || G.inf ? 'TIDE ' + (G.tideIdx + 1) + (G.inf ? '' : ' OF ' + G.tides.length) : 'HERE COMES THE TIDE';
+  banner(tn, G.tides[G.tideIdx].n + ' waves', 'blue');
+  sayPool('p', 'pTide', true); setTimeout(() => sayPool('g', 'gTide'), 2600);
+  G.volCheckT = 0; G.lastVol = measure(G.lv.zone[0], G.lv.zone[1]).vol;
+  hud(true);
+}
+function tideUpdate(dt) {
+  const tp = G.tides[G.tideIdx];
+  G.tideT += dt;
+  const u = G.tideT / tp.dur, bell = tideCurve(u);
+  SIM.tide = LOW_ROW - tp.pk * bell;
+  SIM.riverMul = 0.5 + 1.5 * bell;
+  while (G.waveIdx < tp.waves.length && G.tideT >= tp.waves[G.waveIdx].t) {
+    const w = tp.waves[G.waveIdx++];
+    spawnWave(Math.round(w.h), w.v, Math.round(w.len));
+    SFX.wave(w.h / 10);
+    if (w.rogue) { banner('ROGUE WAVE!', 'hold on to something', 'red'); sayPool('g', 'gRogue', true); RN.shake = 6; }
+    if (Math.random() < 0.3) G.washPending = (G.washPending || 0) + 1;
+  }
+  if (G.tideT >= tp.dur + 4) endTide();
+}
+function endTide() {
+  if (G.phase !== 'tide') return;
+  SIM.tide = LOW_ROW; SIM.riverMul = 0.12;
+  const last = !G.inf && G.tideIdx >= G.tides.length - 1;
+  if (G.inf) {
+    G.infN++;
+    const m = measure(G.lv.zone[0], G.lv.zone[1]);
+    const pts = 200 * G.infN + Math.round(m.vol / 2) + m.height * 6 + m.towers * 60;
+    G.infScore += pts;
+    G.tides.push(makeTide(infSpec(G.infN))); G.tideIdx++;
+    G.sand += 160 + G.infN * 10;
+    if (G.tools.includes('shell')) G.res.shell += 20; if (G.tools.includes('wood')) G.res.wood += 1;
+    if (G.tools.includes('kelp')) G.res.kelp += 30; if (G.tools.includes('pebble')) G.res.pebble += 50;
+    G.phase = 'build'; musMode = 'calm';
+    banner('TIDE ' + G.infN + ' SURVIVED', '+' + pts + ' points · +' + (160 + G.infN * 10) + ' sand', 'gold');
+    SFX.win(); sayPool('g', 'gRepair');
+    if (G.infScore > (SV.inf.best || 0)) { SV.inf.best = G.infScore; } SV.inf.tides = Math.max(SV.inf.tides || 0, G.infN); save();
+    hud(true); return;
+  }
+  if (last) { finishLevel(true); return; }
+  G.tideIdx++; G.phase = 'build'; musMode = 'calm';
+  const bonus = Math.round(G.lv.sand * 0.4);
+  G.sand += bonus;
+  for (const k in G.res) G.res[k] += Math.round((G.lv.res[k] || 0) * 0.3);
+  banner('TIDE ' + G.tideIdx + ' SURVIVED', 'repair time · +' + bonus + ' sand', 'gold');
+  SFX.win(); sayPool('g', 'gRepair');
+  hud(true);
+}
+function lose(why) {
+  if (G.phase === 'lost' || G.phase === 'won') return;
+  G.phase = 'lost'; G.lostWhy = why || 'The water reached your flag.';
+  musMode = 'calm';
+  SFX.lose(); RN.shake = 5;
+  banner('FLAG DOWN!', G.lostWhy, 'red');
+  sayPool('g', 'gLose', true); setTimeout(() => sayPool('p', 'pLose'), 2000);
+  G.endT = 3.2;
+  if (G.inf) { if (G.infScore > (SV.inf.best || 0)) SV.inf.best = G.infScore; save(); }
+}
+function finishLevel(won) {
+  G.phase = 'won'; G.endT = 2.4;
+  SFX.win(); G.pipJump = 3;
+  banner('CASTLE SURVIVED!', 'the sea retreats, grumbling', 'gold');
+  sayPool('p', 'pWin', true); setTimeout(() => sayPool('g', 'gWin'), 1600);
+  G.gull.perch = true; gullVisit();
+}
+
+// ---------- results ----------
+function evalGoals() {
+  const lv = G.lv, m = measure(lv.zone[0], lv.zone[1]);
+  const clear = G.flag ? peakRow() - G.flag.y : -99;
+  const vals = { height: m.height, vol: m.vol, towers: m.towers, find: G.dug, clear, spare: G.sand };
+  const res = (lv.goals || []).map(([k, v]) => ({ k, v, val: vals[k], ok: vals[k] >= v }));
+  return { m, clear, res };
+}
+function showResults() {
+  const won = G.phase === 'won';
+  const box = $('#resBody'); box.innerHTML = '';
+  if (G.inf) {
+    $('#resTitle').textContent = 'The sea wins. Eventually.';
+    $('#resSub').textContent = BEACHES[G.bi].name + ' · Infinite Tides';
+    box.appendChild(el('div', 'stats', '<div><b>' + G.infN + '</b>tides survived</div><div><b>' + G.infScore + '</b>score</div><div><b>' + (SV.inf.best || 0) + '</b>best score</div>'));
+    if (G.infScore >= (SV.inf.best || 0) && G.infScore > 0) box.appendChild(el('div', 'newbest', 'New best score!'));
+  } else {
+    const e = evalGoals();
+    let stars = 0;
+    if (won) { stars = 1 + e.res.filter(r => r.ok).length; }
+    const key = lvKey(G.bi, G.li);
+    const score = won ? e.m.vol + e.m.height * 12 + e.m.towers * 120 + Math.max(0, e.clear) * 15 + G.found.length * 100 + Math.max(0, G.sand) : 0;
+    const oldStars = SV.stars[key] || 0, oldBest = SV.best[key] || 0;
+    if (won) { SV.stars[key] = Math.max(oldStars, stars); SV.best[key] = Math.max(oldBest, score); save(); }
+    $('#resTitle').textContent = won ? 'Castle survived!' : 'Flag down!';
+    $('#resSub').textContent = won ? BEACHES[G.bi].name + ' · ' + G.lv.n : G.lostWhy;
+    const sr = el('div', 'bigstars');
+    for (let k = 0; k < 3; k++) { const s = el('i', k < stars ? 'got' : ''); s.style.animationDelay = (0.25 + k * 0.3) + 's'; sr.appendChild(s); if (k < stars) setTimeout(() => SFX.star(k), 250 + k * 300); }
+    box.appendChild(sr);
+    const gl = el('div', 'goallist');
+    gl.appendChild(el('div', won ? 'ok' : 'no', (won ? '&#10003; ' : '&#10007; ') + 'Keep the flag dry'));
+    e.res.forEach(r => {
+      const val = r.k === 'find' ? (r.val ? 'found' : 'none') : r.k === 'clear' ? (G.flag ? r.val + ' cm' : '-') : r.val + (r.k === 'height' ? ' cm' : r.k === 'vol' ? ' cm²' : '');
+      gl.appendChild(el('div', won && r.ok ? 'ok' : 'no', (won && r.ok ? '&#10003; ' : '&#10007; ') + GOAL_TXT[r.k](r.v) + ' <em>(' + val + ')</em>'));
+    });
+    box.appendChild(gl);
+    if (won) box.appendChild(el('div', 'stats', '<div><b>' + e.m.height + '</b>cm tall</div><div><b>' + e.m.vol + '</b>cm² castle</div><div><b>' + e.m.towers + '</b>towers</div><div><b>' + score + '</b>score' + (score > oldBest && oldBest ? ' <small>best!</small>' : '') + '</div>'));
+  }
+  if (G.found.length) {
+    const fr = el('div', 'resfinds', '<small>Finds this time</small>');
+    G.found.forEach(id => fr.appendChild(findIcon(FIND_BY[id], 36)));
+    box.appendChild(fr);
+  }
+  const btns = $('#resBtns'); btns.innerHTML = '';
+  const add = (t, cls, fn) => { const b = el('button', 'btn ' + cls, t); b.onclick = () => { SFX.click(); fn(); }; btns.appendChild(b); };
+  if (G.inf) { add('Beaches', '', () => openMap()); add('Again', 'go', () => startInfinite(G.bi)); }
+  else {
+    add('Beaches', '', () => openMap());
+    add('Retry', won ? '' : 'go', () => startLevel(G.bi, G.li));
+    const nb = G.li < 4 ? G.bi : G.bi + 1, nl = G.li < 4 ? G.li + 1 : 0;
+    if (won && nb < 5) add('Next level', 'go', () => openBrief(nb, nl));
+    if (won && nb >= 5) add('The End?', 'go', () => openMap());
+  }
+  showScreen('results');
+}
+
+// ---------- step ----------
+function step() {
+  const dt = 1 / 60;
+  G.time += dt;
+  if (G.phase === 'tide') tideUpdate(dt);
+  else if (G.phase === 'build' || G.phase === 'won' || G.phase === 'lost') {
+    SIM.tide += (LOW_ROW - SIM.tide) * 0.02;
+    G.lapT -= dt;
+    if (G.lapT <= 0) { G.lapT = 4 + Math.random() * 4; spawnWave(2 + ((Math.random() * 2) | 0), 2, 16); if (G.phase === 'build' && Math.random() < 0.14) G.washPending = (G.washPending || 0) + 1; }
+  }
+  simStep();
+  flagStep();
+  ventStep(dt);
+}
+function flagStep() {
+  const f = G.flag; if (!f || G.phase === 'lost') return;
+  if (f.y >= H - 2) { flagDunk('Your flag fell off the world.'); return; }
+  const i = f.y * W + f.x, t = g[i];
+  let wc = 0;
+  for (let yy = f.y - 2; yy <= f.y; yy++) for (let xx = f.x - 2; xx <= f.x + 2; xx++) { if (xx < 0 || xx >= W || yy < 0) continue; const tt = g[yy * W + xx]; if (tt === A || tt === M) wc++; }
+  if ((t === A || t === M) && wc >= 3) { f.wet++; if (f.wet > 8) flagDunk('The water reached your flag.'); return; }
+  f.wet = Math.max(0, f.wet - 1);
+  if (t !== E && t !== A && t !== M) { if (f.y > 1) f.y--; return; }
+  const tb = g[i + W];
+  if (tb === E || tb === A || tb === M) { if (++f.fall >= 2) { f.y++; f.fall = 0; f.dropped = (f.dropped || 0) + 1; } } else f.fall = 0;
+}
+function flagDunk(why) {
+  if (G.phase === 'build') { // before the tide: just knock it over, no harm done
+    G.flag = null; SFX.splash(); say('g', 'Your flag fell in. Plant it somewhere drier, Admiral.', true); hud(true); return;
+  }
+  if (G.phase === 'won') return;
+  lose(why);
+}
+
+// ---------- vents ----------
+function ventStep(dt) {
+  if (!SIM.vents.length || G.mode !== 'play') return;
+  for (const v of SIM.vents) {
+    const top = groundTop(v.x);
+    if (Math.random() < (v.t < 2.5 ? 0.25 : 0.03)) addP(v.x + .5 + (Math.random() - .5) * 2, top - .5, (Math.random() - .5) * .05, -0.05 - Math.random() * .05, 90, 'rgba(240,235,235,1)', 4);
+    v.t -= dt;
+    if (v.t < 2.5 && !v.warn) { v.warn = 1; if (Math.random() < 0.5) sayPool('g', 'gVent'); }
+    if (v.t <= 0) { erupt(v); v.t = 10 + Math.random() * 8; v.warn = 0; }
+  }
+}
+function erupt(v) {
+  const top = groundTop(v.x); let n = 0;
+  for (let y = top; y < Math.min(H - 7, SIM.base[v.x] + 3) && n < 70; y++) for (let dx = -2; dx <= 2; dx++) {
+    const x = v.x + dx; if (x < 0 || x >= W) continue; const i = y * W + x, t = g[i];
+    if (t === S || t === WS || t === P || t === M || t === B) {
+      g[i] = E; aux[i] = 0; n++;
+      addP(x + .5, y, (Math.random() - .5) * 1.1 + dx * 0.12, -1.1 - Math.random() * 1.2, 300, null, t === B ? 5 : 3);
+    }
+  }
+  for (let k = 0; k < 30; k++) addP(v.x + .5 + (Math.random() - .5) * 3, top - 1, (Math.random() - .5) * .3, -.3 - Math.random() * .5, 120, 'rgba(250,245,245,1)', 4);
+  for (let y = top - 10; y < top + 8; y++) for (let x = v.x - 10; x <= v.x + 10; x++) { if (x < 0 || x >= W || y < 0 || y >= H) continue; const i = y * W + x; if (g[i] === WS && Math.random() < 0.6) g[i] = S; }
+  SFX.vent(); RN.shake = Math.max(RN.shake, 5);
+}
+
+// ---------- finds ----------
+function rollFind(bi) {
+  const pool = FINDS.filter(f => f.b === bi || f.b === -1);
+  let tot = 0; const w = pool.map(f => { const x = RARITY_W[f.r] * (SV.finds[f.id] ? 0.45 : 1.5); tot += x; return x; });
+  let r = Math.random() * tot;
+  for (let k = 0; k < pool.length; k++) { r -= w[k]; if (r <= 0) return pool[k]; }
+  return pool[0];
+}
+function collectFind(f, x, y) {
+  const isNew = !SV.finds[f.id];
+  SV.finds[f.id] = (SV.finds[f.id] || 0) + 1; save();
+  G.found.push(f.id); G.dug++;
+  toastFind(f, isNew); SFX.find();
+  for (let k = 0; k < 16; k++) addP(x + .5, y + .5, (Math.random() - .5) * .8, -Math.random() * .8, 40, '#fff6b0', 2);
+  if (Math.random() < 0.5) sayPool('p', 'pFind'); else sayPool('g', 'gFind');
+}
+function spawnWashed(x, y) {
+  if (G.washed.length >= 4) return;
+  G.washed.push({ x, y, f: rollFind(G.bi), t: 0, wetT: 0, bob: Math.random() * 6 });
+}
+function washedTick() {
+  while (SIM.washFinds.length) { const i = SIM.washFinds.pop(); spawnWashed(i % W, ((i / W) | 0)); }
+  if (G.washPending && G.mode === 'play') {
+    G.washPending--;
+    let shore = -1;
+    for (let x = G.lv.zone[0]; x < W - 4; x++) { const t = surfaceTop(x); if (t < H && g[t * W + x] === A) { shore = x; break; } }
+    if (shore > 0) { const x = clamp(shore - 2 - ((Math.random() * 8) | 0), 4, W - 10); spawnWashed(x, groundTop(x) - 1); }
+  }
+  for (let n = G.washed.length - 1; n >= 0; n--) {
+    const w = G.washed[n]; w.t++;
+    if (w.y < H - 2) {
+      const i = w.y * W + w.x;
+      if (g[i] !== E && g[i] !== A && g[i] !== M) { if (w.y > 2) w.y--; }
+      else if (w.t % 3 === 0) { const b = g[i + W]; if (b === E || b === A || b === M) w.y++; }
+      w.wetT = g[i] === A ? w.wetT + 1 : 0;
+    }
+    if (w.wetT > 420 || w.t > 60 * 50 || w.y >= H - 2) { G.washed.splice(n, 1); continue; }
+    if (w.t % 20 === 0) addP(w.x + Math.random() * 1.5, w.y - Math.random() * 2, 0, -0.03, 30, '#fff6b0', 2);
+  }
+}
+
+// ---------- tools ----------
+function inBuild(x, y) { return x >= 0 && x < W - 7 && y >= 2 && y < H - 7; }
+function forCircle(cx0, cy0, r, fn) {
+  const r2 = r * r;
+  for (let y = Math.floor(cy0 - r); y <= cy0 + r; y++) for (let x = Math.floor(cx0 - r); x <= cx0 + r; x++) {
+    const dx = x + .5 - cx0, dy = y + .5 - cy0; if (dx * dx + dy * dy > r2) continue;
+    if (!inBuild(x, y)) continue;
+    if (fn(y * W + x, x, y) === false) return;
+  }
+}
+function canUseTools() { return G.mode === 'play' && (G.phase === 'build' || G.phase === 'tide') && !G.paused; }
+function snapshot() {
+  if (G.phase !== 'build') return;
+  G.undo.push({ g: g.slice(), aux: aux.slice(), shd: shd.slice(), sand: G.sand, res: Object.assign({}, G.res), flag: G.flag ? Object.assign({}, G.flag) : null, dug: G.dug, found: G.found.slice() });
+  if (G.undo.length > 15) G.undo.shift();
+}
+function undo() {
+  const s = G.undo.pop(); if (!s || G.phase !== 'build') { SFX.nope(); return; }
+  g.set(s.g); aux.set(s.aux); shd.set(s.shd); G.sand = s.sand; G.res = s.res; G.flag = s.flag;
+  parts.length = 0; SFX.click(); hud(true);
+}
+let lastNoMsg = 0;
+function noMsg(key) { const n = performance.now(); if (n - lastNoMsg > 4000) { lastNoMsg = n; sayPool('g', key); } SFX.nope(); }
+function applyTool(fx, fy, first) {
+  const t = G.tool, r = BRUSH_R[G.brush], cx0 = fx, cy0 = fy;
+  if (t === 'dig') {
+    const cap = [5, 10, 18][G.brush]; let n = 0;
+    forCircle(cx0, cy0, r, (i, x, y) => {
+      const tt = g[i]; if (!DIGGABLE[tt]) return;
+      if (tt === T) { collectFind(rollFind(G.bi), x, y); }
+      else if (tt === SH) G.res.shell++; else if (tt === K) G.res.kelp++; else if (tt === B) G.res.pebble++; else G.sand++;
+      g[i] = E; aux[i] = 0; n++;
+      if (Math.random() < 0.25) addP(x + .5, y + .5, (Math.random() - .5) * .6, -.2 - Math.random() * .4, 25, null, 0);
+      if (n >= cap) return false;
+    });
+    if (n) SFX.dig();
+  } else if (t === 'pour' || t === 'pebble') {
+    const peb = t === 'pebble';
+    if ((peb ? G.res.pebble : G.sand) <= 0) { noMsg('gNoSand'); return; }
+    const want = [2, 4, 7][G.brush]; let placed = 0;
+    for (let k = 0; k < want * 4 && placed < want && (peb ? G.res.pebble : G.sand) > 0; k++) {
+      const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * r, x = Math.floor(cx0 + Math.cos(a) * d), y = Math.floor(cy0 + Math.sin(a) * d);
+      if (!inBuild(x, y)) continue; const i = y * W + x;
+      if (g[i] === E || (g[i] === A && Math.random() < 0.5)) { put(i, peb ? B : S); if (peb) G.res.pebble--; else G.sand--; placed++; }
+    }
+    SFX.pour();
+  } else if (t === 'can') {
+    let n = 0;
+    forCircle(cx0, cy0, r, (i) => { if (g[i] === S && Math.random() < 0.5) { g[i] = WS; n++; } });
+    for (let k = 0; k < 3; k++) addP(cx0 + (Math.random() - .5) * r * 1.6, cy0 - r - 1, (Math.random() - .5) * .1, .3 + Math.random() * .3, 25, null, 1);
+    SFX.water();
+  } else if (t === 'pat') {
+    let n = 0, dry = 0;
+    forCircle(cx0, cy0, r, (i) => { const tt = g[i]; if (tt === WS) { if (Math.random() < 0.45) { g[i] = P; n++; } } else if (tt === S) dry++; });
+    if (n) { SFX.pat(); if (Math.random() < 0.3) addP(cx0, cy0, (Math.random() - .5) * .4, -.2, 20, null, 0); }
+    else if (dry > 3 && first) noMsg('gDry');
+  } else if (t === 'shell') {
+    if (G.res.shell <= 0) { noMsg('gNoSand'); return; }
+    let n = 0;
+    forCircle(cx0, cy0, r, (i, x, y) => {
+      const tt = g[i]; if (tt !== S && tt !== WS && tt !== P) return;
+      const ex = (x > 0 && (g[i - 1] === E || g[i - 1] === A)) || (x < W - 1 && (g[i + 1] === E || g[i + 1] === A)) || (g[i - W] === E || g[i - W] === A);
+      if (!ex || Math.random() < 0.5) return;
+      g[i] = SH; shd[i] = (Math.random() * 4) | 0; G.res.shell--; n++;
+      if (G.res.shell <= 0 || n >= 3) return false;
+    });
+    if (n) SFX.shell();
+  } else if (t === 'kelp') {
+    if (G.res.kelp <= 0) { noMsg('gNoSand'); return; }
+    let n = 0;
+    forCircle(cx0, cy0, r, (i) => {
+      if ((g[i] === E || g[i] === A) && Math.random() < 0.4) { put(i, K); G.res.kelp--; n++; if (G.res.kelp <= 0 || n >= 6) return false; }
+    });
+    if (n) SFX.kelp();
+  } else if (t === 'mould') {
+    if (first) stampTower(Math.round(cx0), G.brush, false);
+  } else if (t === 'flag') {
+    if (first) plantFlag(Math.floor(cx0));
+  }
+}
+function stampTower(xc, size, free) {
+  const sz = [[9, 12], [13, 17], [17, 22]][size], w = sz[0], h = sz[1], x0 = xc - (w >> 1);
+  if (x0 < 1 || x0 + w > W - 8) { if (!free) SFX.nope(); return false; }
+  let top = H; for (let x = x0; x < x0 + w; x++) top = Math.min(top, groundTop(x));
+  const by = top - 1;
+  if (by - h < 3) { if (!free) { say('g', 'Too high! Even I cannot fly up there. Okay I can. But you cannot.', true); SFX.nope(); } return false; }
+  const cells = [];
+  for (let u = 0; u < w; u++) {
+    const x = x0 + u;
+    for (let r = 0; r < h; r++) {
+      const inset = r > h * 0.6 ? 1 : 0;
+      if (u < inset || u >= w - inset) continue;
+      if (r >= h - 2) { const k = u - inset; if (Math.floor(k / 2) % 2) continue; }
+      cells.push((by - r) * W + x);
+    }
+    for (let y = by + 1; y < H - 6; y++) { const i = y * W + x, t = g[i]; if (t === E || t === A || t === M) cells.push(i); else break; }
+  }
+  let cost = 0;
+  for (const i of cells) { const t = g[i]; if (t === E || t === A || t === M) cost++; }
+  if (!free && cost > G.sand) { say('g', 'That bucket needs ' + cost + ' sand. You have ' + G.sand + '. Dig, Chief.', true); SFX.nope(); return false; }
+  for (const i of cells) { const t = g[i]; if (t === E || t === A || t === M || t === S || t === WS) { put(i, P); } }
+  if (!free) G.sand -= cost;
+  G.stampAnim = { x0, y: by - h + 1, w, h, t0: G.time };
+  for (let k = 0; k < 18; k++) addP(x0 + Math.random() * w, by + .5, (Math.random() - .5) * 1, -Math.random() * .5, 30, null, 0);
+  if (!free) { SFX.stamp(); RN.shake = Math.max(RN.shake, 2.5); if (Math.random() < 0.15) sayPool('g', 'gMould'); }
+  return true;
+}
+function plantFlag(x) {
+  if (G.phase !== 'build') { SFX.nope(); return; }
+  const z = G.lv.zone;
+  if (x < z[0] || x > z[1]) { say('g', 'The flag goes inside your stakes, Chief. Those are the rules. I made them up.', true); SFX.nope(); return; }
+  const top = surfaceTop(x);
+  if (top >= H - 6 || g[top * W + x] === A || g[top * W + x] === M) { say('g', 'Flags do not float. Plant it on sand.', true); SFX.nope(); return; }
+  const had = !!G.flag;
+  G.flag = { x, y: top - 1, wet: 0, fall: 0 };
+  SFX.flag();
+  for (let k = 0; k < 10; k++) addP(x + .5, top - 1, (Math.random() - .5) * .6, -Math.random() * .5, 30, null, 0);
+  if (!had) { sayPool('p', 'pPlant', true); setTimeout(() => sayPool('g', 'gPlant'), 2200); }
+  hud(true);
+}
+function placePlank(a, b) {
+  if (G.res.wood <= 0) { noMsg('gNoSand'); return; }
+  let dx = b.x - a.x, dy = b.y - a.y; const len = Math.hypot(dx, dy);
+  if (len < 2) return;
+  if (len > 30) { dx *= 30 / len; dy *= 30 / len; }
+  const n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))); let placed = 0;
+  const steep = Math.abs(dy) > Math.abs(dx);
+  for (let k = 0; k <= n; k++) {
+    const x = Math.round(a.x + dx * k / n), y = Math.round(a.y + dy * k / n);
+    for (let tt = 0; tt < 2; tt++) {
+      const xx = x + (steep ? tt : 0), yy = y + (steep ? 0 : tt);
+      if (!inBuild(xx, yy)) continue; const i = yy * W + xx, c = g[i];
+      if (c === R || c === T) continue;
+      g[i] = D; aux[i] = 0; shd[i] = (Math.random() * 4) | 0; placed++;
+    }
+  }
+  if (placed) { G.res.wood--; SFX.wood(); }
+}
+
+// ---------- input ----------
+function cellAt(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: CAM.x + (e.clientX - r.left) / r.width * CAM.w, y: CAM.y + (e.clientY - r.top) / r.height * CAM.h };
+}
+cv.addEventListener('pointerdown', e => {
+  auInit();
+  if (G.mode !== 'play') return;
+  const c = cellAt(e); G.ptr.x = c.x; G.ptr.y = c.y; G.ptr.over = true;
+  // tap a washed-up find
+  for (let n = 0; n < G.washed.length; n++) {
+    const w = G.washed[n];
+    if (Math.abs(c.x - (w.x + .5)) < 4.5 && c.y > w.y - 6 && c.y < w.y + 3) { G.washed.splice(n, 1); collectFind(w.f, w.x, w.y - 2); hud(); return; }
+  }
+  if (!canUseTools()) return;
+  try { cv.setPointerCapture(e.pointerId); } catch (er) { }
+  G.ptr.down = true; G.ptr.lx = c.x; G.ptr.ly = c.y; G.idleT = 0;
+  if (G.tool === 'wood') { G.woodStart = { x: c.x, y: c.y }; return; }
+  if (G.tool !== 'flag') snapshot(); else if (G.flag) snapshot();
+  applyTool(c.x, c.y, true); hud();
+  e.preventDefault();
+});
+cv.addEventListener('pointermove', e => {
+  const c = cellAt(e); G.ptr.x = c.x; G.ptr.y = c.y; G.ptr.over = true;
+});
+function ptrUp(e) {
+  if (!G.ptr.down) return;
+  G.ptr.down = false;
+  if (G.tool === 'wood' && G.woodStart && canUseTools()) { snapshot(); placePlank(G.woodStart, { x: G.ptr.x, y: G.ptr.y }); hud(); }
+  G.woodStart = null;
+}
+cv.addEventListener('pointerup', ptrUp); cv.addEventListener('pointercancel', ptrUp);
+cv.addEventListener('pointerleave', () => { if (!G.ptr.down) G.ptr.over = false; });
+function dragTick() {
+  if (!G.ptr.down || !canUseTools()) return;
+  const t = G.tool; if (t === 'wood' || t === 'flag' || t === 'mould') return;
+  const dx = G.ptr.x - G.ptr.lx, dy = G.ptr.y - G.ptr.ly, d = Math.hypot(dx, dy), stepN = Math.max(1, Math.ceil(d / Math.max(1, BRUSH_R[G.brush])));
+  for (let k = 1; k <= stepN; k++) applyTool(G.ptr.lx + dx * k / stepN, G.ptr.ly + dy * k / stepN, false);
+  G.ptr.lx = G.ptr.x; G.ptr.ly = G.ptr.y;
+}
+document.addEventListener('keydown', e => {
+  if (G.mode !== 'play') return;
+  if (!$('#results').hidden || !$('#book').hidden || !$('#brief').hidden) return;
+  if (G.paused && e.key !== 'Escape') return;
+  if (e.key === 'Escape') { togglePause(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { undo(); e.preventDefault(); return; }
+  if (e.key === 'z' || e.key === 'u') { undo(); return; }
+  if (e.key === '[') setBrush(G.brush - 1); else if (e.key === ']') setBrush(G.brush + 1);
+  else if (e.key === ' ' || e.key === 'Enter') { if (G.phase === 'build') ringTide(); else if (G.phase === 'tide') toggleSpeed(); e.preventDefault(); }
+  else if (/^[1-9]$/.test(e.key)) { const t = G.tools[+e.key - 1]; if (t) selectTool(t); }
+  else if (e.key === '0') { if (G.tools.includes('flag')) selectTool('flag'); }
+});
+
+// ---------- toolbar / HUD ----------
+const TOOL_ICON = {
+  dig: { shape: 'spade', c: ['#c8873a', '#8a5a28', '#9aa6b0'] },
+  pour: { rows: ['....oooo....', '....o22o....', '.....11.....', '.....1......', '......1.....', '.....1......', '......1.....', '.....oo.....', '....o11o....', '...o1111o...', '..o111111o..', '.oooooooooo.'], c: ['#f2cc8f', '#e8505b', '#fff'] },
+  can: { rows: ['............', '...oooo.....', '..o....o....', '.oooooooo..o', '.o111111o.o2', '.o111111oo2.', '.o1111111o..', '.o111111o...', '.o111111o...', '.oooooooo...', '..........2.', '.........2..'], c: ['#4aa5d8', '#8fe0f0', '#fff'] },
+  pat: { rows: ['............', '...o.o.o....', '..o1o1o1o...', '..o1o1o1o.o.', '..o1o1o1oo1o', '..o1111111o.', '..o111111o..', '..o11111o...', '...o111o....', '...o111o....', '...ooooo....', '............'], c: ['#f5c29a', '#e0a07a', '#fff'] },
+  mould: { shape: 'bucket', c: ['#e8505b', '#b83a44', '#ffd0d4'] },
+  shell: { shape: 'fan', c: ['#ffd9d0', '#f0a898', '#fff4ee'] },
+  wood: { rows: ['............', '............', '..........oo', '........oo1o', '......oo12o.', '....oo121o..', '..oo1211o...', 'oo1211oo....', 'o111oo......', '.ooo........', '............', '............'], c: ['#a87850', '#7c5232', '#fff'] },
+  kelp: { rows: ['............', '..o....o....', '.o1o..o1o...', '.o1o..o1o.o.', '..o1oo1o.o1o', '..o1o1o..o1o', '.o1o.o1oo1o.', '.o1o.o1o1o..', '..o1o.o11o..', '..o1o.o1o...', '..o1o.o1o...', '..ooo.ooo...'], c: ['#4f8c45', '#2c5c2a', '#fff'] },
+  pebble: { shape: 'rock', c: ['#9da0a8', '#6d7078', '#d0d3da'] },
+};
+function toolIcon(t) {
+  if (t === 'flag') return flagIcon(SV.flag, 26);
+  const d = TOOL_ICON[t], c = document.createElement('canvas'); c.width = c.height = 12;
+  drawSprite(c.getContext('2d'), d.rows || SHAPES[d.shape], { o: '#2b1d14', 1: d.c[0], 2: d.c[1], 3: d.c[2] }, 0, 0, 1);
+  c.className = 'pix'; c.style.width = c.style.height = '26px'; return c;
+}
+function buildToolbar() {
+  const box = $('#tools'); box.innerHTML = '';
+  G.tools.forEach((t, k) => {
+    const b = el('button', 'tool'); b.dataset.t = t; b.title = TOOLS[t].n + ' (' + (t === 'flag' ? '0' : k + 1) + ')';
+    b.appendChild(toolIcon(t)); b.appendChild(el('span', 'tl', TOOLS[t].n)); b.appendChild(el('span', 'cnt', ''));
+    b.onclick = () => { auInit(); SFX.click(); selectTool(t); };
+    box.appendChild(b);
+  });
+  selectTool(G.tool);
+  setBrush(G.brush);
+}
+function selectTool(t) {
+  if (!G.tools.includes(t)) return;
+  G.tool = t;
+  $$('.tool').forEach(b => b.classList.toggle('sel', b.dataset.t === t));
+  $('#tip').textContent = TOOLS[t].tip;
+}
+function flashTool(t) { const b = $('.tool[data-t="' + t + '"]'); if (b) { b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); } }
+function setBrush(n) { G.brush = clamp(n, 0, 2); SV.brush = G.brush; $('#brushBtn').innerHTML = '<span class="bdot b' + G.brush + '"></span>' + BRUSH_N[G.brush]; }
+function toggleSpeed() { G.speed = G.speed === 1 ? 2 : 1; hud(true); SFX.click(); }
+let hudN = 0;
+function hud(force) {
+  if (G.mode !== 'play') return;
+  if (!force && (hudN++ % 6)) return;
+  $('#sandN').textContent = Math.max(0, G.sand);
+  $$('.tool').forEach(b => {
+    const t = b.dataset.t, c = b.querySelector('.cnt');
+    const v = t === 'shell' ? G.res.shell : t === 'wood' ? G.res.wood : t === 'kelp' ? G.res.kelp : t === 'pebble' ? G.res.pebble : null;
+    c.textContent = v == null ? '' : v; c.style.display = v == null ? 'none' : '';
+    b.classList.toggle('empty', v === 0);
+    b.classList.toggle('off', t === 'flag' && G.phase !== 'build');
+  });
+  const tb = $('#tideBtn');
+  if (G.phase === 'build') { tb.innerHTML = '<span class="bell"></span>Ring the tide bell'; tb.className = 'btn go big'; tb.disabled = false; }
+  else if (G.phase === 'tide') { tb.innerHTML = G.speed === 2 ? 'Speed: x2 &#9658;&#9658;' : 'Speed: x1 &#9658;'; tb.className = 'btn big'; tb.disabled = false; }
+  else { tb.innerHTML = '...'; tb.disabled = true; tb.className = 'btn big'; }
+  $('#undoBtn').disabled = G.phase !== 'build' || !G.undo.length;
+  // tide panel
+  const tp = G.tides[Math.min(G.tideIdx, G.tides.length - 1)];
+  let lab, fill;
+  if (G.phase === 'tide') {
+    lab = (G.inf ? 'Tide ' + (G.infN + 1) : G.tides.length > 1 ? 'Tide ' + (G.tideIdx + 1) + '/' + G.tides.length : 'The tide') + ' · wave ' + G.waveIdx + '/' + tp.n;
+    fill = clamp(G.tideT / tp.dur, 0, 1);
+  } else if (G.phase === 'build') {
+    lab = (G.tideIdx > 0 ? 'Repair time' : 'Low tide') + ' · next: ' + tp.n + ' waves'; fill = 0;
+  } else { lab = G.phase === 'won' ? 'Survived!' : G.phase === 'lost' ? 'Flag down' : ''; fill = 1; }
+  $('#tideLab').textContent = lab; $('#tideFill').style.width = (fill * 100) + '%';
+  // goals
+  const gb = $('#goals'); gb.innerHTML = '';
+  if (G.inf) {
+    gb.appendChild(el('span', 'chip', '<b>Score</b> ' + G.infScore));
+    gb.appendChild(el('span', 'chip', '<b>Best</b> ' + (SV.inf.best || 0)));
+  } else {
+    const m = G.liveM || { height: 0, vol: 0, towers: 0 };
+    gb.appendChild(el('span', 'chip' + (G.flag ? ' ok' : ''), G.flag ? '<b>Flag</b> planted' : '<b>Flag</b> not planted'));
+    G.lv.goals.forEach(([k, v]) => {
+      let cur = k === 'height' ? m.height : k === 'vol' ? m.vol : k === 'towers' ? m.towers : k === 'find' ? G.dug : k === 'spare' ? G.sand : (G.flag ? curPeakRow() - G.flag.y : 0);
+      const unit = k === 'height' || k === 'clear' ? ' cm' : '';
+      const lbl = { height: 'Height', vol: 'Castle', towers: 'Towers', find: 'Find', spare: 'Spare sand', clear: 'Flag clearance' }[k];
+      gb.appendChild(el('span', 'chip' + (cur >= v ? ' ok' : ''), '<b>' + lbl + '</b> ' + (k === 'find' ? (cur ? 'yes' : 'dig!') : Math.max(cur, k === 'clear' ? -99 : 0) + '/' + v + unit)));
+    });
+  }
+}
+
+// ---------- gull & pip ----------
+function gullVisit() { const u = G.gull; if (u.state === 'away') { u.state = 'fly'; u.vx = Math.random() < 0.5 ? 0.35 : -0.35; u.x = u.vx > 0 ? -14 : W + 2; u.y = 14 + Math.random() * 16; } }
+function gullTick() {
+  const u = G.gull; u.f++;
+  if (u.perch && G.flag) {
+    const tx = G.flag.x - 4, ty = G.flag.y - 18;
+    if (u.state === 'away') { u.state = 'fly'; u.x = W + 2; u.y = 10; }
+    const dx = tx - u.x, dy = ty - u.y, d = Math.hypot(dx, dy);
+    if (d > 0.6) { u.x += dx / d * Math.min(d, 0.5); u.y += dy / d * Math.min(d, 0.5); u.vx = dx; u.state = 'fly'; } else { u.state = 'sit'; u.x = tx; u.y = ty; }
+    return;
+  }
+  if (u.state === 'away') { u.wait -= 1 / 60; if (u.wait <= 0 && G.mode === 'play' && Math.random() < 0.01) gullVisit(); return; }
+  if (u.state === 'sit') u.state = 'fly';
+  u.x += u.vx; u.y += Math.sin(u.f * 0.05) * 0.06;
+  if (u.x < -16 || u.x > W + 4) { u.state = 'away'; u.wait = 6 + Math.random() * 12; }
+}
+function drawGull(ctx) {
+  const u = G.gull; if (u.state === 'away') return;
+  const fr = u.state === 'sit' ? GULL[2] : GULL[(u.f >> 3) & 1];
+  drawSprite(ctx, fr, GULL_COL, Math.round(u.x * SC), Math.round(u.y * SC), SC * 0.6, u.vx > 0);
+}
+function drawPip(ctx) {
+  const x = 4, top = groundTop(8);
+  let jy = 0;
+  if (G.pipJump > 0) { G.pipJump -= 1 / 60; jy = -Math.abs(Math.sin(G.pipJump * 9)) * 3; }
+  else if (G.phase === 'tide') jy = (RN.frame >> 4) % 2 ? -0.4 : 0;
+  const y = (top - 15 + jy) * SC;
+  drawSprite(ctx, PIP, PIP_COL, x * SC, y, SC * 0.62 * 1.6, false);
+  // spade in hand
+  ctx.fillStyle = '#8a5a28'; ctx.fillRect(x * SC + 9.3 * SC, y + 6 * SC, SC * 0.8, 6 * SC);
+  ctx.fillStyle = '#9aa6b0'; ctx.fillRect(x * SC + 8.8 * SC, y + 11.5 * SC, SC * 1.8, 2.2 * SC);
+  if (G.phase === 'lost') { ctx.fillStyle = '#7fd8ff'; ctx.fillRect(x * SC + 3.4 * SC, y + 4.6 * SC + (RN.frame % 30) * 0.4, SC * 0.6, SC); }
+}
+
+// ---------- world overlay drawing ----------
+function dashLine(ctx, row, x0, col) {
+  ctx.fillStyle = col;
+  for (let x = x0; x < W - 2; x += 3) { const t = g[row * W + x]; if (t === E || t === A) ctx.fillRect(x * SC, row * SC + 2, SC * 2, 2); }
+}
+function drawWorldOver(ctx) {
+  const lv = G.lv; if (!lv) return;
+  // stakes
+  if (G.mode === 'play') for (const zx of lv.zone) {
+    const top = groundTop(zx);
+    ctx.fillStyle = '#7a5230'; ctx.fillRect(zx * SC + 1, (top - 7) * SC, 3, 7 * SC);
+    ctx.fillStyle = '#e8505b'; ctx.fillRect(zx * SC + 4, (top - 7) * SC, 8, 4); ctx.fillStyle = '#fff'; ctx.fillRect(zx * SC + 4, (top - 7) * SC + 4, 8, 3);
+  }
+  // high tide line
+  if (G.mode === 'play' && (G.phase === 'build' || G.phase === 'tide')) {
+    const row = curPeakRow();
+    dashLine(ctx, row, lv.zone[0] - 20, 'rgba(255,255,255,.55)');
+    ctx.font = 'bold 13px Silkscreen, monospace'; ctx.fillStyle = 'rgba(255,255,255,.8)';
+    ctx.fillText('HIGH TIDE', (CAM.x + CAM.w - 40) * SC, row * SC - 4);
+  }
+  // vents
+  for (const v of SIM.vents) {
+    const top = groundTop(v.x);
+    ctx.fillStyle = v.t < 2.5 ? (RN.frame % 10 < 5 ? '#ff7a3a' : '#c84020') : '#1a1014';
+    ctx.fillRect((v.x - 1) * SC, top * SC, SC * 3, 3); ctx.fillRect(v.x * SC, top * SC, SC, SC * 1.4);
+  }
+  // washed-up finds
+  for (const w of G.washed) {
+    const bob = g[w.y * W + w.x] === A ? Math.sin(RN.frame * 0.1 + w.bob) * 2 : 0;
+    ctx.fillStyle = 'rgba(255,250,200,' + (0.25 + 0.2 * Math.sin(RN.frame * 0.15)) + ')';
+    ctx.beginPath(); ctx.arc(w.x * SC + SC / 2, w.y * SC - 4, 18, 0, 6.3); ctx.fill();
+    drawSprite(ctx, SHAPES[w.f.shape], findCols(w.f), w.x * SC + SC / 2 - 12, w.y * SC - 18 + bob, 2);
+  }
+  // flag
+  if (G.flag) drawFlag(ctx, G.flag.x * SC, (G.flag.y + 1) * SC, SV.flag, G.time);
+  // bucket lift animation
+  const sa = G.stampAnim;
+  if (sa) {
+    const k = (G.time - sa.t0) / 0.45;
+    if (k >= 1) G.stampAnim = null;
+    else {
+      ctx.globalAlpha = 1 - k; ctx.fillStyle = '#e8505b';
+      const lift = k * k * 26 * SC;
+      ctx.fillRect(sa.x0 * SC - 3, sa.y * SC - lift - 6, sa.w * SC + 6, sa.h * SC + 6);
+      ctx.fillStyle = '#b83a44'; ctx.fillRect(sa.x0 * SC - 3, sa.y * SC - lift - 6, sa.w * SC + 6, 8);
+      ctx.globalAlpha = 1;
+    }
+  }
+  drawPip(ctx); drawGull(ctx);
+}
+function drawCursor(ctx) {
+  if (G.mode !== 'play' || !G.ptr.over || !canUseTools()) return;
+  const t = G.tool, x = G.ptr.x * SC, y = G.ptr.y * SC;
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
+  if (t === 'mould') {
+    const sz = [[9, 12], [13, 17], [17, 22]][G.brush], cxl = Math.round(G.ptr.x), x0 = cxl - (sz[0] >> 1);
+    let top = H; for (let xx = Math.max(0, x0); xx < Math.min(W, x0 + sz[0]); xx++) top = Math.min(top, groundTop(xx));
+    ctx.setLineDash([6, 4]); ctx.strokeRect(x0 * SC, (top - sz[1]) * SC, sz[0] * SC, sz[1] * SC); ctx.setLineDash([]);
+  } else if (t === 'flag') {
+    const fx = Math.floor(G.ptr.x), ok = fx >= G.lv.zone[0] && fx <= G.lv.zone[1];
+    ctx.strokeStyle = ok ? 'rgba(255,255,255,.85)' : 'rgba(255,90,90,.9)';
+    ctx.beginPath(); ctx.moveTo(fx * SC + SC / 2, (surfaceTop(fx) - 12) * SC); ctx.lineTo(fx * SC + SC / 2, surfaceTop(fx) * SC); ctx.stroke();
+  } else if (t === 'wood' && G.woodStart) {
+    ctx.strokeStyle = 'rgba(168,120,80,.95)'; ctx.lineWidth = SC * 2;
+    let dx = G.ptr.x - G.woodStart.x, dy = G.ptr.y - G.woodStart.y; const l = Math.hypot(dx, dy); if (l > 30) { dx *= 30 / l; dy *= 30 / l; }
+    ctx.beginPath(); ctx.moveTo(G.woodStart.x * SC, G.woodStart.y * SC); ctx.lineTo((G.woodStart.x + dx) * SC, (G.woodStart.y + dy) * SC); ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.arc(x, y, BRUSH_R[G.brush] * SC, 0, 6.3); ctx.stroke();
+  }
+}
+
+// ---------- per frame ----------
+let surgeN = 0;
+function frameTick(dt) {
+  dragTick();
+  washedTick();
+  gullTick();
+  // juice from the sim
+  if (SIM.bigHits > 18) { RN.shake = Math.max(RN.shake, Math.min(9, SIM.bigHits / 9)); SFX.crash(Math.min(1, SIM.bigHits / 120)); if (Math.random() < 0.08) sayPool('g', 'gHit'); }
+  else if (SIM.hits > 6) SFX.splash();
+  if (SIM.silt > 30) SFX.crumble();
+  SIM.hits = 0; SIM.bigHits = 0; SIM.silt = 0; SIM.splash = 0;
+  if (G.mode === 'play') {
+    if ((RN.frame % 20) === 0) G.liveM = measure(G.lv.zone[0], G.lv.zone[1]);
+    if (G.phase === 'tide') {
+      G.volCheckT += dt;
+      if (G.volCheckT > 2) { G.volCheckT = 0; const v = G.liveM.vol; if (G.lastVol > 120 && v < G.lastVol * 0.8) sayPool('g', 'gCrumble'); G.lastVol = v; }
+      surfLevel(0.4 + tideCurve(G.tideT / G.tides[G.tideIdx].dur) * 0.6);
+    } else if (G.phase === 'build') {
+      G.idleT += dt; surfLevel(0.2);
+      if (G.idleT > 40) { G.idleT = 0; sayPool('g', 'gIdle'); }
+      if (SIM.wind > 0 && Math.random() < 0.0004) sayPool('g', 'gWind');
+    }
+    if (G.endT > 0) { G.endT -= dt; if (G.endT <= 0) showResults(); }
+    hud();
+  }
+}
+
+// ---------- screens ----------
+function showScreen(id) {
+  $$('.scr').forEach(s => s.hidden = s.id !== id);
+  if (id === 'title') document.body.classList.add('onTitle');
+}
+function openMap() {
+  auInit();
+  if (G.mode === 'play') titleInit(true);
+  showScreen('map');
+  const box = $('#beaches'); box.innerHTML = '';
+  $('#starTot').textContent = totalStars() + ' / 75';
+  BEACHES.forEach((bc, b) => {
+    const open = unlocked(b, 0);
+    const card = el('div', 'beach' + (open ? '' : ' locked'));
+    card.style.setProperty('--bc', bc.card); card.style.setProperty('--bi', bc.ink);
+    card.style.background = 'linear-gradient(180deg,' + bc.sky[0] + ' 0%,' + bc.sky[1] + ' 45%,' + bc.sky[2] + ' 62%,' + bc.water[1] + ' 62%,' + bc.water[1] + ' 72%,' + bc.dry[0] + ' 72%)';
+    let st = 0; for (let l = 0; l < 5; l++) st += SV.stars[lvKey(b, l)] || 0;
+    card.appendChild(el('div', 'bhead', '<b>' + bc.name + '</b><span>' + st + '/15 &#9733;</span>'));
+    card.appendChild(el('div', 'bsub', open ? bc.sub : 'Finish ' + BEACHES[b - 1].name + ' to unlock'));
+    const row = el('div', 'lvrow');
+    for (let l = 0; l < 5; l++) {
+      const ok = unlocked(b, l), s = SV.stars[lvKey(b, l)] || 0;
+      const bt = el('button', 'lv' + (ok ? '' : ' locked') + (s ? ' done' : ''), '<b>' + (l + 1) + '</b><span class="pips">' + [0, 1, 2].map(k => '<i class="' + (k < s ? 'on' : '') + '"></i>').join('') + '</span>');
+      bt.title = LEVELS[b][l].n;
+      if (ok) bt.onclick = () => { SFX.click(); openBrief(b, l); };
+      row.appendChild(bt);
+    }
+    card.appendChild(row);
+    box.appendChild(card);
+  });
+  // flags
+  const fb = $('#flagRow'); fb.innerHTML = '';
+  const ts = totalStars();
+  FLAGS.forEach(f => {
+    const ok = ts >= f.need;
+    const b = el('button', 'flagpick' + (SV.flag === f.id ? ' sel' : '') + (ok ? '' : ' locked'));
+    b.appendChild(flagIcon(f.id, 26)); b.appendChild(el('span', '', ok ? f.n : f.need + ' &#9733;'));
+    b.title = f.n;
+    if (ok) b.onclick = () => { SV.flag = f.id; save(); SFX.flag && SFX.click(); openMap(); };
+    fb.appendChild(b);
+  });
+}
+function openBrief(b, l) {
+  showScreen('brief');
+  const lv = LEVELS[b][l], gi = b * 5 + l;
+  $('#brBeach').textContent = BEACHES[b].name + ' · Level ' + (l + 1);
+  $('#brName').textContent = lv.n;
+  const gl = $('#brGoals'); gl.innerHTML = '';
+  gl.appendChild(el('div', 'g1', '&#9733; Keep the flag dry through ' + (lv.tides.length > 1 ? lv.tides.length + ' tides' : 'the tide') + ' (' + lv.tides.map(t => t.w).join(' + ') + ' waves)'));
+  lv.goals.forEach(([k, v]) => gl.appendChild(el('div', '', '&#9733; ' + GOAL_TXT[k](v))));
+  const nt = TOOL_ORDER.filter(t => TOOLS[t].unlock === gi && gi > 0);
+  const nw = $('#brNew'); nw.innerHTML = '';
+  nt.forEach(t => { const d = el('div', 'newtool'); d.appendChild(toolIcon(t)); d.appendChild(el('div', '', '<b>New tool: ' + TOOLS[t].n + '</b><br>' + TOOLS[t].tip)); nw.appendChild(d); });
+  const extras = [];
+  if (BEACHES[b].wind || lv.wind) extras.push('Windy: dry sand blows away.');
+  if (BEACHES[b].river) extras.push('A creek flows in from the left.');
+  if (lv.vents) extras.push(lv.vents + ' steam vents under the beach.');
+  if (BEACHES[b].grav < 1) extras.push('Low gravity.');
+  if (lv.dryMul || BEACHES[b].dryK > 2) extras.push('Hot sun: wet sand dries fast.');
+  if (lv.tides.some(t => t.rogue)) extras.push('Rogue wave expected!');
+  $('#brExtra').textContent = extras.join(' ');
+  const best = SV.best[lvKey(b, l)];
+  $('#brBest').textContent = best ? 'Best score: ' + best : '';
+  $('#brGo').onclick = () => { SFX.click(); startLevel(b, l); };
+}
+function openInfPick() {
+  showScreen('infpick');
+  const box = $('#infBeaches'); box.innerHTML = '';
+  BEACHES.forEach((bc, b) => {
+    const ok = unlocked(b, 0);
+    const bt = el('button', 'btn infb' + (ok ? '' : ' locked'), '<b>' + bc.name + '</b><small>' + (ok ? bc.sub : 'locked') + '</small>');
+    bt.style.background = bc.card;
+    if (ok) bt.onclick = () => { SFX.click(); startInfinite(b); }; else bt.disabled = true;
+    box.appendChild(bt);
+  });
+  $('#infBest').textContent = 'Best score: ' + (SV.inf.best || 0) + ' · Most tides survived: ' + (SV.inf.tides || 0);
+}
+let bookFrom = 'title';
+function openBook(from) {
+  bookFrom = from || 'title';
+  showScreen('book');
+  $('#bookCount').textContent = findsCount() + ' / ' + FINDS.length + ' found';
+  const box = $('#bookPages'); box.innerHTML = '';
+  const groups = [[-1, 'Found on every beach']].concat(BEACHES.map((b, i) => [i, b.name + ' only']));
+  groups.forEach(([bi, name]) => {
+    box.appendChild(el('h3', '', name));
+    const grid = el('div', 'bgrid');
+    FINDS.filter(f => f.b === bi).sort((a, b) => a.r - b.r).forEach(f => {
+      const got = SV.finds[f.id];
+      const c = el('button', 'fcard' + (got ? '' : ' lock'));
+      c.appendChild(findIcon(f, 48, !got));
+      c.appendChild(el('b', '', got ? f.n : '???'));
+      c.appendChild(el('i', '', '<span style="color:' + RARITY_COL[f.r] + '">' + RARITY[f.r] + '</span>' + (got > 1 ? ' ×' + got : '')));
+      c.onclick = () => { SFX.click(); showFind(f); };
+      grid.appendChild(c);
+    });
+    box.appendChild(grid);
+  });
+  $('#fdet').hidden = true;
+}
+function showFind(f) {
+  const got = SV.finds[f.id], d = $('#fdet');
+  d.hidden = false;
+  const ic = $('#fdIcon'); ic.innerHTML = ''; ic.appendChild(findIcon(f, 120, !got));
+  $('#fdName').textContent = got ? f.n : 'Not found yet';
+  $('#fdMeta').innerHTML = '<span style="color:' + RARITY_COL[f.r] + '">' + RARITY[f.r] + '</span> · ' + (f.b < 0 ? 'any beach' : BEACHES[f.b].name) + (got ? ' · found ×' + got : '');
+  $('#fdDesc').textContent = got ? f.d : 'Dig up sparkling sand, or grab things the waves wash ashore. ' + (f.b < 0 ? 'This one turns up on any beach.' : 'This one only turns up at ' + BEACHES[f.b].name + '.');
+}
+function togglePause(force) {
+  if (G.mode !== 'play') return;
+  if (!$('#results').hidden || !$('#book').hidden) return;
+  if ((G.phase === 'won' || G.phase === 'lost') && G.endT <= 0) { showResults(); return; }
+  G.paused = force != null ? force : !G.paused;
+  showScreen(G.paused ? 'pause' : null);
+  if (G.paused) updateToggles();
+}
+function updateToggles() {
+  $$('.sfxT').forEach(b => b.textContent = 'Sound: ' + (AU.sfxOn ? 'on' : 'off'));
+  $$('.musT').forEach(b => b.textContent = 'Music: ' + (AU.musOn ? 'on' : 'off'));
+}
+
+// ---------- title scene ----------
+const TL = { t: 0, grains: [], outline: [], logo: null, ev: [], evI: 0, pour: null, tide: false, fade: 0, ready: false, maxD: 0 };
+const LOGO_Y = 6;
+function makeLogo() {
+  const c = document.createElement('canvas'); c.width = W; c.height = 44; const x = c.getContext('2d');
+  let fs = 34; x.font = fs + "px 'Lilita One', 'Arial Black', sans-serif";
+  const mw = x.measureText('TIDE WARS').width; if (mw > 176) { fs = Math.floor(fs * 176 / mw); x.font = fs + "px 'Lilita One', 'Arial Black', sans-serif"; }
+  x.textAlign = 'center'; x.fillStyle = '#000'; x.fillText('TIDE WARS', W / 2, 34);
+  const d = x.getImageData(0, 0, W, 44).data, mask = new Uint8Array(W * 44);
+  for (let i = 0; i < W * 44; i++) mask[i] = d[i * 4 + 3] > 120 ? 1 : 0;
+  TL.grains = []; TL.outline = []; TL.maxD = 0;
+  for (let y = 0; y < 44; y++) for (let xx = 0; xx < W; xx++) {
+    const m = mask[y * W + xx];
+    if (m) {
+      const gt = 66 + Math.random() * 30;
+      const dl = (44 - y) * 0.022 + xx * 0.004 + Math.random() * 0.35;
+      TL.maxD = Math.max(TL.maxD, dl);
+      const up = y > 0 && mask[(y - 1) * W + xx], dn = y < 43 && mask[(y + 1) * W + xx];
+      const pal = BEACHES[0].packed;
+      const col = !up ? '#ffe2a8' : !dn ? '#b87a3e' : ((xx + y) % 5 === 0 ? BEACHES[0].mortar : pal[(xx * 7 + y * 3) & 3]);
+      TL.grains.push({ tx: xx, ty: y + LOGO_Y, sx: xx + (Math.random() - .5) * 30, sy: gt, d: dl, col });
+    } else {
+      let near = false;
+      for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) { const yy = y + dy, xq = xx + dx; if (yy >= 0 && yy < 44 && xq >= 0 && xq < W && mask[yy * W + xq]) { near = true; break; } }
+      if (near) TL.outline.push([xx, y + LOGO_Y]);
+      else if (y > 0 && xx > 0 && mask[(y - 1) * W + xx - 1]) TL.outline.push([xx, y + LOGO_Y, 1]);
+    }
+  }
+  TL.logo = null;
+}
+function titleInit(silent) {
+  G.mode = 'title'; G.phase = 'title'; G.inf = false; G.flag = null; G.washed = []; G.paused = false;
+  document.body.classList.add('onTitle');
+  talkClear(); musMode = 'calm';
+  const lv = { zone: [70, 138], finds: 0, n: '' };
+  G.lv = lv; G.bi = 0;
+  applyBeach(0, lv);
+  genBeach(0, lv, 11 + ((Math.random() * 999) | 0)); buildPalette(0);
+  TL.t = 0; TL.evI = 0; TL.pour = null; TL.tide = false; TL.fade = 1;
+  G.gull.state = 'away'; G.gull.perch = false; G.gull.wait = 4;
+  TL.ev = [
+    [0.9, () => stampTower(104, 2, true)], [1.6, () => stampTower(84, 1, true)], [2.3, () => stampTower(124, 1, true)],
+    [3.0, () => stampTower(70, 0, true)], [3.6, () => stampTower(138, 0, true)],
+    [4.2, () => TL.pour = [[90, 98], [110, 118], [75, 79], [129, 133]]],
+    [6.4, () => { TL.pour = null; for (let i = 0; i < N; i++) if (g[i] === WS && (i % W) > 66 && (i % W) < 142 && i < 92 * W) g[i] = P; }],
+    [7.0, () => { const top = surfaceTop(104); G.flag = { x: 104, y: top - 1, wet: 0, fall: 0 }; }],
+    [8.5, () => gullVisit()],
+    [17, () => TL.tide = true],
+    [33, () => TL.fade = -1],
+  ];
+  if (!TL.grains.length) makeLogo();
+  surfLevel(0.15);
+  if (!silent) showScreen('title');
+  fit();
+}
+function titleTick(dt) {
+  TL.t += dt;
+  while (TL.evI < TL.ev.length && TL.t >= TL.ev[TL.evI][0]) TL.ev[TL.evI++][1]();
+  if (TL.pour) for (const [a, b] of TL.pour) for (let k = 0; k < 2; k++) { const x = a + ((Math.random() * (b - a + 1)) | 0), i = 40 * W + x; if (g[i] === E) put(i, WS); }
+  if (TL.tide) SIM.tide += ((LOW_ROW - 15) - SIM.tide) * 0.004;
+  G.lapT -= dt;
+  if (G.lapT <= 0) { G.lapT = TL.tide ? 2.6 : 4.5; spawnWave(TL.tide ? 8 : 2, TL.tide ? 4 : 2, TL.tide ? 30 : 16); }
+  if (TL.fade > 0) TL.fade = Math.max(0, TL.fade - dt * 1.5);
+  if (TL.fade < 0) { TL.fade -= dt; if (TL.fade < -1) { titleInit(true); } }
+  G.time += dt;
+  simStep(); flagStep();
+}
+function drawTitleTop(ctx) {
+  // logo grains flying in from the beach
+  const t = TL.t, done = t > TL.maxD + 0.9;
+  if (done && TL.logo) { ctx.drawImage(TL.logo, 0, 0); }
+  else {
+    const oa = clamp((t - TL.maxD * 0.6) / 0.6, 0, 1);
+    if (oa > 0) { ctx.globalAlpha = oa; drawOutline(ctx); ctx.globalAlpha = 1; }
+    for (const p of TL.grains) {
+      const k = clamp((t - p.d) / 0.75, 0, 1); if (k <= 0) continue;
+      const e = 1 - Math.pow(1 - k, 3);
+      const x = p.sx + (p.tx - p.sx) * e, y = p.sy + (p.ty - p.sy) * e - Math.sin(Math.PI * k) * 10;
+      ctx.fillStyle = p.col; ctx.fillRect(Math.round(x * SC), Math.round(y * SC), SC, SC);
+    }
+    if (done) { // bake
+      const c = document.createElement('canvas'); c.width = W * SC; c.height = H * SC; const x = c.getContext('2d');
+      drawOutline(x); for (const p of TL.grains) { x.fillStyle = p.col; x.fillRect(p.tx * SC, p.ty * SC, SC, SC); }
+      TL.logo = c;
+    }
+  }
+  if (t > TL.maxD + 0.3) {
+    ctx.globalAlpha = clamp((t - TL.maxD - 0.3) * 2, 0, 1);
+    ctx.font = "600 24px Fredoka, 'Trebuchet MS', sans-serif"; ctx.textAlign = 'center';
+    ctx.lineWidth = 6; ctx.strokeStyle = '#4a2a12'; ctx.lineJoin = 'round';
+    ctx.strokeText('a very serious sandcastle defence', W * SC / 2, (LOGO_Y + 44) * SC);
+    ctx.fillStyle = '#fff4dc'; ctx.fillText('a very serious sandcastle defence', W * SC / 2, (LOGO_Y + 44) * SC);
+    ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+  }
+  // a sparkle on the letters
+  if (done && RN.frame % 9 === 0 && TL.grains.length) { const p = TL.grains[(Math.random() * TL.grains.length) | 0]; addP(p.tx + .5, p.ty + .5, 0, 0, 24, '#fffbe0', 2); }
+  if (TL.fade !== 0) { ctx.fillStyle = '#2a1a10'; ctx.globalAlpha = TL.fade > 0 ? TL.fade : clamp(-TL.fade, 0, 1); ctx.fillRect(0, 0, W * SC, H * SC); ctx.globalAlpha = 1; }
+}
+function drawOutline(ctx) {
+  for (const o of TL.outline) { ctx.fillStyle = o[2] ? 'rgba(74,42,18,.55)' : '#4a2a12'; ctx.fillRect(o[0] * SC, o[1] * SC, SC, SC); }
+}
+
+// ---------- layout ----------
+function fit() {
+  const v = $('#view'), r = v.getBoundingClientRect();
+  const portrait = G.mode === 'play' && r.width < r.height * 1.25 && r.width < 760;
+  if (portrait) setCam(62, 4, 116, 116); else setCam(0, 0, W, H);
+  v.style.alignItems = portrait ? 'flex-end' : '';
+  v.style.background = portrait ? 'linear-gradient(180deg,' + BEACHES[G.bi].sky[0] + ',' + BEACHES[G.bi].sky[0] + ')' : '';
+  let w = r.width, h = w * CAM.h / CAM.w;
+  if (h > r.height) { h = r.height; w = h * CAM.w / CAM.h; }
+  const cw = $('#cwrap'); cw.style.width = Math.floor(w) + 'px'; cw.style.height = Math.floor(h) + 'px';
+}
+window.addEventListener('resize', fit);
+
+// ---------- main loop ----------
+let acc = 0, lastT = 0;
+const GV = { drawOver: null, drawTop: null };
+function loop(now) {
+  requestAnimationFrame(loop);
+  let dt = (now - lastT) / 1000; lastT = now; if (!(dt > 0)) dt = 0; if (dt > 0.1) dt = 0.1;
+  frame(dt);
+}
+function frame(dt) {
+  talkTick(performance.now());
+  if (G.mode === 'title') {
+    acc += dt; let n = 0; while (acc >= 1 / 60 && n < 3) { titleTick(1 / 60); acc -= 1 / 60; n++; } if (n >= 3) acc = 0;
+    gullTick(); SIM.hits = SIM.bigHits = SIM.silt = 0;
+    GV.drawOver = drawWorldOver; GV.drawTop = drawTitleTop;
+  } else {
+    if (!G.paused) {
+      acc += dt * G.speed; let n = 0; const mx = 3 * G.speed;
+      while (acc >= 1 / 60 && n < mx) { step(); acc -= 1 / 60; n++; }
+      if (n >= mx) acc = 0;
+      frameTick(dt);
+    }
+    GV.drawOver = drawWorldOver; GV.drawTop = drawCursor;
+  }
+  render(GV);
+}
+
+// ---------- wiring ----------
+function wire() {
+  const on = (sel, fn) => $$(sel).forEach(b => b.addEventListener('click', e => { auInit(); SFX.click(); fn(e); }));
+  on('#goCampaign', () => openMap());
+  on('#goInf', () => openInfPick());
+  on('#goBook', () => openBook('title'));
+  on('.backTitle', () => { if (G.mode !== 'title') titleInit(); else showScreen('title'); });
+  on('#mapInf', () => openInfPick());
+  on('#mapBook', () => openBook('map'));
+  on('#bookBack', () => { if (bookFrom === 'map') openMap(); else if (bookFrom === 'pause') showScreen('pause'); else showScreen('title'); });
+  on('#brBack', () => openMap());
+  on('#infBack', () => showScreen('title'));
+  on('#tideBtn', () => { if (G.phase === 'build') ringTide(); else if (G.phase === 'tide') toggleSpeed(); });
+  on('#undoBtn', () => undo());
+  on('#brushBtn', () => setBrush((G.brush + 1) % 3));
+  on('#menuBtn', () => togglePause(true));
+  on('#resume', () => togglePause(false));
+  on('#restart', () => { G.paused = false; if (G.inf) startInfinite(G.bi); else startLevel(G.bi, G.li); });
+  on('#quit', () => { G.paused = false; if (G.inf && G.infScore > (SV.inf.best || 0)) { SV.inf.best = G.infScore; save(); } openMap(); });
+  on('#pauseBook', () => openBook('pause'));
+  on('.sfxT', () => { AU.sfxOn = !AU.sfxOn; SV.sfx = AU.sfxOn ? 1 : 0; save(); auSet(); updateToggles(); });
+  on('.musT', () => { AU.musOn = !AU.musOn; SV.mus = AU.musOn ? 1 : 0; save(); auSet(); updateToggles(); });
+  on('#fdClose', () => { $('#fdet').hidden = true; });
+  document.addEventListener('pointerdown', () => auInit(), { once: true });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play' && !G.paused && G.phase !== 'won' && G.phase !== 'lost') togglePause(true); });
+  updateToggles();
+}
+
+// ---------- debug / test hook ----------
+window.TW = {
+  G, SIM, get SV() { return SV; }, g, measure, LEVELS,
+  sim(sec) { const n = Math.round(sec * 60); for (let k = 0; k < n; k++) { if (G.mode === 'title') titleTick(1 / 60); else if (!G.paused) { step(); if (k % 2 === 0) frameTick(1 / 30); } } render(GV); return { phase: G.phase, tide: SIM.tide, flag: G.flag && { x: G.flag.x, y: G.flag.y } }; },
+  start: (b, l) => startLevel(b, l), inf: b => startInfinite(b || 0), ring: () => ringTide(), title: () => titleInit(),
+  tool(t, x, y, drag) { selectTool(t); snapshot(); applyTool(x, y, true); if (drag) for (let k = 0; k < drag; k++) applyTool(x, y, false); return G.sand; },
+  stamp: (x, s) => stampTower(x, s, false), plant: x => plantFlag(x), plank: (a, b) => placePlank(a, b), undo,
+  count(t) { let n = 0; for (let i = 0; i < N; i++) if (g[i] === t) n++; return n; },
+  results: () => showResults(), evalGoals, totalStars, unlocked, reset() { localStorage.removeItem(SAVE_KEY); SV = loadSave(); },
+};
+
+wire();
+titleInit();
+if (document.fonts && document.fonts.load) document.fonts.load("34px 'Lilita One'").then(() => { if (G.mode === 'title' && TL.t < 3) makeLogo(); }).catch(() => { });
+requestAnimationFrame(loop);
+
+</script>
+</body>
+</html>
