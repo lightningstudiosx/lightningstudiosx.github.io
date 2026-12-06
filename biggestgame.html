@@ -142,7 +142,7 @@ button{font:inherit;cursor:pointer}
   <div class="row"><button class="mb" id="bGfx"></button><button class="mb" id="bDist"></button><button class="mb" id="bSnd"></button></div>
   <div class="help">WASD swim · mouse look · space up · shift down · R fast<br><b>Every block is a little structure. Swim into one fast to shrink inside it.</b><br>Q shrink · E grow (to get back out) · C go inside the block you look at<br>click dig / bonk fish · right-click build · 1-9 / scroll / B pick blocks · Esc pause</div>
   <div class="help tc">Left thumb: swim · right thumb: look · UP / DOWN<br><b>Swim into any block to shrink inside it · − shrink · + grow</b><br>DIG bonks fish too · PUT · tap a slot or BLOX to pick blocks</div>
-  <div class="ver">THE BIGGEST GAME EVER v0.0.3 alpha (now with fish that bite)</div>
+  <div class="ver">THE BIGGEST GAME EVER v0.0.4 alpha (now with normal blocks, sometimes)</div>
   <a class="home" href="index.html">← Kai.fun</a>
 </div>
 
@@ -288,9 +288,11 @@ const TPL = (function () {
   for (let v = 0; v < 3; v++) add('floating bits', 4, function (i, j, k) { return hh(200 + v, i, j, k) < 0.09; });
   for (let v = 0; v < 3; v++) add('a blob', 5, function (i, j, k) { const d = Math.hypot(i - 3.5, j - 3.5, k - 3.5); const n = hh(300 + v, i >> 1, j >> 1, k >> 1); return d < 3.9 && d > 1.8 && n > 0.45; });
   add('an arch', 6, function (i, j, k) { if (!(k === 3 || k === 4)) return j === 0 && (i <= 1 || i >= 6); const r = Math.hypot(i - 3.5, j); return r > 2.6 && r < 4.2; }, function (i, j) { return j === 0 ? 2 : 1; });
+  for (let v = 0; v < 3; v++) add('a normal block', 70, function (i, j, k) { return e0(i) || e0(j) || e0(k) || hh(400 + v, i >> 1, j, k >> 1) > 0.86; }, function (i, j, k) { return hh(410 + v, i, j, k) < 0.06 ? 2 : 1; });
   let tw = 0; out.forEach(function (t) { tw += t.w; }); let acc = 0; out.forEach(function (t) { acc += t.w / tw; t.cum = acc; });
   return out;
 })();
+const SOLID_TPL = TPL.map(function (t) { return t.name === 'a normal block'; });
 const OPEN_TPL = TPL.map(function (t, i) { return /house|tower|frame|cage|tree|arch|gyroscope/.test(t.name) ? i : -1; }).filter(function (i) { return i >= 0; });
 
 const World = (function () {
@@ -417,6 +419,7 @@ const World = (function () {
     node: node, chunk: chunk, refreshCell: refreshCell, addPath: addPath, extendTop: extendTop, startPath: startPath, hash: hash,
     tplMeshes: tplMeshes, cubeMesh: cubeMesh,
     init: function (seed) { fixed = { '': makeNode(STONE, seed | 0) }; edits = {}; cache.clear(); },
+    edited: function (p) { return !!edits[p]; },
     setEdit: function (p, idx, t) { (edits[p] = edits[p] || {})[idx] = t; cache.clear(); },
     save: function () { const f = {}; for (const k in fixed) f[k] = [fixed[k].t, fixed[k].s]; return { fixed: f, edits: edits }; },
     load: function (o) { fixed = {}; for (const k in o.fixed) fixed[k] = makeNode(o.fixed[k][0], o.fixed[k][1]); edits = o.edits || {}; cache.clear(); }
@@ -446,7 +449,8 @@ const TB = {};
   let started = !!(saved && saved.O && saved.world);
   function store() { if (!started) { try { localStorage.setItem('tbge2.save', JSON.stringify({ gfx: S.gfx, dist: S.dist, mute: S.mute })); } catch (e) { } return; } S.O = O; S.P = P.slice(); const o = Object.assign({}, S, { world: World.save() }); try { localStorage.setItem('tbge2.save', JSON.stringify(o)); } catch (e) { toast('Could not save. The world is too big. (Your browser storage is full.)'); } }
   const GFX = [[4, 'CRUNCHY'], [3, 'KINDA BAD'], [2, 'ALMOST OK']];
-  const DIST = [[2, 'SMALL'], [3, 'BIG'], [4, 'BIGGEST (laggy)']];
+  const DIST = [[60, 'SMALL'], [100, 'BIG'], [150, 'BIGGEST (laggy)']];
+  const LR = 2; // chunks kept loaded around you (for swimming and digging)
 
   // ---------- GL
   const IX = gl.getExtension('ANGLE_instanced_arrays');
@@ -461,8 +465,8 @@ const TB = {};
   // every block is drawn as one copy of its little structure: p is a point of the structure (0..1), ip is which cell, it is the 3 tiles it uses
   const FOG = 'float f=clamp((vd-fogd*0.35)/(fogd*0.65),0.,1.);';
   const BP = prog(
-    'attribute vec3 p;attribute vec2 uv;attribute float sh;attribute float wh;attribute vec3 ip;attribute vec3 it;uniform mat4 m;uniform vec3 off;uniform vec3 piv;uniform float k;uniform vec3 cam;varying vec2 vuv;varying float vsh;varying float vd;varying vec3 vw;' +
-    'void main(){float tl=floor((wh<0.5?it.x:(wh<1.5?it.y:it.z))+0.5);vec3 lp=p+ip+off;vec3 w=(lp-piv)*k+piv;gl_Position=m*vec4(w,1.);vuv=(vec2(mod(tl,8.),floor(tl/8.))+uv*0.996+0.002)/vec2(8.,4.);vsh=sh;vd=length(w-cam);vw=lp;}',
+    'attribute vec3 p;attribute vec2 uv;attribute float sh;attribute float wh;attribute vec3 ip;attribute vec3 it;uniform mat4 m;uniform vec3 off;uniform float sc;uniform vec3 piv;uniform float k;uniform vec3 cam;varying vec2 vuv;varying float vsh;varying float vd;varying vec3 vw;' +
+    'void main(){float tl=floor((wh<0.5?it.x:(wh<1.5?it.y:it.z))+0.5);vec3 lp=(p+ip)*sc+off;vec3 w=(lp-piv)*k+piv;gl_Position=m*vec4(w,1.);vuv=(vec2(mod(tl,8.),floor(tl/8.))+uv*0.996+0.002)/vec2(8.,4.);vsh=sh;vd=length(w-cam);vw=lp;}',
     'precision mediump float;uniform sampler2D t;uniform vec3 fogc;uniform float fogd;uniform float tm;varying vec2 vuv;varying float vsh;varying float vd;varying vec3 vw;void main(){vec4 c=texture2D(t,vuv);if(c.a<0.5)discard;vec3 q=vw;float wob=0.9+0.1*sin(tm*1.7+q.x*0.9+q.y*0.7+q.z*0.5);' + FOG + 'gl_FragColor=vec4(mix(c.rgb*vsh*wob,fogc,f),1.);}',
     ['p', 'uv', 'sh', 'wh', 'ip', 'it']
   );
@@ -605,10 +609,40 @@ const TB = {};
     if (!n) return;
     if (!c.buf) c.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, c.buf); gl.bufferData(gl.ARRAY_BUFFER, a.subarray(0, n * 6), gl.STATIC_DRAW);
   }
+  // ---------- the bigger world around you. Every chunk you are not right next to is drawn as ONE block, 8 times bigger,
+  // using the same little structure its insides are made of, so it looks exactly the same as the real thing
+  const bigCache = new Map(); let coarse = { buf: gl.createBuffer(), ranges: [], n: 0 }, coarseKey = '';
+  const meshFor = function (tp) { return tp < 0 || SOLID_TPL[tp] ? CUBEB : TPLB[tp]; };
+  function bigChunk(p) { let c = bigCache.get(p); if (!c) { if (bigCache.size > 400) bigCache.clear(); c = World.chunk(p); bigCache.set(p, c); } return c; }
+  function buildCoarse() {
+    coarseKey = O;
+    const Op = O.slice(0, -3), dO = [+O[O.length - 3], +O[O.length - 2], +O[O.length - 1]], range = DIST[S.dist][0] + 8, by = {}, cube = [];
+    for (let bx = -2; bx <= 2; bx++) for (let byy = -2; byy <= 2; byy++) for (let bz = -2; bz <= 2; bz++) {
+      const bp = World.addPath(Op, [bx, byy, bz]); if (!bp) continue;
+      const c = bigChunk(bp);
+      if (!c.solid) continue;
+      for (let idx = 0; idx < 512; idx++) {
+        if (!c.d[idx]) continue;
+        const o = [bx * 8 + (idx & 7) - dO[0], byy * 8 + ((idx >> 3) & 7) - dO[1], bz * 8 + (idx >> 6) - dO[2]];
+        const cheb = Math.max(Math.abs(o[0]), Math.abs(o[1]), Math.abs(o[2]));
+        if (cheb <= 1) continue; // these are drawn block by block
+        const dist = Math.hypot(o[0] * 8, o[1] * 8, o[2] * 8);
+        if (dist > range) continue;
+        if (cheb <= LR && World.edited(bp + (idx & 7) + ((idx >> 3) & 7) + (idx >> 6))) continue; // dug or built in: drawn for real
+        const e = [o[0], o[1], o[2], BLOCKS[c.d[idx]].f[1], BLOCKS[c.alt[idx]].f[1], BLOCKS[c.odd[idx]].f[1]];
+        if (dist < 56 && !SOLID_TPL[c.tp[idx]]) (by[c.tp[idx]] = by[c.tp[idx]] || []).push(e); else cube.push(e);
+      }
+    }
+    const groups = Object.keys(by).map(function (t) { return [+t, by[t]]; }); groups.push([-1, cube]);
+    let n = 0; groups.forEach(function (g) { n += g[1].length; });
+    const a = new Float32Array(n * 6 + 6); let q = 0; coarse.ranges = [];
+    groups.forEach(function (g) { const st = q; g[1].forEach(function (e) { a.set(e, q * 6); q++; }); if (q > st) coarse.ranges.push([g[0], st, q - st]); });
+    coarse.n = n; gl.bindBuffer(gl.ARRAY_BUFFER, coarse.buf); gl.bufferData(gl.ARRAY_BUFFER, a.subarray(0, Math.max(6, n * 6)), gl.DYNAMIC_DRAW);
+  }
   function freeChunk(c) { if (c.buf) gl.deleteBuffer(c.buf); c.buf = null; }
   function clearChunks() { chunks.forEach(freeChunk); chunks.clear(); offMap = new Map(); }
   function manage(genBudget, meshBudget) {
-    const R = DIST[S.dist][0], pc = [fl(P[0] / 8), fl(P[1] / 8), fl(P[2] / 8)];
+    const R = LR, pc = [fl(P[0] / 8), fl(P[1] / 8), fl(P[2] / 8)];
     let g = 0, m = 0;
     for (let i = 0; i < RING.length; i++) {
       const r = RING[i]; if (r[4] > R + 1) continue;
@@ -637,7 +671,7 @@ const TB = {};
   }
   // there is always a bigger block. if we get near the top of the ones we know, invent another
   function growTop() {
-    const D = World.extendTop(); O = D + O;
+    const D = World.extendTop(); O = D + O; bigCache.clear();
     const old = Array.from(chunks.values()); chunks.clear(); old.forEach(function (c) { c.path = D + c.path; chunks.set(c.path, c); });
   }
   function ensureTop() { while (O.length / 3 < 12) growTop(); }
@@ -701,7 +735,7 @@ const TB = {};
     const c = chunkAt(x, y, z); if (!c) return false;
     const lx = x - c.ox, ly = y - c.oy, lz = z - c.oz, idx = lx + ly * 8 + lz * 64;
     if (c.d[idx] && !b) c.solid--; if (!c.d[idx] && b) c.solid++;
-    c.d[idx] = b; World.refreshCell(c, idx); c.dirty = true; World.setEdit(c.path, idx, b);
+    c.d[idx] = b; World.refreshCell(c, idx); c.dirty = true; World.setEdit(c.path, idx, b); bigCache.clear(); coarseKey = '';
     return true;
   }
   function swing() { const h = $('hand'); h.classList.remove('swing'); void h.offsetWidth; h.classList.add('swing'); }
@@ -896,7 +930,7 @@ const TB = {};
     P[0] = P[1] = P[2] = 4; V[0] = V[1] = V[2] = 0; trans = null; started = false; EN.length = 0; hotbar(); hearts(); play();
   };
   $('bGfx').onclick = $('bGfx2').onclick = function () { S.gfx = (S.gfx + 1) % GFX.length; labels(); resize(); store(); };
-  $('bDist').onclick = function () { S.dist = (S.dist + 1) % DIST.length; labels(); store(); };
+  $('bDist').onclick = function () { S.dist = (S.dist + 1) % DIST.length; coarseKey = ''; labels(); store(); };
   $('bSnd').onclick = function () { S.mute = !S.mute; labels(); store(); };
   $('bResume').onclick = function () { $('pause').hidden = true; state = 'play'; lock(); };
   $('bQuit').onclick = function () { store(); $('pause').hidden = true; $('hud').hidden = true; $('title').hidden = false; state = 'title'; setSplash(); labels(); };
@@ -980,13 +1014,15 @@ const TB = {};
   function draw(cam, yaw, pitch, hit) {
     const lf = lvlF(), fogc = hsl((((lf * 47) % 360) + 360 + 195) % 360, 0.55, 0.2), k = transK();
     gl.clearColor(fogc[0], fogc[1], fogc[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const R = DIST[S.dist][0], fogd = R * 8 * 0.95;
+    const R = LR, fogd = DIST[S.dist][0];
+    if (coarseKey !== O) buildCoarse();
     const sway = Math.sin(clock * 0.9) * 0.025;
     const proj = persp(1.3, W / Hh, 0.03, 400), m = mul(proj, mul(rotZ(sway), mul(rotX(pitch), mul(rotY(yaw), mtrans(-cam[0], -cam[1], -cam[2])))));
     gl.useProgram(BP.p); gl.uniformMatrix4fv(BP.u.m, false, m); gl.uniform3fv(BP.u.cam, cam); gl.uniform3fv(BP.u.piv, cam); gl.uniform1f(BP.u.k, k);
     gl.uniform3fv(BP.u.fogc, fogc); gl.uniform1f(BP.u.fogd, fogd * Math.max(1, k)); gl.uniform1f(BP.u.tm, clock);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlas); gl.uniform1i(BP.u.t, 0);
     const L = look(), lim = (R + 1) * 8, DET = 6.5;
+    gl.uniform1f(BP.u.sc, 1);
     for (let a = 0; a < 6; a++) gl.enableVertexAttribArray(a);
     let cur = null;
     const useMesh = function (mb) { if (cur === mb) return; cur = mb; gl.bindBuffer(gl.ARRAY_BUFFER, mb.b); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 28, 12); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 28, 20); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, 28, 24); };
@@ -996,6 +1032,8 @@ const TB = {};
     let tris = 0;
     chunks.forEach(function (c) {
       if (!c.ni || !c.off) return;
+      const cheb = Math.max(Math.abs(c.off[0]), Math.abs(c.off[1]), Math.abs(c.off[2]));
+      if (cheb > 1 && !(cheb <= R && World.edited(c.path))) return; // drawn in the bigger layer
       const dx = c.ox + 4 - cam[0], dy = c.oy + 4 - cam[1], dz = c.oz + 4 - cam[2];
       if (k === 1 && (Math.abs(dx) > lim || Math.abs(dy) > lim || Math.abs(dz) > lim)) return;
       if (dx * L[0] + dy * L[1] + dz * L[2] < -7 * Math.max(1, k)) return;
@@ -1003,9 +1041,13 @@ const TB = {};
       if (!near(boxD(c.ox, c.oy, c.oz, 8))) { useMesh(CUBEB); inst(c, 0); IX.drawArraysInstancedANGLE(gl.TRIANGLES, 0, CUBEB.n, c.ni); tris += c.ni * 12; return; }
       c.oct.forEach(function (o) {
         if (!near(boxD(c.ox + o.x, c.oy + o.y, c.oz + o.z, 4))) { useMesh(CUBEB); inst(c, o.start); IX.drawArraysInstancedANGLE(gl.TRIANGLES, 0, CUBEB.n, o.count); tris += o.count * 12; return; }
-        o.ranges.forEach(function (r) { const mb = TPLB[r[0]]; useMesh(mb); inst(c, r[1]); IX.drawArraysInstancedANGLE(gl.TRIANGLES, 0, mb.n, r[2]); tris += r[2] * mb.n / 3; });
+        o.ranges.forEach(function (r) { const mb = meshFor(r[0]); useMesh(mb); inst(c, r[1]); IX.drawArraysInstancedANGLE(gl.TRIANGLES, 0, mb.n, r[2]); tris += r[2] * mb.n / 3; });
       });
     });
+    if (coarse.n) {
+      gl.uniform1f(BP.u.sc, 8); gl.uniform3f(BP.u.off, 0, 0, 0);
+      coarse.ranges.forEach(function (r) { const mb = meshFor(r[0]); useMesh(mb); inst(coarse, r[1]); IX.drawArraysInstancedANGLE(gl.TRIANGLES, 0, mb.n, r[2]); tris += r[2] * mb.n / 3; });
+    }
     TB.tris = tris;
     for (let a = 1; a < 6; a++) gl.disableVertexAttribArray(a);
     // the fish
@@ -1075,7 +1117,7 @@ const TB = {};
   TB.S = function () { return S; }; TB.P = P; TB.V = V; TB.O = function () { return O; }; TB.store = store; TB.ray = ray; TB.dig = dig; TB.build = build; TB.state = function () { return state; }; TB.play = play;
   TB.sim = function (sec) { for (let t = 0; t < sec; t += 0.05) { clock += 0.05; if (trans) stepTrans(0.05); else { physics(0.05); if (state === 'play' && !trans) enemies(0.05); } manage(4, 4); } };
   TB.bench = function (n) { const px = new Uint8Array(4), t0 = performance.now(); for (let i = 0; i < n; i++) { draw([P[0], P[1], P[2]], S.yaw + i * 0.3, S.pitch, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - t0) / n; };
-  TB.EN = EN; TB.spawn = spawn; TB.hitEnemy = hitEnemy; TB.aimEnemy = aimEnemy; TB.enterCD = function () { return enterCD; };
+  TB.EN = EN; TB.coarse = function () { return coarse; }; TB.spawn = spawn; TB.hitEnemy = hitEnemy; TB.aimEnemy = aimEnemy; TB.enterCD = function () { return enterCD; };
   TB.shrink = shrink; TB.grow = grow; TB.enter = enter; TB.trans = function () { return trans; }; TB.cell = getCell; TB.chunks = chunks; TB.keys = keys;
   requestAnimationFrame(frame);
 })();
