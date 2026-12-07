@@ -72,7 +72,9 @@
     }).join('') + '</div>' +
     '<div class="lab">Family</div>' +
     '<label class="toggle"><input type="checkbox" id="kfKid"> Kid-friendly mode</label>' +
-    '<div class="hint">Hides Make Blue Crystals, the joke pop-up ads and the hiring tile.</div>';
+    '<div class="hint">Hides Make Blue Crystals, the joke pop-up ads and the hiring tile.</div>' +
+    '<div class="lab">Tiles</div>' +
+    '<label class="toggle"><input type="checkbox" id="kfBigSmall"> Make THE BIGGEST GAME EVER one tile small</label>';
   document.body.append(btn, menu);
 
   function currentLook() {
@@ -96,10 +98,21 @@
     sync();
     dispatchEvent(new Event('resize'));
   }
+  function bigSmall(on) {
+    root.classList.toggle('big-small', on);
+    document.querySelectorAll('.game-tile.tile-wide source').forEach(function (src) { src.media = on ? 'all' : '(max-width:1340px)'; });
+  }
+  function setBigSmall(on) {
+    bigSmall(on);
+    try { localStorage.setItem('kaifun_bigsmall', on ? '1' : '0'); } catch (e) { /* private mode */ }
+    sync();
+    dispatchEvent(new Event('resize'));
+  }
   function sync() {
     var cur = currentLook();
     menu.querySelectorAll('.look').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.look === cur ? 'true' : 'false'); });
     menu.querySelector('#kfKid').checked = root.classList.contains('kid-mode');
+    menu.querySelector('#kfBigSmall').checked = root.classList.contains('big-small');
   }
   function open(show) {
     menu.hidden = !show;
@@ -113,6 +126,8 @@
     if (b) setLook(b.dataset.look);
   });
   menu.querySelector('#kfKid').addEventListener('change', function (e) { setKid(e.target.checked); });
+  menu.querySelector('#kfBigSmall').addEventListener('change', function (e) { setBigSmall(e.target.checked); });
+  if (root.classList.contains('big-small')) bigSmall(true);
   document.addEventListener('click', function () { if (!menu.hidden) open(false); });
   addEventListener('keydown', function (e) { if (e.key === 'Escape' && !menu.hidden) { open(false); btn.focus(); } });
   sync();

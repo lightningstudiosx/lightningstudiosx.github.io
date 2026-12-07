@@ -21,6 +21,7 @@ button{font:inherit;color:inherit}
 #stage{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0}
 #view{flex:1;width:100%;min-height:0;display:block;cursor:grab;touch-action:none}
 #view:active{cursor:grabbing}
+#ovl{position:absolute;left:0;top:0;pointer-events:none}
 #mapWrap{position:relative;height:clamp(150px,27vh,260px);padding:0 16px 14px}
 #mapBox{position:relative;height:100%;border:4px solid var(--ink);border-radius:22px;background:#fbfbfc;overflow:hidden;box-shadow:0 6px 0 rgba(22,22,29,.12)}
 #map{width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
@@ -120,7 +121,7 @@ input[type=range]{width:100%;accent-color:var(--red)}
 <a class="home" id="homeLink" href="index.html">&larr; Kai.fun</a>
 <div id="app">
   <div id="stage">
-    <canvas id="view"></canvas>
+    <canvas id="view"></canvas><canvas id="ovl"></canvas>
     <div id="transport" hidden>
       <button class="pill" id="menuBtn">Menu</button>
       <button class="pill on" id="playBtn">Pause</button>
@@ -142,7 +143,8 @@ input[type=range]{width:100%;accent-color:var(--red)}
       <h3>Glass</h3><div class="sw" id="cols"></div></div>
     <div id="pLayout"><h3>Frame map <small>how the frames are laid out</small></h3><div class="chips" id="layouts"></div>
       <div id="drawRow" hidden style="margin-top:8px;font-size:12px;color:var(--mute)">Draw a path on the frame map with your finger or mouse. The frames spread out along it.</div></div>
-    <div id="pMotion"><h3>Slider bar <small>how it moves</small></h3><div class="presets" id="presets"></div></div>
+    <div id="pMotion"><h3>Slider bar <small>how it moves</small></h3><div class="presets" id="presets"></div>
+      <h3>Time tricks <small>from the 4D video</small></h3><div class="chips" id="tricks"></div><div id="trickInfo" style="margin-top:6px;font-size:12px;color:var(--mute)"></div></div>
     <div id="pBar"><h3>Bar shape</h3>
       <div class="row"><label>Width</label><input type="range" id="rW" min="2" max="320" value="12"><output id="oW"></output></div>
       <div class="row"><label>Length</label><input type="range" id="rL" min="30" max="1210" value="260"><output id="oL"></output></div>
@@ -151,6 +153,7 @@ input[type=range]{width:100%;accent-color:var(--red)}
       <div class="row" id="rowSlant"><label>Slant</label><input type="range" id="rS" min="-80" max="80" value="0"><output id="oS"></output></div>
       <div class="row" id="rowTilt"><label>Tilt as it goes</label><input type="range" id="rT" min="-180" max="180" value="0"><output id="oT"></output></div>
       <div class="row" id="rowTurns"><label>Turns</label><input type="range" id="rN" min="1" max="4" value="1"><output id="oN"></output></div>
+      <div class="row" id="rowBend"><label>Bend</label><input type="range" id="rB" min="-60" max="60" value="0"><output id="oB"></output></div>
       <div class="row" id="rowSpeed"><label>Sweep time</label><input type="range" id="rV" min="10" max="160" value="40"><output id="oV"></output></div>
     </div>
     <div id="pLook"><h3>The 4D sculpture</h3>
@@ -182,6 +185,9 @@ input[type=range]{width:100%;accent-color:var(--red)}
     <li><b>The frame map</b> at the bottom has one little dancer for every frame. On a strip they go in order like a timeline, but you can lay them out in rows, a clock, a loop, a spiral, a wave, a zigzag, scattered, or along a path you draw.</li>
     <li><b>The red slider bar</b> lights up every frame it touches, and those frames turn red in 3D. A thin bar on a strip is a normal playhead, so the dancer just dances. Make it wider and you get a red smear of motion.</li>
     <li><b>Move it any way you like.</b> Slide it from any direction, top to bottom, slanted, tilting as it goes, spinning in the middle, spinning right across like a clock hand, wiping, orbiting or bouncing. Or drag it yourself: drag the bar to move it, drag an end dot to turn and stretch it, scroll to turn it.</li>
+    <li><b>Slanted body</b> (Time tricks) turns the strip into the dancer's body: the top of the strip is the head and the bottom is the feet. Slant the bar and the head plays one frame while the feet play another, with every height in between blended, so the body stays in one piece but smears through time. Bend curves the bar for a wobblier smear.</li>
+    <li><b>Sideways through time:</b> lay the bar flat and it cuts every frame at one height, like an MRI slice through the whole dance.</li>
+    <li><b>Dotted paths</b> draw red dots along the path the head, hands and feet take through every frame.</li>
     <li><b>Stretch time</b> spreads the frames out in space, so the sculpture becomes a long film of poses.</li>
     <li><b>Render</b> saves a picture, a frame sheet of the whole sweep, or a video.</li>
     <li>Keys: Space plays or pauses, arrows nudge the bar, Q and E turn it, [ and ] change the width.</li>
@@ -402,14 +408,43 @@ const GL = {};
     vShade = h(iF.y * 17.1 + iF.z * 3.7 + aFace * 1.31);
     gl_Position = uVP * vec4(w, 1.);
   }`;
+  // time displacement: ONE body, but every point of it lives at its own frame, picked by its height
+  // and where the slanted (or bent) bar crosses that height on the strip. Shared joints share a time, so it stays connected.
+  const VSD = `#version 300 es
+  precision highp float; precision highp int;
+  layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNrm; layout(location=2) in float aFace;
+  layout(location=3) in vec4 iJ; layout(location=4) in vec4 iR;
+  uniform mat4 uVP; uniform highp sampler2D uJ; uniform int uPass; uniform float uN; uniform vec3 uLight; uniform vec4 uBar; uniform vec3 uMapY;
+  out vec3 vN; out vec3 vW; out float vShade; out float vT;
+  float h(float n){ return fract(sin(n*12.9898)*43758.5453); }
+  vec3 J(int j, float f){ int i0 = int(floor(f)); int i1 = min(i0 + 1, int(uN) - 1); return mix(texelFetch(uJ, ivec2(i0, j), 0).xyz, texelFetch(uJ, ivec2(i1, j), 0).xyz, f - float(i0)); }
+  float frameAt(float k){
+    float y = mix(uMapY.x, uMapY.y, k), dy = y - uBar.y;
+    float x = abs(uBar.w) > 1e-3 ? uBar.x + uBar.z * dy / uBar.w : uBar.x;
+    x += uMapY.z * dy * dy / 100.;
+    return clamp((x - 40.) / 920. * uN - .5, 0., uN - 1.001);
+  }
+  void main(){
+    float f = frameAt(mix(iJ.z, iJ.w, aPos.y));
+    vec3 a = J(int(iJ.x + .5), f), b = J(int(iJ.y + .5), f); vec3 d = b - a; float L = max(length(d), 1e-4); vec3 dir = d / L;
+    vec3 ref = abs(dir.z) < .9 ? vec3(0,0,1) : vec3(1,0,0);
+    vec3 u = normalize(cross(dir, ref)), v = cross(u, dir);
+    float r = mix(iR.x, iR.y, aPos.y), fl = iR.z;
+    vec3 w = a - dir * iR.x * .35 + dir * (L + (iR.x + iR.y) * .35) * aPos.y + (u * aPos.x + v * aPos.z * fl) * r;
+    vec3 n = abs(aNrm.y) > .5 ? dir * aNrm.y : normalize(u * aNrm.x + v * aNrm.z / fl);
+    if (uPass == 2) { w = w - uLight * (w.y / uLight.y); w.y = .002; }
+    vN = n; vW = w; vT = f / max(1., uN - 1.); vShade = h(iR.w * 3.7 + aFace * 1.31);
+    gl_Position = uVP * vec4(w, 1.);
+  }`;
   const FS = `#version 300 es
   precision highp float; precision highp int;
   in vec3 vN; in vec3 vW; in float vShade; in float vT;
-  uniform int uPass; uniform vec3 uCol; uniform vec3 uCol2; uniform int uRainbow; uniform vec3 uEye; uniform float uGhostA;
+  uniform int uPass; uniform vec3 uCol; uniform vec3 uCol2; uniform int uRainbow; uniform vec3 uEye; uniform float uGhostA; uniform vec2 uClip;
   out vec4 o;
   vec3 hue(float t){ return clamp(abs(fract(t + vec3(0., .667, .333)) * 6. - 3.) - 1., 0., 1.); }
   void main(){
     if (uPass == 2) { o = vec4(.18, .2, .28, .16); return; }
+    if (uPass == 1 && uClip.y > uClip.x && (vW.y < uClip.x || vW.y > uClip.y)) discard;
     vec3 n = normalize(vN), V = normalize(uEye - vW);
     vec3 L1 = normalize(vec3(-.45, .85, .55)), L2 = normalize(vec3(.7, .3, -.4));
     float k1 = max(dot(n, L1), 0.), k2 = max(dot(n, L2), 0.), hemi = .5 + .5 * n.y;
@@ -454,8 +489,11 @@ const GL = {};
     const push = (x, y, z, nx, ny, nz, f) => v.push(x, y, z, nx, ny, nz, f);
     for (let k = 0; k < 6; k++) {
       const [x0, z0] = pt(k), [x1, z1] = pt(k + 1), m = ((k + 0.5) / 6) * TAU + Math.PI / 6, nx = C(m), nz = S(m);
-      push(x0, 0, z0, nx, 0, nz, k); push(x1, 0, z1, nx, 0, nz, k); push(x1, 1, z1, nx, 0, nz, k);
-      push(x0, 0, z0, nx, 0, nz, k); push(x1, 1, z1, nx, 0, nz, k); push(x0, 1, z0, nx, 0, nz, k);
+      for (let q = 0; q < 4; q++) {
+        const y0 = q / 4, y1 = (q + 1) / 4;
+        push(x0, y0, z0, nx, 0, nz, k); push(x1, y0, z1, nx, 0, nz, k); push(x1, y1, z1, nx, 0, nz, k);
+        push(x0, y0, z0, nx, 0, nz, k); push(x1, y1, z1, nx, 0, nz, k); push(x0, y1, z0, nx, 0, nz, k);
+      }
       push(0, 0, 0, 0, -1, 0, 6); push(x1, 0, z1, 0, -1, 0, 6); push(x0, 0, z0, 0, -1, 0, 6);
       push(0, 1, 0, 0, 1, 0, 7); push(x0, 1, z0, 0, 1, 0, 7); push(x1, 1, z1, 0, 1, 0, 7);
     }
@@ -488,7 +526,7 @@ const GL = {};
     const g = canvas.getContext('webgl2', { antialias: true, stencil: true, preserveDrawingBuffer: true, alpha: false });
     if (!g) return null;
     const R = { g, canvas };
-    R.main = prog(g, VS, FS); R.bg = prog(g, BG_VS, BG_FS); R.fl = prog(g, FL_VS, FL_FS);
+    R.main = prog(g, VS, FS); R.disp = prog(g, VSD, FS); R.bg = prog(g, BG_VS, BG_FS); R.fl = prog(g, FL_VS, FL_FS);
     // prism mesh
     R.mesh = prism(); R.nv = R.mesh.length / 7;
     R.vao = g.createVertexArray(); g.bindVertexArray(R.vao);
@@ -499,6 +537,15 @@ const GL = {};
     R.ib = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, R.ib);
     for (const [loc, n, off] of [[3, 4, 0], [4, 4, 16], [5, 3, 32]]) { g.enableVertexAttribArray(loc); g.vertexAttribPointer(loc, n, g.FLOAT, false, 44, off); g.vertexAttribDivisor(loc, 1); }
     g.bindVertexArray(null);
+    R.dvao = g.createVertexArray(); g.bindVertexArray(R.dvao);
+    g.bindBuffer(g.ARRAY_BUFFER, mb);
+    g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 3, g.FLOAT, false, 28, 0);
+    g.enableVertexAttribArray(1); g.vertexAttribPointer(1, 3, g.FLOAT, false, 28, 12);
+    g.enableVertexAttribArray(2); g.vertexAttribPointer(2, 1, g.FLOAT, false, 28, 24);
+    R.dib = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, R.dib);
+    for (const [loc, off] of [[3, 0], [4, 16]]) { g.enableVertexAttribArray(loc); g.vertexAttribPointer(loc, 4, g.FLOAT, false, 32, off); g.vertexAttribDivisor(loc, 1); }
+    g.bindVertexArray(null);
+    R.jtex = g.createTexture();
     // quad
     R.qvao = g.createVertexArray(); g.bindVertexArray(R.qvao);
     const qb = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, qb); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW);
@@ -526,6 +573,18 @@ const GL = {};
     }
     g.bindBuffer(g.ARRAY_BUFFER, R.ib); g.bufferData(g.ARRAY_BUFFER, d, g.STATIC_DRAW);
     R.inst = n; R.N = N; R.baked = baked;
+    // joints as a texture (frame across, joint down) for the time-displaced body
+    const jt = new Float32Array(N * NJ * 4);
+    for (let f = 0; f < N; f++) for (let j = 0; j < NJ; j++) { const o4 = (j * N + f) * 4, o3 = (f * NJ + j) * 3; jt[o4] = baked.j[o3]; jt[o4 + 1] = baked.j[o3 + 1]; jt[o4 + 2] = baked.j[o3 + 2]; jt[o4 + 3] = 1; }
+    g.bindTexture(g.TEXTURE_2D, R.jtex); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA32F, N, NJ, 0, g.RGBA, g.FLOAT, jt);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.NEAREST); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.NEAREST);
+    g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
+    // each joint's height on a standing body: 0 = feet, 1 = top of the head (rows of the strip map onto these)
+    const ref = new Float32Array(NJ * 3); fk(P0(), ref, 0); let top = 0; for (let j = 0; j < NJ; j++) top = Math.max(top, ref[j * 3 + 1]);
+    const rank = (j) => clamp(ref[j * 3 + 1] / top, 0, 1);
+    const dd = new Float32Array(PARTS.length * 8);
+    PARTS.forEach((p, i) => { dd.set([p[0], p[1], rank(p[0]), rank(p[1]), p[2], p[3], p[4], i], i * 8); });
+    g.bindBuffer(g.ARRAY_BUFFER, R.dib); g.bufferData(g.ARRAY_BUFFER, dd, g.STATIC_DRAW);
   };
   // sel: Uint8Array N (1 = red), ghost: Uint8Array N (1 = show in the sculpture)
   GL.draw = function (R, o) {
@@ -547,7 +606,7 @@ const GL = {};
     const m = R.main; g.useProgram(m.p); g.bindVertexArray(R.vao);
     g.uniformMatrix4fv(m.u.uVP, false, VP); g.uniform1i(m.u.uSel, 0); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, R.sel);
     g.uniform3fv(m.u.uSpread, o.spread); g.uniform1f(m.u.uN, R.N); g.uniform3fv(m.u.uLight, R.light); g.uniform3fv(m.u.uEye, eye);
-    g.uniform3fv(m.u.uCol, o.col); g.uniform3fv(m.u.uCol2, o.col2); g.uniform1i(m.u.uRainbow, o.rainbow ? 1 : 0); g.uniform1f(m.u.uGhostA, o.ghostA);
+    g.uniform3fv(m.u.uCol, o.col); g.uniform3fv(m.u.uCol2, o.col2); g.uniform1i(m.u.uRainbow, o.rainbow ? 1 : 0); g.uniform1f(m.u.uGhostA, o.ghostA); g.uniform2fv(m.u.uClip, o.clip || [0, 0]);
     // shadow: once per pixel
     if (o.shadow) {
       g.enable(g.BLEND); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA); g.enable(g.STENCIL_TEST); g.stencilFunc(g.EQUAL, 0, 0xff); g.stencilOp(g.KEEP, g.KEEP, g.INCR);
@@ -556,6 +615,21 @@ const GL = {};
       g.disable(g.POLYGON_OFFSET_FILL); g.depthMask(true); g.disable(g.STENCIL_TEST); g.disable(g.BLEND);
     }
     g.uniform1i(m.u.uPass, 0); g.drawArraysInstanced(g.TRIANGLES, 0, R.nv, R.inst);
+    if (o.disp) {
+      const D = R.disp; g.useProgram(D.p); g.bindVertexArray(R.dvao);
+      g.uniformMatrix4fv(D.u.uVP, false, VP); g.uniform1i(D.u.uJ, 1); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, R.jtex); g.activeTexture(g.TEXTURE0);
+      g.uniform1f(D.u.uN, R.N); g.uniform3fv(D.u.uLight, R.light); g.uniform4fv(D.u.uBar, o.disp.bar); g.uniform3fv(D.u.uMapY, o.disp.map);
+      g.uniform3fv(D.u.uEye, eye); g.uniform3fv(D.u.uCol, o.col); g.uniform3fv(D.u.uCol2, o.col2); g.uniform1i(D.u.uRainbow, o.rainbow ? 1 : 0); g.uniform1f(D.u.uGhostA, o.ghostA); g.uniform2fv(D.u.uClip, [0, 0]);
+      if (o.shadow) {
+        g.enable(g.BLEND); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA); g.enable(g.STENCIL_TEST); g.stencilFunc(g.EQUAL, 0, 0xff); g.stencilOp(g.KEEP, g.KEEP, g.INCR);
+        g.depthMask(false); g.enable(g.POLYGON_OFFSET_FILL); g.polygonOffset(-2, -2);
+        g.uniform1i(D.u.uPass, 2); g.drawArraysInstanced(g.TRIANGLES, 0, R.nv, PARTS.length);
+        g.disable(g.POLYGON_OFFSET_FILL); g.depthMask(true); g.disable(g.STENCIL_TEST); g.disable(g.BLEND);
+      }
+      g.clear(g.DEPTH_BUFFER_BIT);
+      g.uniform1i(D.u.uPass, 1); g.drawArraysInstanced(g.TRIANGLES, 0, R.nv, PARTS.length);
+      g.bindVertexArray(null); return;
+    }
     // red frames always win over the white sculpture (like the playhead frame in the video)
     if (!o.buried) g.clear(g.DEPTH_BUFFER_BIT);
     g.uniform1i(m.u.uPass, 1); g.drawArraysInstanced(g.TRIANGLES, 0, R.nv, R.inst);
@@ -571,7 +645,7 @@ const GL = {};
 // ===== map.js =====
 // map.js - 4D ANIM: the frame map. Every frame of the dance is a dot (a tiny dancer) laid out in 2D,
 // and the slider bar is a line you can slide, tilt, widen, shorten and spin across it. Frames under the bar turn red.
-const MAP = { W: 1000, H: 250 };
+const MAP = { W: 1000, H: 250, TOP: 91, FEET: 143 }; // on the strip, a frame's dancer runs from TOP (head) to FEET
 (() => {
   // ---------- layouts: frame i of N -> [x, y] in map space (1000 x 250)
   const rng = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -672,8 +746,24 @@ const MAP = { W: 1000, H: 250 };
     // a dot for every frame, a little dancer for every few, and a red dancer for every frame under the bar
     for (let i = 0; i < N; i++) { const p = pts[i]; ctx.fillStyle = sel[i] ? '#ff1d2e' : '#b4b7c2'; ctx.beginPath(); ctx.arc(p[0], p[1] + fh * 0.62, sel[i] ? 3.4 : 2.2, 0, TAU); ctx.fill(); }
     if (!st.dots) {
-      for (let i = 0; i < N; i += every) if (!sel[i]) MAP.figure(ctx, baked, i, pts[i][0], pts[i][1], fh, '#868996', 2);
-      let shown = 0; for (let i = 0; i < N; i++) if (sel[i] && (shown++ < 60 || i % 3 === 0)) MAP.figure(ctx, baked, i, pts[i][0], pts[i][1], fh, '#ff1d2e', 2.6);
+      for (let i = 0; i < N; i += every) if (!sel[i] || st.disp) MAP.figure(ctx, baked, i, pts[i][0], pts[i][1], fh, st.disp && sel[i] ? '#ff8a93' : '#868996', 2);
+      let shown = 0; for (let i = 0; i < N; i++) if (sel[i] && !st.disp && (shown++ < 60 || i % 3 === 0)) MAP.figure(ctx, baked, i, pts[i][0], pts[i][1], fh, '#ff1d2e', 2.6);
+    }
+    // time displacement: the strip's height is the body's height (head at the top, feet at the bottom)
+    if (st.disp) {
+      ctx.save(); ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(255,29,46,.35)'; ctx.lineWidth = 1.5;
+      for (const y of [MAP.TOP, MAP.FEET]) { ctx.beginPath(); ctx.moveTo(30, y); ctx.lineTo(970, y); ctx.stroke(); }
+      ctx.setLineDash([]); ctx.fillStyle = '#ff1d2e'; ctx.font = '700 12px Inter, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText('head', 6, MAP.TOP + 4); ctx.fillText('feet', 6, MAP.FEET + 4); ctx.restore();
+    }
+    if (st.disp && st.disp.bend && Math.abs(S(bar.ang)) > 0.2) {
+      // a bent playhead: a curve through time
+      const tx = C(bar.ang), ty = S(bar.ang), xAt = (y) => bar.cx + tx * (y - bar.cy) / ty + st.disp.bend * (y - bar.cy) * (y - bar.cy) / 100;
+      ctx.save(); ctx.strokeStyle = 'rgba(255,29,46,.22)'; ctx.lineWidth = bar.w; ctx.beginPath();
+      for (let y = MAP.TOP - 45; y <= MAP.FEET + 45; y += 3) (y === MAP.TOP - 45 ? ctx.moveTo(xAt(y), y) : ctx.lineTo(xAt(y), y)); ctx.stroke();
+      ctx.strokeStyle = '#ff1d2e'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
+      if (st.disp.fTop != null) { ctx.fillStyle = '#ff1d2e'; ctx.font = '16px "Archivo Black", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Frame ' + (Math.round(st.disp.fTop) + 1), xAt(MAP.TOP - 30), MAP.TOP - 32); ctx.fillText('Frame ' + (Math.round(st.disp.fBot) + 1), xAt(MAP.FEET + 30), MAP.FEET + 44); }
+      return;
     }
     // the bar
     const [a, b] = MAP.ends(bar), long = bar.len > 1500;
@@ -689,6 +779,11 @@ const MAP = { W: 1000, H: 250 };
     }
     ctx.fillStyle = '#ff1d2e'; ctx.beginPath(); ctx.arc(bar.cx, bar.cy, bar.anchor === 'end' ? 6 : 4, 0, TAU); ctx.fill();
     ctx.restore();
+    if (st.disp && st.disp.fTop != null && Math.abs(Math.round(st.disp.fTop) - Math.round(st.disp.fBot)) > 0) {
+      const tx = C(bar.ang), ty = S(bar.ang), xAt = (y) => bar.cx + tx * (y - bar.cy) / ty;
+      ctx.fillStyle = '#ff1d2e'; ctx.font = '16px "Archivo Black", sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('Frame ' + (Math.round(st.disp.fTop) + 1), clamp(xAt(MAP.TOP - 30), 40, 960), MAP.TOP - 32); ctx.fillText('Frame ' + (Math.round(st.disp.fBot) + 1), clamp(xAt(MAP.FEET + 30), 40, 960), MAP.FEET + 44);
+    }
   };
   // label for the selection: "Frame 68", "Frames 40-52" or "17 frames"
   MAP.label = function (sel) {
@@ -769,6 +864,7 @@ const AU = (() => {
     mode: 'home', dance: SV.dance, layout: 'strip', path: null, bar: MAP.bar(),
     motion: { kind: 'slide', dir: 0, slant: 0, tilt: 0, turns: 1, pivot: [500, 125], lane: 0 }, preset: 'slide',
     sweep: 4, s: 0, playing: true, ghost: 'all', spread: 0, axis: 'x', cam: { y: 0.6, p: 0.28, d: 6, t: [0, 0.95, 0] }, camAuto: true,
+    disp: false, bend: 0, trails: false, side: false, dinfo: {},
     pts: [], sel: new Uint8Array(512), gh: new Uint8Array(512), cur: null, level: null, target: null, peek: false, drawing: false,
   };
   const R = GL.make(view);
@@ -838,8 +934,12 @@ const AU = (() => {
       cs.appendChild(b);
     });
     const ls = $('layouts'); ls.innerHTML = '';
-    for (const k in MAP.LAYOUTS) chip(ls, MAP.LAYOUTS[k].name, st.layout === k, () => { st.layout = k; if (k === 'draw') { st.drawing = true; toast('Draw a path on the frame map'); } relayout(); renderChips(); });
+    for (const k in MAP.LAYOUTS) chip(ls, MAP.LAYOUTS[k].name, st.layout === k, () => { st.layout = k; if (k !== 'strip') st.disp = false; if (k === 'draw') { st.drawing = true; toast('Draw a path on the frame map'); } relayout(); renderChips(); });
     $('drawRow').hidden = st.layout !== 'draw';
+    const tk = $('tricks'); tk.innerHTML = '';
+    chip(tk, 'Slanted body', st.disp, () => toggleDisp());
+    chip(tk, 'Dotted paths', st.trails, () => { st.trails = !st.trails; renderChips(); });
+    $('trickInfo').textContent = st.disp ? (st.side ? 'Bar lying sideways: you see one slice of the body through every frame at once.' : 'The strip is the body: top = head, bottom = feet. Slant or bend the bar and each part of the body plays its own frame, still joined up.') : st.trails ? 'Red dots follow the head, hands and feet through every frame, joined up in order.' : '';
     const gs = $('ghosts'); gs.innerHTML = '';
     [['all', 'Whole dance'], ['trail', 'Trail'], ['off', 'Hidden']].forEach(([k, n]) => chip(gs, n, st.ghost === k, () => { st.ghost = k; renderChips(); syncUI(); }));
     const ax = $('axes'); ax.innerHTML = '';
@@ -854,6 +954,15 @@ const AU = (() => {
   const still = document.createElement('button'); still.className = 'pre'; still.dataset.id = 'still'; still.innerHTML = '<canvas width="104" height="52"></canvas>Drag it yourself';
   { const g = still.firstChild.getContext('2d'); g.fillStyle = '#f3f3f6'; g.fillRect(0, 0, 104, 52); g.strokeStyle = '#ff1d2e'; g.lineWidth = 3; g.beginPath(); g.moveTo(52, 6); g.lineTo(52, 46); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(52, 6, 4, 0, TAU); g.fill(); g.stroke(); }
   still.onclick = () => holdStill(); pr.appendChild(still);
+  function toggleDisp() {
+    st.disp = !st.disp;
+    if (st.disp) {
+      st.layout = 'strip'; relayout(); st.ghost = 'off';
+      applyPreset(PRESETS.find((p) => p.id === 'diag')); st.motion.slant = -70; st.bar.len = 260; st.bar.w = 6; st.sweep = Math.max(st.sweep, 6);
+      toast('Slanted body: head and feet now play different frames');
+    } else st.ghost = 'all';
+    renderChips(); syncUI();
+  }
   function holdStill() { if (st.cur) Object.assign(st.bar, st.cur); st.motion.kind = 'still'; st.preset = 'still'; syncUI(); }
 
   // sliders
@@ -862,7 +971,7 @@ const AU = (() => {
     W: R2('rW', (v) => (st.bar.w = v)), L: R2('rL', (v) => (st.bar.len = v >= 1200 ? 5000 : v)),
     A: R2('rA', (v) => { if (st.motion.kind !== 'still') holdStill(); st.bar.ang = (v * Math.PI) / 180; }),
     D: R2('rD', (v) => (st.motion.dir = v)), S: R2('rS', (v) => (st.motion.slant = v)), T: R2('rT', (v) => (st.motion.tilt = v)),
-    N: R2('rN', (v) => (st.motion.turns = v)), V: R2('rV', (v) => (st.sweep = v / 10)), X: R2('rX', (v) => { st.spread = v / 100; fitCam(); }),
+    N: R2('rN', (v) => (st.motion.turns = v)), V: R2('rV', (v) => (st.sweep = v / 10)), B: R2('rB', (v) => (st.bend = v)), X: R2('rX', (v) => { st.spread = v / 100; fitCam(); }),
   };
   function syncUI() {
     const m = st.motion, k = m.kind;
@@ -874,6 +983,7 @@ const AU = (() => {
     $('rT').value = m.tilt || 0; $('oT').textContent = (m.tilt || 0) + '°';
     $('rN').value = m.turns || 1; $('oN').textContent = (m.turns || 1) + '×';
     $('rV').value = st.sweep * 10; $('oV').textContent = st.sweep.toFixed(1) + 's';
+    $('rB').value = st.bend; $('oB').textContent = st.bend; $('rowBend').hidden = !st.disp;
     $('rX').value = st.spread * 100; $('oX').textContent = Math.round(st.spread * 100) + '%';
     $('rowAng').hidden = k !== 'still';
     $('rowDir').hidden = k === 'still';
@@ -1039,10 +1149,11 @@ const AU = (() => {
     g.fillStyle = '#f6f6f8'; g.fillRect(0, 0, c.width, c.height);
     const W = view.width, H = view.height, a = w / vh; let sw = W, sh = W / a; if (sh > H) { sh = H; sw = H * a; }
     g.drawImage(view, (W - sw) / 2, (H - sh) / 2, sw, sh, 0, 0, w, vh);
+    if (st.trails && ovl.width) g.drawImage(ovl, (W - sw) / 2 * ovl.width / W, (H - sh) / 2 * ovl.height / H, sw * ovl.width / W, sh * ovl.height / H, 0, 0, w, vh);
     const pad = w * 0.02, mx = pad, my = vh + pad * 0.6, mw = w - pad * 2, mhh = mh;
     g.save(); g.beginPath(); g.roundRect(mx, my, mw, mhh, mhh * 0.16); g.fillStyle = '#fbfbfc'; g.fill(); g.lineWidth = Math.max(2, w / 300); g.strokeStyle = '#16161d'; g.stroke(); g.clip();
     const k = Math.min(mw / MAP.W, mhh / MAP.H); g.translate(mx + (mw - MAP.W * k) / 2, my + (mhh - MAP.H * k) / 2); g.scale(k, k);
-    MAP.draw(g, { layout: st.layout, pts: st.pts, sel: st.sel, baked: baked[st.dance], bar: st.cur || st.bar }); g.restore();
+    MAP.draw(g, { layout: st.layout, disp: st.disp && st.mode === 'studio' ? st.dinfo : null, pts: st.pts, sel: st.sel, baked: baked[st.dance], bar: st.cur || st.bar }); g.restore();
     if (label !== false) { g.font = `${Math.round(w / 38)}px "Archivo Black", sans-serif`; g.fillStyle = '#ff1d2e'; g.textAlign = 'center'; g.fillText(MAP.label(st.sel.subarray(0, baked[st.dance].N)), w / 2, vh - w * 0.008); }
     g.font = `700 ${Math.round(w / 70)}px Inter, sans-serif`; g.fillStyle = '#9a9caa'; g.textAlign = 'right'; g.fillText('4D ANIM · kai.fun', w - pad, c.height - pad * 0.5);
     return c;
@@ -1154,6 +1265,25 @@ const AU = (() => {
       for (let i = 0; i < N; i++) { const dx = st.pts[i][0] - b.cx, dy = st.pts[i][1] - b.cy, al = dx * tx + dy * ty, ac = Math.abs(-dx * ty + dy * tx); if (al >= lo && al <= hi && ac < bd) { bd = ac; best = i; } }
       if (best >= 0) st.sel[best] = 1;
     }
+    // time displacement: each height of the body takes its frame from where the bar crosses that row of the strip
+    st.dinfo = {};
+    if (st.disp && st.mode === 'studio') {
+      const b = st.cur, tx = C(b.ang), ty = S(b.ang);
+      st.side = Math.abs(ty) < 0.2;
+      st.sel.fill(0);
+      if (!st.side) {
+        const fAt = (k) => { const y = lerp(MAP.FEET, MAP.TOP, k), dy = y - b.cy; const x = b.cx + tx * dy / ty + st.bend * dy * dy / 100; return clamp(((x - 40) / 920) * N - 0.5, 0, N - 1.001); };
+        let lo = 1e9, hi = -1e9; for (let k = 0; k <= 1.0001; k += 0.05) { const f = fAt(k); lo = Math.min(lo, f); hi = Math.max(hi, f); }
+        for (let i = Math.round(lo); i <= Math.round(hi); i++) st.sel[i] = 1;
+        st.dinfo = { fTop: fAt(1), fBot: fAt(0), bend: st.bend };
+      } else {
+        // lying sideways through time: every frame the bar covers, but only one slice of the body
+        const [a, e] = MAP.ends(b), x0 = Math.min(a[0], e[0]), x1 = Math.max(a[0], e[0]);
+        for (let i = 0; i < N; i++) if (st.pts[i][0] >= x0 && st.pts[i][0] <= x1) st.sel[i] = 1;
+        const h = clamp((MAP.FEET - b.cy) / (MAP.FEET - MAP.TOP), 0, 1), th = Math.max(0.03, (b.w / (MAP.FEET - MAP.TOP)) * 0.9);
+        st.dinfo = { clip: [h * 1.8 - th, h * 1.8 + th], h };
+      }
+    } else st.side = false;
     // which frames stay in the white sculpture
     if (st.ghost === 'all') for (let i = 0; i < N; i++) st.gh[i] = 1;
     else if (st.ghost === 'off') st.gh.fill(0);
@@ -1161,7 +1291,26 @@ const AU = (() => {
   }
   function drawGL(sel) {
     const c = COLS.find((x) => x.id === SV.col) || COLS[0];
-    GL.draw(R, { sel, ghost: st.gh, cam: st.cam, spread: spreadVec(), col: c.c, col2: c.c2, rainbow: !!c.rainbow, ghostA: 1, shadow: true, buried: false });
+    const D = st.disp && st.mode === 'studio', d = st.dinfo;
+    GL.draw(R, { sel: D && !st.side ? ZERO : sel, ghost: st.gh, cam: st.cam, spread: D ? [0, 0, 0] : spreadVec(), col: c.c, col2: c.c2, rainbow: !!c.rainbow, ghostA: 1, shadow: true, buried: false,
+      disp: D && !st.side ? { bar: [st.cur.cx, st.cur.cy, C(st.cur.ang), S(st.cur.ang)], map: [MAP.FEET, MAP.TOP, st.bend] } : null, clip: D && st.side ? d.clip : null });
+    drawTrails();
+  }
+  const ZERO = new Uint8Array(512);
+  // dotted paths: where the head, hands and feet go through every frame, dots joined in order (like the video's red vertex dots)
+  const ovl = $('ovl'), octx = ovl.getContext('2d');
+  function drawTrails() {
+    const W = view.clientWidth, H = view.clientHeight, d = Math.min(2, devicePixelRatio || 1);
+    if (ovl.width !== Math.round(W * d) || ovl.height !== Math.round(H * d)) { ovl.width = Math.round(W * d); ovl.height = Math.round(H * d); ovl.style.width = W + 'px'; ovl.style.height = H + 'px'; }
+    octx.setTransform(1, 0, 0, 1, 0, 0); octx.clearRect(0, 0, ovl.width, ovl.height);
+    if (!st.trails || st.mode === 'home') return;
+    octx.setTransform(d, 0, 0, d, 0, 0);
+    const b = baked[st.dance], N = b.N, sp = st.disp && st.mode === 'studio' ? [0, 0, 0] : spreadVec();
+    for (const j of [J.top, J.haL, J.haR, J.toL, J.toR]) {
+      const P = []; for (let f = 0; f < N; f++) { const o = (f * NJ + j) * 3, k = f / Math.max(1, N - 1) - 0.5, q = GL.project(R, [b.j[o] + sp[0] * k, b.j[o + 1] + sp[1] * k, b.j[o + 2] + sp[2] * k]); P.push([q[0] * W, q[1] * H]); }
+      octx.strokeStyle = 'rgba(255,29,46,.28)'; octx.lineWidth = 1.2; octx.beginPath(); P.forEach((p, i) => (i ? octx.lineTo(p[0], p[1]) : octx.moveTo(p[0], p[1]))); octx.stroke();
+      for (let f = 0; f < N; f++) { const on = st.sel[f]; octx.fillStyle = on ? '#ff1d2e' : 'rgba(170,20,32,.75)'; octx.beginPath(); octx.arc(P[f][0], P[f][1], on ? 3.4 : 1.9, 0, TAU); octx.fill(); }
+    }
   }
   let last = performance.now();
   function frame(now) {
@@ -1172,11 +1321,12 @@ const AU = (() => {
     // map
     mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.fillStyle = '#fbfbfc'; mctx.fillRect(0, 0, mapCv.width, mapCv.height);
     mctx.setTransform(mview.k, 0, 0, mview.k, mview.ox, mview.oy);
-    MAP.draw(mctx, { layout: st.layout, pts: st.pts, sel: st.sel, baked: baked[st.dance], bar: st.cur, peek: st.peek && st.target ? st.target.sel : null });
+    MAP.draw(mctx, { layout: st.layout, disp: st.disp && st.mode === 'studio' ? st.dinfo : null, pts: st.pts, sel: st.sel, baked: baked[st.dance], bar: st.cur, peek: st.peek && st.target ? st.target.sel : null });
     // label over the bar, like a playhead readout
     const N = baked[st.dance].N; let sx = 0, n = 0; for (let i = 0; i < N; i++) if (st.sel[i]) { sx += st.pts[i][0]; n++; }
     const lx = n ? sx / n : st.cur.cx, r = mapCv.clientWidth, px = (lx * mview.k + mview.ox) / (mapCv.width || 1) * r;
-    const fl = $('flabel'); fl.textContent = MAP.label(st.sel.subarray(0, N)); fl.style.left = clamp(px + 16, 80, r - 60) + 'px';
+    const fl = $('flabel'); fl.textContent = st.disp && st.mode === 'studio' ? (st.side ? 'Sideways through time · slice at ' + Math.round(st.dinfo.h * 100) + '% height' : Math.round(st.dinfo.fTop) === Math.round(st.dinfo.fBot) ? 'Frame ' + (Math.round(st.dinfo.fTop) + 1) : 'Head: frame ' + (Math.round(st.dinfo.fTop) + 1) + ' · Feet: frame ' + (Math.round(st.dinfo.fBot) + 1)) : MAP.label(st.sel.subarray(0, N)); fl.style.left = clamp(px + 16, 80, r - 60) + 'px';
+    if (st.disp && st.side !== st.lastSide) { st.lastSide = st.side; renderChips(); }
     if (document.activeElement !== $('scrub')) $('scrub').value = Math.round(st.s * 1000);
     if (st.target) { const sc = score(); $('meter').firstChild.style.width = sc * 100 + '%'; $('cMatch').textContent = 'Match ' + Math.round(sc * 100) + '%'; }
     if (rec) {
@@ -1188,7 +1338,7 @@ const AU = (() => {
   }
 
   // ---------- debug / test handle
-  window.FD = { st, R, baked, LEVELS, MAP, score, startLevel, startStudio, startInfinite, goHome, applyPreset, PRESETS, setDance, save: () => SV, stepSel, drawGL,
+  window.FD = { toggleDisp, st, R, baked, LEVELS, MAP, score, startLevel, startStudio, startInfinite, goHome, applyPreset, PRESETS, setDance, save: () => SV, stepSel, drawGL,
     solve: () => { if (!st.target) return; Object.assign(st.bar, st.target.bar); st.motion.kind = 'still'; st.preset = 'still'; syncUI(); } };
 
   resize(); setDance(SV.dance in baked ? SV.dance : 'main'); applyPreset(PRESETS[0]); goHome();
