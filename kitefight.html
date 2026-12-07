@@ -206,8 +206,9 @@ h1,h2,h3{font-family:var(--big);font-weight:400;letter-spacing:1px;margin:0}
     <div class="gran"><canvas id="howGran" width="112" height="112"></canvas><div><b>Gran:</b> Listen close, dumpling. I'm only saying this four or five hundred more times.</div></div>
     <ol>
       <li><b>Pull:</b> hold the mouse button, Space, or your finger on the screen. Your kite flies toward the pointer and climbs. Pulling slowly reels line in.</li>
-      <li><b>Let out:</b> let go. Line runs off the spool, the kite drifts with the wind and sinks. Let out, then pull, to reach further.</li>
-      <li><b>Steer:</b> move the pointer (or your finger). Keyboard: A/D or arrow keys turn the kite, Space or W pulls.</li>
+      <li><b>More line:</b> keep holding and point past the end of your string. The spool feeds line out while your kite keeps flying, so it goes further and higher (watch the LINE bar). Keyboard: hold S or the down arrow.</li>
+      <li><b>Go slack:</b> let go. The kite drifts with the wind and sinks, and line runs off fast. Handy for sawing.</li>
+      <li><b>Steer:</b> move the pointer (or your finger). Keyboard: A/D or left/right arrows turn the kite, Space or W pulls, S or down feeds out more line.</li>
       <li><b>Cross strings:</b> fly so your string lies across your rival's. The crossing point glows.</li>
       <li><b>Saw!</b> whichever string runs faster through the crossing does the cutting. Keep pulling (a hard yank) or let line run out fast. Sharp manja cuts quicker; strong string lasts longer.</li>
       <li><b>Catch:</b> a cut kite tumbles away. Touch it with your kite or your string before it lands to frame it on your Kite Wall.</li>
@@ -305,7 +306,7 @@ const PATTERNS = ['split', 'stripe', 'eye', 'moon', 'dots', 'chev', 'star', 'sun
 const ARENAS = [
   { id: 'roof', name: 'Tinroof Row', sub: 'The rooftops of the old town', root: 62,
     wind: { base: 28, lift: -58, gust: 30, gustF: 0.13, turb: 10, shear: 12 }, hazard: 'pigeon',
-    sky: ['#7fd4ff', '#ffe3a8'], tip: 'Hold to PULL: your kite flies toward your pointer and climbs. Let go to LET OUT line: it drifts and sinks. Fly so your string crosses Benny\'s, then saw: keep pulling, or let line out fast. Whichever string runs faster does the cutting.' },
+    sky: ['#7fd4ff', '#ffe3a8'], tip: 'Hold to PULL: your kite flies toward your pointer and climbs. Need more string? Keep holding and point past your kite: line feeds out. Fly so your string crosses Benny\'s, then saw: keep pulling, or let line out fast. Whichever string runs faster does the cutting.' },
   { id: 'beach', name: 'Saltwind Beach', sub: 'Sea breeze, sand and nosy gulls', root: 64,
     wind: { base: 38, lift: -62, gust: 48, gustF: 0, wave: 7, turb: 8, shear: 8 }, hazard: 'gull',
     sky: ['#58c8f0', '#fff1c9'], tip: 'The sea breeze pushes steady toward the land and comes in waves every few seconds. Ride the waves, and mind the gulls: they bump kites for fun.' },
@@ -515,7 +516,8 @@ const GRAN_WIN = ['That\'s my dumpling!', 'Ooh, did you see their face?', 'Elbow
 const GRAN_LOSE = ['Shake it off, dumpling. String is cheap, pride is free.', 'Watch their string, not their kite.', 'Pull when they let out, let out when they pull. Or the other way. Experiment!', 'Even I lost once. In 1971. I still think about it.', 'A better string might help. So might a biscuit.'];
 const GRAN_HINTS = {
   hold: 'Hold down (or touch) to PULL: your kite flies toward your pointer.',
-  release: 'Let go to LET OUT line. Your kite drifts out and sinks. Then pull again to swoop!',
+  feed: 'Need more string? Keep holding and point FAR past your kite. The spool lets line out (watch the LINE bar).',
+  release: 'Let go to drop slack. Your kite drifts and sinks. Then pull again to swoop!',
   cross: 'Now fly over so your string CROSSES their string.',
   saw: 'Crossed! SAW: keep pulling, or let go and let line run out fast!',
   catch: 'It\'s loose! Touch it with your kite or string to catch it!',
@@ -769,7 +771,12 @@ PH.stepKite = function (k, env, dt) {
   // line: pulling reels in, letting go pays out (up to some slack and the spool length)
   const Lp = k.L;
   const d = Math.hypot(k.x - k.ax, k.y - k.ay);
-  if (k.hold) k.L -= (sp.reel * (k.contact ? 1 : 0.2) + Math.max(0, k.L - d) * 4) * dt; // hand over hand: slack first, a yank when crossed, else a slow draw
+  // the player's kite: hold and point past the end of the string and the spool feeds line out while it keeps flying
+  // (keyboard fliers aim with A/D, so they feed line with S or the down arrow instead)
+  const want = k.isPlayer && k.hold && !k.contact && !k.kbAim ? Math.hypot(k.tx - k.ax, k.ty - k.ay) : 0;
+  k.feeding = k.L < sp.len && ((want > d + 50 && d > k.L - 30) || (k.feedKey && k.hold && !k.contact));
+  if (k.feeding) k.L += sp.pay * 0.6 * dt;
+  else if (k.hold) k.L -= (sp.reel * (k.contact ? 1 : 0.2) + Math.max(0, k.L - d) * 4) * dt; // hand over hand: slack first, a yank when crossed, else a slow draw
   else k.L = Math.min(k.L + sp.pay * dt, Math.max(k.L, d + SLACK_MAX), sp.len);
   k.L = clamp(k.L, MIN_L, sp.len);
   // constraint
@@ -1622,7 +1629,8 @@ GM.step = function (dt) {
     if (inp.kb) { inp.kbAim = (inp.kbAim == null ? P.ang : inp.kbAim) + inp.kb * 2.6 * dt; P.tx = P.x + Math.cos(inp.kbAim) * 300; P.ty = P.y + Math.sin(inp.kbAim) * 300; }
     else if (inp.kbAim != null && !inp.moved) { P.tx = P.x + Math.cos(inp.kbAim) * 300; P.ty = P.y + Math.sin(inp.kbAim) * 300; }
     else { P.tx = inp.x; P.ty = inp.y; inp.kbAim = null; }
-    const was = P.hold; P.hold = inp.down && !st.over;
+    P.kbAim = inp.kbAim != null; P.feedKey = inp.feed;
+    const was = P.hold; P.hold = (inp.down || (inp.feed && P.kbAim)) && !st.over;
     if (P.hold && !was && st.phase === 'run') SFX.twang(0.9 + P.L / P.pd.len * 0.4);
     if (Math.hypot(P.vx, P.vy) > 240 && Math.random() < dt * 2.5) SFX.paper();
     P.spoolA += P.Ldot * dt * 0.05;
@@ -1784,11 +1792,12 @@ function tutorial(st, dt) {
   if (st.phase !== 'run' || st.over) return;
   const H = GRAN_HINTS;
   if (T.step === 0) { st.hint = H.hold; if (P.hold) T.held += dt; if (T.held > 1.6) T.step = 1; }
-  else if (T.step === 1) { st.hint = H.release; if (!P.hold) T.rel += dt; if (T.rel > 1.2) { T.step = 2; st.ais.forEach((a) => (a.passive = true)); } }
-  else if (T.step === 2) { st.hint = H.cross; if (P.contact) T.step = 3; }
-  else if (T.step === 3) { st.hint = H.saw; st.ais.forEach((a) => (a.passive = false)); if (!st.enemies.some((e) => e.alive)) T.step = 4; }
-  else if (T.step === 4) { st.hint = st.loose.some((o) => o.state === 'free' && o.owner !== P) ? H.catch : null; }
-  if (T.step >= 1 && T.step < 4 && P.y > PH.ground(st.env, P.x) - 160) st.hint = H.low;
+  else if (T.step === 1) { st.hint = H.feed; T.fed = (T.fed || 0) + (P.feeding ? dt : 0); T.ft = (T.ft || 0) + dt; if (T.fed > 1 || T.ft > 12) T.step = 2; }
+  else if (T.step === 2) { st.hint = H.release; if (!P.hold) T.rel += dt; if (T.rel > 1.2) { T.step = 3; st.ais.forEach((a) => (a.passive = true)); } }
+  else if (T.step === 3) { st.hint = H.cross; if (P.contact) T.step = 4; }
+  else if (T.step === 4) { st.hint = H.saw; st.ais.forEach((a) => (a.passive = false)); if (!st.enemies.some((e) => e.alive)) T.step = 5; }
+  else if (T.step === 5) { st.hint = st.loose.some((o) => o.state === 'free' && o.owner !== P) ? H.catch : null; }
+  if (T.step >= 1 && T.step < 5 && P.y > PH.ground(st.env, P.x) - 160) st.hint = H.low;
 }
 // ---------- flow rules: overridden per mode
 GM.rules = function (st, dt) {
@@ -1818,7 +1827,7 @@ GM.rules = function (st, dt) {
   if (st.mode === 'fight') {
     if (!remaining.length) { if (!pendingLoose) { st.endT = (st.endT || 0) + dt; if (st.endT > 1.2) finish(st, 'win'); } return; }
     if (st.phase === 'run') {
-      st.timer -= dt;
+      if (!st.tut || st.tut.step >= 4) st.timer -= dt; // the clock waits while Gran teaches the basics
       if (st.timer <= 0) {
         const best = Math.max(...st.enemies.filter((e) => e.alive).map((e) => e.hp), 0);
         if (P.hp >= best) { // judges give it to you: their kite goes home
@@ -2002,7 +2011,7 @@ function hud(ctx, st, W, H) {
     ctx.fillText('YOU', 20, top + 22); ctx.font = `600 ${small ? 11 : 13}px ${FONT_UI}`; ctx.fillStyle = '#6b5a7a'; ctx.fillText(P.sd.name, small ? 56 : 64, top + 21);
     bar(ctx, 18, top + 30, pw - 16, 13, P.hp / 100, P.sd.color);
     // spool gauge
-    ctx.fillStyle = '#6b5a7a'; ctx.font = `600 11px ${FONT_UI}`; ctx.fillText('LINE', 20, top + 56);
+    ctx.fillStyle = '#6b5a7a'; ctx.font = `600 11px ${FONT_UI}`; ctx.fillStyle = P.feeding ? '#c2185b' : '#6b5a7a'; ctx.fillText(P.feeding ? 'LINE+' : 'LINE', 20, top + 56);
     bar(ctx, 52, top + 48, pw - 50, 7, P.L / P.pd.len, '#ffd84a');
   }
   // rivals
@@ -2050,7 +2059,7 @@ function hud(ctx, st, W, H) {
     ctx.globalAlpha = 1;
   });
   // controls hint (first seconds)
-  if (st.t < 9 && st.mode !== 'title' && !st.tut) { ctx.globalAlpha = clamp(9 - st.t, 0, 1) * 0.9; ctx.font = `600 ${small ? 13 : 16}px ${FONT_UI}`; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 4; const tx = small ? (GM.touch ? 'Touch & hold: PULL. Lift: LET OUT.' : 'Hold: PULL. Release: LET OUT.') : GM.touch ? 'Touch & hold to PULL toward your finger. Lift to LET OUT.' : 'Hold mouse (or Space) to PULL toward the pointer. Release to LET OUT.'; ctx.strokeText(tx, W / 2, H - 24); ctx.fillText(tx, W / 2, H - 24); ctx.globalAlpha = 1; }
+  if (st.t < 9 && st.mode !== 'title' && !st.tut) { ctx.globalAlpha = clamp(9 - st.t, 0, 1) * 0.9; ctx.font = `600 ${small ? 13 : 16}px ${FONT_UI}`; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = 4; const tx = small ? (GM.touch ? 'Hold: PULL. Point far: MORE LINE.' : 'Hold: PULL. Point far: MORE LINE.') : GM.touch ? 'Touch & hold to PULL toward your finger. Point past your kite for MORE LINE. Lift to go slack.' : 'Hold mouse (or Space) to PULL toward the pointer. Point past your kite for MORE LINE. Release to go slack.'; ctx.strokeText(tx, W / 2, H - 24); ctx.fillText(tx, W / 2, H - 24); ctx.globalAlpha = 1; }
 }
 function bigText(ctx, text, x, y, col, sc, size) {
   ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc); ctx.font = `${size}px ${FONT_BIG}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -2228,7 +2237,7 @@ GM.drawTitle = function (ctx, W, H, t) {
   GM.hooks.changeArena = (st) => {
     const i = (Math.floor(st.wave / 3)) % ARENAS.length;
     const ns = GM.newScene({ mode: 'endless', arena: ARENAS[i], save: S, look: GM.playerLook, carry: true });
-    ns.wave = st.wave; ns.score = st.score; ns.player.hp = st.player.hp; ns.caught = st.caught; ns.stats = st.stats; ns.earn = st.earn; ns.cuts = st.cuts;
+    ns.wave = st.wave; ns.score = st.score; ns.player.hp = st.player.hp; ns.caught = st.caught; ns.stats = st.stats; ns.earn = st.earn; ns.cuts = st.cuts; ns.newCatch = st.newCatch;
     ns.banner(ARENAS[i].name, ARENAS[i].sub, '#7fd4ff', 2.2);
     AU.music(true, ARENAS[i].root, 0.9);
     return ns;
@@ -2428,11 +2437,12 @@ GM.drawTitle = function (ctx, W, H, t) {
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return; keys[e.code] = true;
     if (['Space', 'KeyW', 'ArrowUp'].includes(e.code)) { inp.down = true; AU.init(); e.preventDefault(); }
+    if (['ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && GM.st && GM.st.mode !== 'title') e.preventDefault();
     if (e.code === 'Escape' || e.code === 'KeyP') { const st = GM.st; if (st && st.mode !== 'title' && !st.over) pause(!st.paused); }
     syncKb();
   });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; if (['Space', 'KeyW', 'ArrowUp'].includes(e.code)) inp.down = false; syncKb(); });
-  function syncKb() { inp.kb = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0); if (inp.kb) inp.moved = false; }
+  function syncKb() { inp.feed = !!(keys.KeyS || keys.ArrowDown); if (inp.feed) AU.init(); inp.kb = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0); if (inp.kb) inp.moved = false; }
 
   // ---------- main loop
   let last = performance.now(), acc = 0;
