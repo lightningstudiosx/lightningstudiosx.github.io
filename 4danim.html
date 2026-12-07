@@ -127,7 +127,7 @@ input[type=range]{width:100%;accent-color:var(--red)}
       <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Bar position">
       <button class="pill mob" id="panelBtn">Controls</button>
     </div>
-    <div id="topR" hidden><button class="pill" id="beatBtn">Beat: on</button></div>
+    <div id="topR" hidden><button class="pill" id="soloBtn">Just the dance</button><button class="pill" id="beatBtn">Beat: on</button></div>
     <div id="chal" hidden>
       <b id="cName">Level</b><div class="hint" id="cHint"></div>
       <canvas id="tgt" width="600" height="400"></canvas>
@@ -841,7 +841,7 @@ const AU = (() => {
     for (const k in MAP.LAYOUTS) chip(ls, MAP.LAYOUTS[k].name, st.layout === k, () => { st.layout = k; if (k === 'draw') { st.drawing = true; toast('Draw a path on the frame map'); } relayout(); renderChips(); });
     $('drawRow').hidden = st.layout !== 'draw';
     const gs = $('ghosts'); gs.innerHTML = '';
-    [['all', 'Whole dance'], ['trail', 'Trail'], ['off', 'Hidden']].forEach(([k, n]) => chip(gs, n, st.ghost === k, () => { st.ghost = k; renderChips(); }));
+    [['all', 'Whole dance'], ['trail', 'Trail'], ['off', 'Hidden']].forEach(([k, n]) => chip(gs, n, st.ghost === k, () => { st.ghost = k; renderChips(); syncUI(); }));
     const ax = $('axes'); ax.innerHTML = '';
     [['x', 'Sideways'], ['z', 'Into the screen'], ['d', 'Diagonal']].forEach(([k, n]) => chip(ax, n, st.axis === k, () => { st.axis = k; fitCam(); renderChips(); }));
   }
@@ -883,6 +883,7 @@ const AU = (() => {
     $('rowSpeed').hidden = k === 'still';
     document.querySelectorAll('.pre').forEach((b) => b.classList.toggle('on', b.dataset.id === st.preset));
     $('playBtn').textContent = st.playing ? 'Pause' : 'Play';
+    $('soloBtn').classList.toggle('on', st.ghost === 'off'); $('soloBtn').textContent = st.ghost === 'off' ? 'Show all frames' : 'Just the dance';
     $('beatBtn').textContent = 'Beat: ' + (SV.beat ? 'on' : 'off'); $('beatBtn').classList.toggle('on', !!SV.beat);
   }
 
@@ -924,6 +925,12 @@ const AU = (() => {
   $('playBtn').onclick = () => { st.playing = !st.playing; if (st.motion.kind === 'still') { applyPreset(PRESETS.find((p) => p.id === 'slide')); } syncUI(); };
   $('scrub').oninput = (e) => { st.s = e.target.value / 1000; st.playing = false; if (st.motion.kind === 'still') applyPreset(PRESETS[0]), (st.playing = false); syncUI(); };
   $('panelBtn').onclick = () => $('panel').classList.toggle('open');
+  // just the dance: hide every extra frame and play it like a normal animation (one frame under a thin bar)
+  $('soloBtn').onclick = () => {
+    if (st.ghost !== 'off') { st.ghost = 'off'; if (st.mode === 'studio') { if (st.motion.kind === 'still') applyPreset(PRESETS[0]); st.bar.w = 6; st.playing = true; } }
+    else st.ghost = 'all';
+    renderChips(); syncUI();
+  };
   $('beatBtn').onclick = () => { SV.beat = SV.beat ? 0 : 1; save(); AU.init(); syncUI(); };
 
   // ---------- frame puzzles
@@ -1138,8 +1145,15 @@ const AU = (() => {
     const N = baked[st.dance].N;
     st.cur = st.motion.kind === 'still' ? Object.assign({}, st.bar) : MAP.move(st.motion, st.bar, st.s);
     st.cur.w = st.bar.w; if (st.motion.kind !== 'still') st.cur.len = st.bar.len;
-    MAP.select(st.cur, st.pts, st.sel);
+    let hit = MAP.select(st.cur, st.pts, st.sel);
     for (let i = N; i < 512; i++) st.sel[i] = 0;
+    // just the dance: never blink out between frames, show the frame nearest the bar
+    if (!hit && st.ghost === 'off' && st.mode === 'studio') {
+      const b = st.cur, tx = C(b.ang), ty = S(b.ang), lo = b.anchor === 'end' ? 0 : -b.len / 2, hi = b.anchor === 'end' ? b.len : b.len / 2;
+      let best = -1, bd = 1e9;
+      for (let i = 0; i < N; i++) { const dx = st.pts[i][0] - b.cx, dy = st.pts[i][1] - b.cy, al = dx * tx + dy * ty, ac = Math.abs(-dx * ty + dy * tx); if (al >= lo && al <= hi && ac < bd) { bd = ac; best = i; } }
+      if (best >= 0) st.sel[best] = 1;
+    }
     // which frames stay in the white sculpture
     if (st.ghost === 'all') for (let i = 0; i < N; i++) st.gh[i] = 1;
     else if (st.ghost === 'off') st.gh.fill(0);
