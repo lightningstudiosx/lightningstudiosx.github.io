@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zom - video calls with random strangers, badly</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#cfc9b4;font-family:"Trebuchet MS",Verdana,sans-serif;color:#222;overflow:hidden}
+button{font-family:inherit;cursor:pointer}
+#app{position:absolute;inset:8px;display:flex;flex-direction:column;background:#efeadb;border:3px solid #5b574b;border-radius:6px;box-shadow:5px 5px 0 #8f8a78;overflow:hidden}
+#titlebar{height:28px;flex:none;background:linear-gradient(#2f9a8f,#1f6c64);color:#fff;display:flex;align-items:center;padding:0 8px;font-size:13px;gap:8px;user-select:none}
+#titlebar .wb{margin-left:auto;display:flex;gap:4px;align-items:center}
+#titlebar .wb span{width:20px;height:17px;background:#e8c547;border:1px solid #333;font-size:11px;text-align:center;line-height:15px;color:#333;border-radius:2px}
+#sndBtn{background:#e8c547;border:1px solid #333;border-radius:2px;font-size:12px;padding:0 6px;height:18px}
+.screen{flex:1;display:none;min-height:0}
+.screen.on{display:flex}
+/* title */
+#sTitle{gap:24px;padding:22px 28px;overflow:auto;align-items:flex-start;justify-content:center;flex-wrap:wrap}
+.tl{max-width:470px;flex:1 1 380px}
+.logo{font-size:86px;font-weight:900;letter-spacing:-4px;color:#2a8c82;line-height:1;text-shadow:3px 3px 0 #e8c547;transform:rotate(-2deg);display:inline-block}
+.logo i{font-style:normal;display:inline-block;transform:rotate(9deg) translateY(4px);color:#c44}
+.tag{font-size:17px;margin:6px 0 16px;color:#555}
+.big{font-size:22px;padding:14px 22px;background:#e8c547;border:3px solid #333;border-radius:4px;box-shadow:3px 3px 0 #333;transform:rotate(-.6deg);width:100%;font-weight:bold}
+.big:hover{background:#f3d45f}
+.row{display:flex;gap:10px;margin-top:12px}
+.row button,.btn{flex:1;font-size:15px;padding:9px 10px;background:#fff;border:2px solid #333;border-radius:4px;box-shadow:2px 2px 0 #333}
+.row button:hover,.btn:hover{background:#fffbe6}
+.stats{margin-top:12px;font-size:14px;color:#444}
+.how{margin-top:14px;background:#fff;border:2px dashed #999;padding:10px 14px;font-size:13.5px;line-height:1.5;border-radius:4px}
+.how b{color:#2a8c82}
+.fine{font-size:11.5px;color:#777;margin-top:8px}
+.tr{flex:0 1 360px;background:#fff;border:2px solid #333;border-radius:4px;padding:12px;box-shadow:3px 3px 0 #999}
+.tr h3{margin:0 0 8px;font-size:16px}
+#avc{width:100%;aspect-ratio:4/3;background:#222;border-radius:4px;display:block}
+.opt{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:14px}
+.opt span.k{width:92px;color:#555}
+.opt button{width:28px;height:26px;border:2px solid #333;background:#e8c547;border-radius:3px;font-weight:bold}
+.opt span.v{flex:1;text-align:center;font-weight:bold}
+#nameIn{flex:1;font:inherit;padding:4px 6px;border:2px solid #333;border-radius:3px}
+/* call */
+#sCall{flex-direction:column}
+#chead{flex:none;display:flex;align-items:center;gap:14px;padding:6px 10px;background:#ddd6c1;border-bottom:2px solid #5b574b;font-size:13.5px;flex-wrap:wrap}
+#chead b{color:#2a8c82}
+.meter{position:relative;width:190px;height:18px;border:2px solid #333;background:#fff;border-radius:3px;overflow:hidden}
+#awkFill{position:absolute;left:0;top:0;bottom:0;background:#6c6;width:20%;transition:width .2s}
+#awkLbl{position:absolute;inset:0;text-align:center;font-size:12px;line-height:14px;font-weight:bold}
+#timer{font-weight:bold;font-variant-numeric:tabular-nums}
+#timer.low{color:#c22}
+#vib{margin-left:auto;font-weight:bold;color:#7a5a00}
+#mid{flex:1;display:flex;min-height:0;position:relative}
+#stage{flex:1;position:relative;min-width:0;background:#2b2a27}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#side{width:290px;flex:none;display:flex;flex-direction:column;background:#f7f4ea;border-left:2px solid #5b574b}
+.sh{padding:5px 8px;background:#ddd6c1;font-weight:bold;font-size:13px;border-bottom:1px solid #999}
+#chat{flex:1;overflow-y:auto;padding:6px 8px;font-size:13px;line-height:1.35}
+#chat div{margin-bottom:4px;word-wrap:break-word}
+#chat .sys{color:#777;font-style:italic;font-size:12px}
+#chat .small{font-size:10.5px;opacity:.8}
+#chat .echo{opacity:.55;font-style:italic}
+#chat .you{background:#e3f3f1;border-radius:3px;padding:1px 3px}
+#ask{flex:none;border-top:2px solid #5b574b;background:#fff8d9;padding:8px;display:none}
+#ask.on{display:block}
+#ask .q{font-size:13px;font-weight:bold;margin-bottom:5px}
+#ask .bar{height:6px;background:#ddd;border-radius:3px;overflow:hidden;margin-bottom:6px}
+#ask .bar div{height:100%;background:#e8a020;width:100%}
+#ask button{display:block;width:100%;text-align:left;margin-top:5px;padding:6px 8px;font-size:13px;border:2px solid #333;background:#fff;border-radius:4px;box-shadow:2px 2px 0 #333}
+#ask button:hover{background:#e3f3f1}
+#ask button kbd{float:right;font-size:11px;background:#eee;border:1px solid #999;border-radius:3px;padding:0 4px;margin-left:6px}
+#ask .mw{color:#c22;font-size:12.5px;font-weight:bold;margin-top:6px;display:none}
+#ask .mw.on{display:block;animation:blink .5s infinite alternate}
+@keyframes blink{from{opacity:1}to{opacity:.35}}
+#tool{flex:none;display:flex;gap:6px;padding:7px 8px;background:#ddd6c1;border-top:2px solid #5b574b;align-items:center;flex-wrap:wrap}
+#tool button{font-size:13.5px;padding:7px 10px;border:2px solid #333;background:#fff;border-radius:4px;box-shadow:2px 2px 0 #333;white-space:nowrap}
+#tool button:active{transform:translate(1px,1px);box-shadow:1px 1px 0 #333}
+#tool button.rx{font-size:19px;padding:3px 9px}
+#tool button.rx small{font-size:10px;color:#777;margin-left:2px}
+#tool .sep{width:2px;height:28px;background:#aaa;margin:0 3px}
+#bMic.muted{background:#f6c9c9}
+#bMic.live{background:#c9f1cf}
+#bCC.on{background:#e8c547}
+#bCam.off{background:#bbb}
+#tool .right{margin-left:auto;display:flex;gap:6px}
+#toasts{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;z-index:5;width:90%}
+.toast{background:#333;color:#fff;padding:7px 14px;border-radius:16px;font-size:14px;box-shadow:2px 2px 0 rgba(0,0,0,.4);transition:opacity .4s;text-align:center}
+#warn{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#c22;color:#fff;padding:10px 18px;border:3px solid #fff;border-radius:6px;font-size:17px;font-weight:bold;display:none;z-index:6;text-align:center;box-shadow:0 0 0 3px #c22}
+#warn.on{display:block;animation:shake .15s infinite alternate}
+@keyframes shake{from{transform:translateX(-50%) rotate(-1deg)}to{transform:translateX(-50%) rotate(1deg)}}
+#sbtn{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:6;display:none;font-size:16px;padding:9px 16px;background:#e8c547;border:3px solid #333;border-radius:4px;box-shadow:3px 3px 0 #333;font-weight:bold}
+#pop{position:absolute;inset:0;background:rgba(30,28,22,.55);display:none;align-items:center;justify-content:center;z-index:8}
+#pop.on{display:flex}
+.pbox{background:#f3efe1;border:3px solid #333;border-radius:4px;box-shadow:5px 5px 0 #222;width:min(420px,92%);font-size:14px}
+.pbox .ph{background:linear-gradient(#2f9a8f,#1f6c64);color:#fff;padding:5px 8px;font-weight:bold;display:flex}
+.pbox .ph span{margin-left:auto;background:#e8c547;color:#333;border:1px solid #333;padding:0 5px;font-size:11px}
+.pbox .pc{padding:14px}
+.pbox .pb{display:flex;gap:8px;justify-content:flex-end;padding:0 14px 14px}
+.pbox .pb button{padding:7px 14px;border:2px solid #333;background:#fff;border-radius:4px;box-shadow:2px 2px 0 #333;font-size:14px;transition:transform .15s}
+.pbox .pb button.pri{background:#e8c547}
+.prog{height:18px;border:2px solid #333;background:#fff;margin-top:10px}
+.prog div{height:100%;background:repeating-linear-gradient(45deg,#2a8c82 0 10px,#36a89c 10px 20px);width:0}
+.tabs{display:flex;gap:3px;margin-bottom:10px}
+.tabs button{flex:1;padding:5px;border:2px solid #333;background:#ddd;font-size:12.5px;border-radius:3px 3px 0 0}
+.tabs button.on{background:#fff;border-bottom-color:#fff}
+.setrow{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px dotted #aaa}
+.setrow button{padding:4px 10px;border:2px solid #333;border-radius:3px;background:#fff}
+.setrow button.bad{background:#f6c9c9}
+.flt{display:flex;flex-wrap:wrap;gap:6px}
+.flt button{padding:6px 10px;border:2px solid #333;border-radius:3px;background:#fff}
+.flt button.on{background:#e8c547}
+#crash{position:absolute;inset:0;background:rgba(255,255,255,.55);display:none;align-items:center;justify-content:center;z-index:20;backdrop-filter:grayscale(1)}
+#crash.on{display:flex}
+/* results, contacts, shop */
+.page{flex-direction:column;padding:18px 26px;overflow:auto}
+.page h2{margin:0 0 4px;font-size:30px;color:#2a8c82}
+.page .sub{color:#666;margin-bottom:14px}
+.plist{display:flex;flex-direction:column;gap:6px;max-width:640px}
+.pl{display:flex;align-items:center;gap:10px;background:#fff;border:2px solid #333;border-radius:4px;padding:6px 10px}
+.pl .nm{flex:1;font-weight:bold}
+.pl .hb{width:120px;height:10px;background:#eee;border:1px solid #999;border-radius:5px;overflow:hidden}
+.pl .hb div{height:100%;background:#e05a7a}
+.pl .st{width:150px;text-align:right;font-size:13px}
+.navrow{display:flex;gap:10px;margin-top:16px;max-width:640px}
+.navrow button{flex:1}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:10px}
+.card{background:#fff;border:3px solid #999;border-radius:5px;padding:6px;font-size:12px}
+.card canvas{width:100%;aspect-ratio:4/3;display:block;border-radius:3px;background:#222}
+.card .cn{font-weight:bold;font-size:13.5px;margin-top:4px}
+.card .cr{font-size:11px;font-weight:bold;letter-spacing:1px}
+.card .cl{margin-top:2px}
+.card .cb{color:#555;margin-top:3px;line-height:1.3}
+.r0{border-color:#999}.r1{border-color:#3c8fd6}.r2{border-color:#a14fd6}.r3{border-color:#e0a010;box-shadow:0 0 0 2px #f6d55c}
+.c0{color:#888}.c1{color:#3c8fd6}.c2{color:#a14fd6}.c3{color:#d08a00}
+.shopg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;max-width:980px}
+.si{background:#fff;border:2px solid #333;border-radius:4px;padding:10px;display:flex;flex-direction:column;gap:5px;font-size:13px}
+.si b{font-size:15px}
+.si .k{font-size:11px;color:#888;text-transform:uppercase;letter-spacing:1px}
+.si button{margin-top:auto;padding:6px;border:2px solid #333;border-radius:3px;background:#e8c547;font-weight:bold}
+.si button:disabled{background:#ddd;color:#888;cursor:default}
+@media (max-width:760px){#side{width:200px}.logo{font-size:64px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="titlebar"><b>Zom</b> Meetings v0.9.3 (beta) <span id="nr" style="opacity:.8"></span>
+    <div class="wb"><button id="sndBtn" title="Sound (M)">🔊 sound</button><span>_</span><span>□</span><span>x</span></div></div>
+
+  <div id="sTitle" class="screen on">
+    <div class="tl">
+      <div class="logo">Z<i>o</i>m</div>
+      <div class="tag">Video calls with random strangers. Now with one less o.</div>
+      <button id="bJoin" class="big">📞 Join a random group call</button>
+      <div class="row"><button id="bContacts">📇 Contacts <span id="cCount"></span></button><button id="bShop">⭐ Zom Pro™</button></div>
+      <div class="stats" id="stats"></div>
+      <div class="how">
+        <b>How to Zom:</b><br>
+        • Strangers talk. React the right way: <b>😂</b> jokes, <b>👍</b> opinions, <b>❤️</b> sad stuff, <b>👏</b> brags. (keys 1–4)<br>
+        • Someone asks you something? <b>Unmute (SPACE)</b> and answer (A / S / D). Talk about things people like.<br>
+        • Your dog is about to bark? <b>MUTE.</b><br>
+        • Zom will break. A lot. Fix it.<br>
+        • Fill someone's ♥ to 100 and they add you as a friend. Befriend all 48 strangers.<br>
+        • Awkwardness hits 💀 and everyone leaves. <b>Next ⏭</b> skips to a new random group.
+      </div>
+      <div class="fine">Everyone on Zom is made up. No real cameras, no real strangers. Zom couldn't afford servers.</div>
+    </div>
+    <div class="tr">
+      <h3>📷 Your camera (preview)</h3>
+      <canvas id="avc" width="480" height="360"></canvas>
+      <div class="opt"><span class="k">Name</span><input id="nameIn" maxlength="14"></div>
+      <div class="opt"><span class="k">Skin</span><button data-a="skin" data-d="-1">◀</button><span class="v" id="v_skin"></span><button data-a="skin" data-d="1">▶</button></div>
+      <div class="opt"><span class="k">Hair</span><button data-a="hair" data-d="-1">◀</button><span class="v" id="v_hair"></span><button data-a="hair" data-d="1">▶</button></div>
+      <div class="opt"><span class="k">Hair colour</span><button data-a="hc" data-d="-1">◀</button><span class="v" id="v_hc"></span><button data-a="hc" data-d="1">▶</button></div>
+      <div class="opt"><span class="k">Shirt</span><button data-a="shirt" data-d="-1">◀</button><span class="v" id="v_shirt"></span><button data-a="shirt" data-d="1">▶</button></div>
+      <div class="opt"><span class="k">Hat</span><button data-a="hat" data-d="-1">◀</button><span class="v" id="v_hat"></span><button data-a="hat" data-d="1">▶</button></div>
+      <div class="opt"><span class="k">Background</span><button data-a="bg" data-d="-1">◀</button><span class="v" id="v_bg"></span><button data-a="bg" data-d="1">▶</button></div>
+    </div>
+  </div>
+
+  <div id="sCall" class="screen">
+    <div id="chead"><span id="room"></span><span id="conn"></span>
+      <span>Awkwardness</span><div class="meter"><div id="awkFill"></div><div id="awkLbl"></div></div>
+      <span id="timer"></span><span id="vib"></span></div>
+    <div id="mid">
+      <div id="stage"><canvas id="cv"></canvas><div id="toasts"></div><div id="warn"></div><button id="sbtn"></button></div>
+      <div id="side"><div class="sh">💬 Chat (everyone)</div><div id="chat"></div>
+        <div id="ask"><div class="q" id="askQ"></div><div class="bar"><div id="askBar"></div></div><div id="askOpts"></div><div class="mw" id="askMw">🔇 You're muted! Press SPACE first.</div></div></div>
+      <div id="pop"></div>
+    </div>
+    <div id="tool">
+      <button id="bMic" class="muted">🔇 Unmute <small>(space)</small></button>
+      <button id="bCam">📷 Camera <small>(C)</small></button>
+      <div class="sep"></div>
+      <button class="rx" data-e="😂">😂<small>1</small></button><button class="rx" data-e="👍">👍<small>2</small></button><button class="rx" data-e="❤️">❤️<small>3</small></button><button class="rx" data-e="👏">👏<small>4</small></button>
+      <div class="sep"></div>
+      <button id="bHand">✋ Raise hand <small>(H)</small></button>
+      <button id="bCC">CC</button>
+      <button id="bSet">⚙ Settings</button>
+      <div class="right"><button id="bNext">⏭ Next <small>(N)</small></button><button id="bLeave">🚪 Leave</button></div>
+    </div>
+    <div id="crash"><div class="pbox"><div class="ph">Zom Meetings (Not Responding)<span>x</span></div><div class="pc" id="crashMsg">Zom has stopped responding.<br><br>If you close the program, you might lose information. (You will.)</div><div class="pb" id="crashBtns"></div></div></div>
+  </div>
+
+  <div id="sRes" class="screen page"></div>
+  <div id="sContacts" class="screen page"></div>
+  <div id="sShop" class="screen page"></div>
+</div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const R = (a, b) => a + Math.random() * (b - a), RI = (a, b) => Math.floor(R(a, b + 1)), pick = a => a[Math.floor(Math.random() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+
+// ---------------- save ----------------
+const SKEY = 'zom_v1';
+let save = { vibes: 0, met: {}, friends: {}, owned: {}, av: { skin: 1, hair: 0, hc: 0, shirt: 6, hat: '', bg: 'bedroom' }, name: 'You', mute: false, calls: 0, best: 0, total: 0 };
+try { const s = JSON.parse(localStorage.getItem(SKEY) || '{}'); Object.assign(save, s); save.av = Object.assign({ skin: 1, hair: 0, hc: 0, shirt: 6, hat: '', bg: 'bedroom' }, s.av || {}); } catch (e) {}
+function persist() { try { localStorage.setItem(SKEY, JSON.stringify(save)); } catch (e) {} }
+
+// ---------------- audio ----------------
+let AC = null, master = null;
+function ac() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0.5; master.connect(AC.destination); } catch (e) { return null; } }
+  if (AC.state === 'suspended') AC.resume();
+  return AC;
+}
+function tone(f, d, type = 'square', v = 0.15, slide = 0, delay = 0) {
+  if (save.mute) return; const a = ac(); if (!a) return;
+  const t0 = a.currentTime + delay, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t0); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f + slide), t0 + d);
+  g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + d);
+  o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + d + 0.03);
+}
+function noise(d, v = 0.2, fc = 1200, delay = 0) {
+  if (save.mute) return; const a = ac(); if (!a) return;
+  const t0 = a.currentTime + delay, n = Math.floor(a.sampleRate * d), b = a.createBuffer(1, n, a.sampleRate), ch = b.getChannelData(0);
+  for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1;
+  const s = a.createBufferSource(); s.buffer = b; const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = fc;
+  const g = a.createGain(); g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + d);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t0);
+}
+const SND = {
+  join() { tone(523, 0.12, 'triangle', 0.12); tone(707, 0.2, 'triangle', 0.12, 0, 0.11); },
+  leave() { tone(600, 0.12, 'triangle', 0.12); tone(415, 0.22, 'triangle', 0.12, 0, 0.11); },
+  friend() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, 'square', 0.07, 0, i * 0.08)); },
+  err() { tone(150, 0.28, 'sawtooth', 0.12); },
+  pop() { tone(880, 0.06, 'sine', 0.12); tone(1320, 0.06, 'sine', 0.1, 0, 0.06); },
+  good() { tone(660, 0.07, 'square', 0.06); tone(990, 0.1, 'square', 0.06, 0, 0.07); },
+  bad() { tone(300, 0.16, 'square', 0.07, -120); },
+  click() { tone(1200, 0.03, 'square', 0.05); },
+  bark() { for (let i = 0; i < 3; i++) { noise(0.12, 0.4, 700, i * 0.22); tone(240, 0.1, 'sawtooth', 0.1, -90, i * 0.22); } },
+  ring() { for (let i = 0; i < 8; i++) tone(i % 2 ? 1320 : 990, 0.08, 'square', 0.06, 0, i * 0.09); },
+  bell() { tone(880, 0.4, 'sine', 0.15); tone(698, 0.6, 'sine', 0.15, 0, 0.35); },
+  buzz() { tone(90, 0.9, 'sawtooth', 0.1, 20); noise(0.9, 0.12, 300); },
+  yell() { tone(380, 0.6, 'sawtooth', 0.1, 220); },
+  sneeze() { tone(500, 0.22, 'sine', 0.1, 300); noise(0.3, 0.35, 2500, 0.22); },
+  crash() { tone(200, 0.5, 'square', 0.1, -150); tone(100, 0.8, 'sawtooth', 0.08, 0, 0.3); },
+};
+function voice(pitch, wave, text) {
+  if (save.mute) return;
+  const n = Math.min(9, Math.max(2, Math.round(text.length / 9)));
+  for (let i = 0; i < n; i++) tone(pitch * (0.8 + Math.random() * 0.5), 0.06, wave, 0.045, 0, i * 0.085);
+}
+
+// ---------------- content ----------------
+const TOPICS = ['food', 'pets', 'games', 'music', 'sports', 'weather', 'space', 'school', 'work', 'sleep', 'internet', 'conspiracy'];
+const TI = { food: '🍕', pets: '🐶', games: '🎮', music: '🎵', sports: '⚽', weather: '🌦️', space: '🚀', school: '📚', work: '💼', sleep: '😴', internet: '📶', conspiracy: '🛸', weird: '🌀' };
+const LINES = {
+  food: { st: ["I'm eating cereal with orange juice. Don't ask.", "I've had toast for every meal this week.", "Is a hot dog a sandwich? I need answers."],
+    j: ["Why did the tomato blush? It saw the salad dressing.", "I told my pizza a joke. It was too cheesy."],
+    sad: ["I dropped my sandwich. Butter side down. Gone.", "My soup went cold during this call."],
+    b: ["I made pancakes shaped exactly like my cat.", "I ate 40 chicken nuggets in one sitting. Personal best."],
+    q: ["what did you have for breakfast?", "pineapple on pizza: yes or no?"],
+    a: ["Cereal. Dry. Like a champion.", "Pineapple on pizza is a human right."] },
+  pets: { st: ["My dog is staring at me like I owe him money.", "My hamster escaped again. He lives in the walls now."],
+    j: ["My cat walked on my keyboard and wrote a better email than me.", "What do you call a dog magician? A labracadabrador."],
+    sad: ["My fish doesn't recognise me anymore.", "My cat likes my flatmate more than me."],
+    b: ["I taught my parrot to say 'you're on mute'.", "My dog can open the fridge. I'm so proud and so scared."],
+    q: ["do you have any pets?", "cats or dogs?"],
+    a: ["I have a dog. He's under the desk right now.", "Cats. They respect my boundaries."] },
+  games: { st: ["I've been stuck on the same level since March.", "I play every game with the brightness all the way down."],
+    j: ["I'm not addicted to games. I'm just on a really long quest.", "My K/D ratio is lower than my battery."],
+    sad: ["My save file got corrupted. 200 hours. Gone.", "I lost to a nine-year-old again."],
+    b: ["I beat the final boss with no armour. And no hands.", "I'm ranked number one... in my house."],
+    q: ["what are you playing lately?", "do you rage quit?"],
+    a: ["Mostly a game about a snake. Classic.", "Never. I calmly unplug everything."] },
+  music: { st: ["The same song has been stuck in my head for three days.", "I only listen to music at 1.5x speed."],
+    j: ["I tried to write a song about tortillas. It's more of a wrap.", "My drum teacher quit. Couldn't keep up with the beat."],
+    sad: ["My headphones only work in one ear now.", "Nobody came to my recorder recital."],
+    b: ["I can play the kazoo with my nose.", "I made a beat on my microwave. It slaps."],
+    q: ["what music are you into?", "can you play any instruments?"],
+    a: ["Anything with a really loud drop.", "I play the triangle. Professionally-ish."] },
+  sports: { st: ["I jogged today. Like, ten metres. It counts.", "I watched a whole match and I still don't know the rules."],
+    j: ["Why are stadiums so cold? Too many fans.", "I'm in shape. Round is a shape."],
+    sad: ["I pulled a muscle getting off the sofa.", "My team lost. Again. Fourteen in a row."],
+    b: ["I scored a goal! In my own net, but still.", "I can do eleven push-ups in a row. Almost."],
+    q: ["do you play any sports?", "who's your team?"],
+    a: ["I'm a champion at competitive napping.", "Whoever's winning, honestly."] },
+  weather: { st: ["It's raining here. Sideways.", "It's so hot my chair is melting."],
+    j: ["What does a cloud wear under its raincoat? Thunderwear.", "The forecast said 0% chance of rain. I'm soaked."],
+    sad: ["My umbrella flipped inside out and flew away.", "It's been grey for nine days straight."],
+    b: ["I predicted the rain this morning. With my knee.", "I built a snowman taller than my house."],
+    q: ["what's the weather like where you are?", "summer or winter?"],
+    a: ["Sunny, I think. I haven't opened the curtains.", "Winter. More blanket opportunities."] },
+  space: { st: ["Saturn could float in a bathtub. A really big one.", "I stared at the moon for an hour last night."],
+    j: ["How do you organise a space party? You planet.", "I'm reading about anti-gravity. I can't put it down."],
+    sad: ["Pluto isn't a planet anymore and I'm still not over it.", "My telescope only shows my neighbour's roof."],
+    b: ["I named a star after myself. It cost four pounds.", "I saw a shooting star and my wish came true. Pizza."],
+    q: ["would you go to Mars?", "do you believe in aliens?"],
+    a: ["Mars? Instantly. Pack my bags.", "Aliens are real and they're on this call."] },
+  school: { st: ["I have a test tomorrow and I'm on a call with strangers.", "My teacher says I talk too much. I'm always on mute."],
+    j: ["Why did the student eat his homework? The teacher said it was a piece of cake.", "Maths is hard. Two plus two is... my bedtime."],
+    sad: ["I forgot my homework at home. I was at home.", "I got a B. My mum wanted an A. My cat wanted a nap."],
+    b: ["I got 100% on a speling test. Spelling. Spelling test.", "I'm class president. There were two of us."],
+    q: ["what's your favourite subject?", "did you do your homework?"],
+    a: ["Lunch. Definitely lunch.", "My homework is doing itself. Emotionally."] },
+  work: { st: ["I'm technically in a work meeting right now.", "My boss thinks I'm working. I'm not wearing trousers."],
+    j: ["I put 'can stay on mute' on my CV.", "My job is a lot like this call. Nobody knows why we're here."],
+    sad: ["I replied-all to the whole company. Twice.", "I've had 14 meetings today. This is 15."],
+    b: ["Employee of the month! It's a company of one.", "I fixed the printer. They call me a wizard now."],
+    q: ["what do you do for work?", "do you like your job?"],
+    a: ["I'm a professional stranger. This is my job.", "I like the lunch break part."] },
+  sleep: { st: ["I've been awake for 26 hours. I can hear colours.", "I nap three times a day. Minimum."],
+    j: ["I'm great at sleeping. I can do it with my eyes closed.", "I tried counting sheep. They formed a union."],
+    sad: ["My alarm didn't go off. My alarm is me.", "I dreamt I was on this call. Now I'm on this call."],
+    b: ["I slept 14 hours last night. Personal best.", "I can fall asleep in four seconds. Anywhere."],
+    q: ["are you a night owl or a morning person?", "how much do you sleep?"],
+    a: ["Night owl. Hoot hoot.", "Somewhere between none and all of it."] },
+  internet: { st: ["My Wi-Fi is held together by hope.", "I have 87 tabs open. I need all of them."],
+    j: ["I told my Wi-Fi a joke. It didn't get the connection.", "My password is 'incorrect', so when I forget it, it tells me."],
+    sad: ["Someone changed my Wi-Fi password and I live alone.", "I got left on read by a bot."],
+    b: ["I have never once clicked 'remind me later'.", "My video went viral! Twelve views."],
+    q: ["how many tabs do you have open?", "what's your Wi-Fi called?"],
+    a: ["One tab. This one. I'm very focused.", "My Wi-Fi is called 'Virus Do Not Connect'."] },
+  conspiracy: { st: ["Birds aren't real. Think about it.", "This call is being watched. By my mum."],
+    j: ["I don't trust stairs. They're always up to something.", "Never trust atoms. They make up everything."],
+    sad: ["Nobody believes me about the pigeons.", "My tinfoil hat blew away."],
+    b: ["I solved three mysteries this week. All about my socks.", "I know where the missing socks go."],
+    q: ["do you believe the moon is real?", "what's your weirdest theory?"],
+    a: ["The moon is real. I've seen it. Twice.", "Socks go to a parallel dimension. Proven."] },
+};
+const OPEN = { food: "Anyway... is anyone else hungry? Let's talk food.", pets: "Does anyone have pets? Show us!", games: "So who here plays games?", music: "Okay, what's everyone listening to?", sports: "Did anyone watch the match?", weather: "Crazy weather lately, huh?", space: "Random, but... aliens. Discuss.", school: "How's school going for everyone?", work: "So what does everyone do for work?", sleep: "Is anyone else super tired right now?", internet: "How's everyone's Wi-Fi? Mine's awful.", conspiracy: "Hot take: birds aren't real." };
+const WEIRD = ["I am four raccoons in a trench coat.", "*makes dial-up noises for eight seconds*", "Sorry, I was licking my webcam.", "My spirit animal is a printer.", "Bwaaaap.", "I've been on mute since 2019.", "Have you tried turning yourself off and on again?", "I'm actually a very convincing lamp."];
+const WEIRD_SAY = ["I can taste colours on Tuesdays.", "Has anyone else's toaster started talking?", "I'm not wearing shoes. Or socks. Or feet.", "I just ate a candle. Normal day."];
+const GOODRESP = ['Haha, same!', 'Love that.', 'Ha! Okay, I like you.', 'Facts.', 'Finally, someone gets it.'];
+const BADRESP = ['...okay.', 'Huh.', 'Riiight.', 'Cool cool cool.', 'I... what?'];
+const TROLL = ['this call is mid', 'first', 'lol who even are you people', '*plays a loud airhorn*', 'nobody asked', 'can everyone see my screen? jk', 'bro thinks this is a meeting'];
+const FRIENDL = ["Okay, you're cool. Adding you.", "Friend request sent! Don't make it weird.", "You're my favourite stranger.", 'Bestie???'];
+const LEAVEL = ["Uh, my mum's calling me. Bye.", 'My Wi-Fi is dying. Bye!', 'This is a lot. Leaving.', 'Sorry, wrong call.', 'I have to go... do a thing.'];
+const FILTER_COMMENT = { potato: ['Why are you a potato?', 'Is... is that a potato?', 'Potato person, are you okay?'], cat: ['Cute cat filter lol', 'Are you a cat now?'], old: ['Did you just age 60 years?', 'Grandpa? Is that you?'], upside: ["You're upside down.", 'Why is your camera upside down?'] };
+const GARB = ['potato', 'Kevin', 'soup', 'beans', 'wet', 'lamp', 'duck', 'sir', 'nugget', 'Gerald', 'spoon', 'moist'];
+const NOISES = [{ e: '🧹', n: 'vacuum' }, { e: '👶', n: 'crying baby' }, { e: '🌀', n: 'blender' }, { e: '🔨', n: 'construction' }, { e: '🍂', n: 'leaf blower' }, { e: '📺', n: 'TV at full volume' }, { e: '🎺', n: 'sibling practising trumpet' }];
+const NOISE_YOU = [
+  { e: '🐕', w: 'Your dog is about to bark!', line: 'WOOF WOOF WOOF', s: 'bark' },
+  { e: '🍳', w: 'Someone is about to yell "DINNER!"', line: 'DINNEEEEEER!', s: 'yell' },
+  { e: '🔔', w: 'The doorbell is about to ring!', line: '*ding dong*', s: 'bell' },
+  { e: '🤧', w: 'You feel a sneeze coming...', line: 'AAAACHOOO!', s: 'sneeze' },
+  { e: '📱', w: 'Your phone is about to ring!', line: '*ringtone at full volume*', s: 'ring' },
+  { e: '🌀', w: 'Your blender is turning on by itself!', line: '*BRRRRRRRRRR*', s: 'buzz' },
+];
+const SHARES = [
+  { tabs: ['how to look smart on video call', 'is it rude to leave a call', 'Zom how to stop sharing'], lines: ['My Notes:', '- nod a lot', '- say "great point"', "- don't eat on camera (FAILED)"] },
+  { tabs: ['Shopping cart (3)', 'giant inflatable dinosaur', 'ok but bigger'], lines: ['Cart:', '1x Inflatable T-Rex (XXL)', '1x Second Inflatable T-Rex', 'Total: too much'] },
+  { tabs: ['Untitled document', 'my villain origin story', 'draft 7'], lines: ['Chapter 1', 'It all started on a Zom call...', 'Everyone was a stranger.', 'Then the Wi-Fi died.'] },
+  { tabs: ['why is my cat staring', 'cat staring meaning', 'is my cat plotting'], lines: ['Top result:', '"Your cat is probably fine."', 'Second result:', '"Run."'] },
+  { tabs: ['Email draft', 'RE: RE: RE: lunch'], lines: ['Hi team,', 'Per my last email, per my last email,', 'I am once again asking about lunch.', 'Sent from my fridge'] },
+];
+
+// strangers: n name, k kind, q quirk, l likes, r rarity, bg, c catchphrase, b bio, L look overrides
+const STR = [
+  { n: 'Dave (no camera)', q: 'camoff', l: ['work', 'sports'], c: 'Can everyone hear me? Hello? Hello?', b: 'Has never turned his camera on. Says it\'s "broken". It is not broken.' },
+  { n: 'iPhone (47)', q: 'forehead', l: ['internet', 'games'], bg: 'bedroom', c: 'Wait, how do I flip this around?', b: 'Holds the phone at chin level. You have only ever seen their forehead.' },
+  { n: 'Brenda', q: 'eating', l: ['food', 'pets'], bg: 'kitchen', c: '*crunch* sorry, go on, *crunch*', b: 'Always eating. Nobody has ever seen Brenda not eating.' },
+  { n: 'Gary in a Car', q: 'driving', l: ['sports', 'music'], bg: 'car', c: "I'm driving but I'm fine, I'm FINE.", b: 'Takes every call from the car. Please, Gary. Pull over.' },
+  { n: 'xX_Sniper_Xx', q: 'shout', l: ['games', 'internet'], bg: 'bedroom', c: 'gg ez. wait, wrong window', b: 'Headset volume: maximum. Indoor voice: never installed.', L: { hat: 'headphones' } },
+  { n: 'Priya', l: ['space', 'school'], bg: 'office', c: 'Okay, but have you thought about how BIG space is?', b: 'Has a telescope, three notebooks and a lot of opinions about Pluto.' },
+  { n: 'Tom (bored)', q: 'tiny', l: ['sleep', 'internet'], bg: 'void', c: 'hey. sup. or whatever.', b: 'Sits really far from the camera. Like, really far.' },
+  { n: "Sam's Laptop", q: 'upside', l: ['music', 'weather'], bg: 'bedroom', c: 'Why does everyone look upside down? Oh. Oh no.', b: 'Their laptop hinge broke in 2021. They have adapted.' },
+  { n: 'Linda', q: 'close', l: ['pets', 'conspiracy'], bg: 'kitchen', c: 'Can you see me? I can see me!', b: 'Sits 4 cm from the camera. You can count her eyelashes.' },
+  { n: 'Marco', q: 'lag', l: ['food', 'sports'], bg: 'outside', c: "Sorry, you're breaking up— hello?", b: 'Calls from a park bench with one bar of signal.' },
+  { n: 'Night Shift Nate', q: 'dark', l: ['sleep', 'work'], bg: 'void', c: "Don't turn on a light. I'll explode.", b: 'Works nights. Lives in the dark. Only his screen glow knows his face.' },
+  { n: 'Kelly from Accounting', l: ['work', 'weather'], bg: 'office', c: 'Per my last email...', b: 'Joined the wrong call. Stayed anyway. Very organised.', L: { glasses: true } },
+  { n: 'Jamal', q: 'glitchbg', l: ['space', 'games'], bg: 'vspace', c: 'My background is space. Can you see the space?', b: 'His virtual background keeps eating his ears.' },
+  { n: 'Grandpa Ernie', q: 'echo', l: ['weather', 'conspiracy'], bg: 'basement', c: 'IS THIS THE INTERNET?', b: 'Has two devices in the same call. Refuses to close either one.', L: { hair: 'bald', hc: '#ccc', glasses: true } },
+  { n: 'Zoe', q: 'cat', l: ['pets', 'music'], bg: 'bedroom', c: "Sorry, that's Biscuit. She lives on my keyboard.", b: 'Her cat Biscuit walks in front of the camera every 15 seconds.' },
+  { n: 'Big Mike', q: 'eating', l: ['food', 'sports'], bg: 'basement', c: 'Anyone else on their third lunch?', b: 'Gentle giant. Snacks continuously. Very supportive.', L: { beard: true } },
+  { n: 'Ana', q: 'kid', l: ['school', 'pets'], bg: 'kitchen', c: "Sorry, my kid is— NO, that's Mummy's laptop!", b: 'Her four-year-old keeps grabbing the laptop to say hi.' },
+  { n: 'a guy named Guy', q: 'whisper', l: ['sleep', 'space'], bg: 'closet', c: "hi. i'm in my closet. long story.", b: "Calls from his closet so he doesn't wake his flatmates. Very quiet." },
+  { n: 'Chloe', l: ['music', 'internet'], bg: 'bedroom', c: 'Hiiii strangers!', b: 'Genuinely nice. Suspiciously nice. Probably just nice.' },
+  { n: 'Unknown Caller', q: 'camoff', l: ['conspiracy', 'internet'], c: "Don't mind me. Just... listening.", b: 'Nobody knows who this is. Not even Unknown Caller.' },
+  { n: 'Ryan (Work Laptop)', q: 'lag', l: ['work', 'games'], bg: 'office', c: 'My IT department installed 40 programs on this.', b: 'His work laptop runs Zom at about two frames per second.' },
+  { n: 'Mrs. Patel', q: 'upside', l: ['school', 'food'], bg: 'kitchen', c: "Hello class— oh. This isn't my class.", b: 'A teacher who has joined the wrong call 312 times.', L: { glasses: true } },
+  { n: "Grandma's iPad", q: 'close', r: 1, l: ['pets', 'food'], bg: 'bedroom', c: "Is Gerald there? I'm looking for Gerald.", b: 'Still looking for Gerald. Has met 4,000 strangers. None of them Gerald.', L: { hair: 'curly', hc: '#ddd', glasses: true } },
+  { n: 'Definitely Not A Troll', q: 'troll', r: 1, l: ['internet', 'weird'], bg: 'bedroom', c: 'hi everyone, I am a normal person', b: "Is a troll. But give him a weird enough answer and he's actually sweet." },
+  { n: 'DJ Dial-Up', q: 'shout', r: 1, l: ['music', 'internet'], bg: 'basement', c: 'THIS NEXT TRACK IS 56K!!', b: 'Makes beats out of old modem sounds. Unironically good.', L: { hat: 'headphones' } },
+  { n: 'The Mime', q: 'mime', r: 1, l: ['weird', 'school'], bg: 'bedroom', c: '*mimes being stuck inside a video call*', b: 'Never speaks. Has the best camera presence on Zom.', L: { skin: '#f4f4f4', hair: 'bald' } },
+  { n: 'Sleepy Sophie', q: 'sleepy', r: 1, l: ['sleep', 'weird'], bg: 'bedroom', c: '*yawns* hi... what time is it...', b: 'Falls asleep mid-call, every call. Poke her video to wake her up.' },
+  { n: 'Professor Pluto', r: 1, l: ['space', 'school'], bg: 'office', c: 'Pluto is a planet in my heart.', b: 'Taught astronomy for 40 years. Still mad about 2006.', L: { beard: true, hc: '#eee', glasses: true } },
+  { n: 'Coach Barry', q: 'shout', r: 1, l: ['sports', 'weather'], bg: 'outside', c: 'GIVE ME 20 PUSH-UPS, STRANGERS!', b: 'Coaches a kids football team. Treats every call like half-time.', L: { hat: 'cap' } },
+  { n: 'Pizza Delivery Pete', q: 'driving', r: 1, l: ['food', 'music'], bg: 'car', c: 'I have six pizzas in the car and no regrets.', b: 'Takes calls between deliveries. Smells like pepperoni through the screen.' },
+  { n: 'Twin A & Twin B', k: 'twins', r: 1, l: ['games', 'weird'], bg: 'bedroom', c: "We're one person. Ignore the other one.", b: 'Two twins, one account, zero agreement.' },
+  { n: 'Bob (a cat)', k: 'cat', r: 1, l: ['pets', 'sleep'], bg: 'bedroom', c: 'Mrrp.', b: 'A cat that sat on a laptop and joined a call. He likes it here.' },
+  { n: 'Fern the Plant Lady', q: 'tiny', r: 1, l: ['weather', 'food'], bg: 'outside', c: "Hold on, I'm watering the camera.", b: 'Lives in a greenhouse. The camera is somewhere behind a fern.' },
+  { n: 'Haunted Webcam', k: 'ghost', r: 1, l: ['conspiracy', 'weird'], bg: 'void', c: 'oooOOOooo... can you hear me?', b: "A webcam that's been on since 2009. Something lives in it now." },
+  { n: 'Reply-All Rick', q: 'echo', r: 1, l: ['work', 'internet'], bg: 'office', c: 'Adding everyone to this thread!', b: 'Has replied-all to more than 9,000 emails. Is proud of it.' },
+  { n: 'Bathtub Bill', r: 1, l: ['weird', 'sleep'], bg: 'bathroom', c: "Don't worry, I'm wearing a towel.", b: 'Only takes calls from the bath. Nobody has asked why.', L: { hair: 'curly' } },
+  { n: "Kevin's Fridge", k: 'fridge', r: 2, l: ['food', 'weird'], bg: 'kitchen', c: 'Kevin left me logged in.', b: "Kevin's smart fridge. Smarter than Kevin." },
+  { n: 'Tux', k: 'tux', r: 2, l: ['internet', 'games'], bg: 'snow', c: 'Have you tried an open-source operating system?', b: 'The Linux penguin. Free as in freedom, and as in fish.' },
+  { n: 'Konqi', k: 'konqi', r: 2, l: ['games', 'music'], bg: 'outside', c: 'Rawr! (That means hello.)', b: 'The KDE dragon. Very friendly. Slightly flammable.' },
+  { n: 'Wilber', k: 'wilber', r: 2, l: ['music', 'weird'], bg: 'office', c: 'Hold on, let me edit this call in GIMP.', b: 'The GIMP mascot. Always has a paintbrush in his mouth.' },
+  { n: 'Astronaut Ava', r: 2, l: ['space', 'sleep'], bg: 'iss', c: 'Calling from orbit! The lag is about 400 km.', b: 'Calls from a space station. Somehow has the best Wi-Fi on Zom.', L: { helmet: true, shirt: '#e9e9e9' } },
+  { n: 'The Real Birds', k: 'bird', r: 2, l: ['conspiracy', 'weather'], bg: 'outside', c: 'We are real birds. Please stop asking.', b: 'Two pigeons. They both have antennas. Unrelated.' },
+  { n: 'The Moon', k: 'moon', r: 2, l: ['space', 'conspiracy'], bg: 'space', c: "Yes, I'm real. Thanks for asking.", b: 'The actual Moon. Has been on calls since the 1960s.' },
+  { n: 'A Literal Raccoon', k: 'raccoon', r: 2, l: ['food', 'weird'], bg: 'trash', c: "*rustles* ...don't tell anyone I'm here.", b: 'Found a working phone in a bin. Has been on Zom ever since.' },
+  { n: 'Tokey', k: 'tokey', r: 3, l: ['games', 'weird'], bg: 'arcade', c: 'Insert coin to continue!', b: 'The kai.fun mascot. A lucky arcade token. Nobody knows how he got a webcam.' },
+  { n: 'Zom CEO', q: 'sweat', r: 3, l: ['work', 'internet'], bg: 'office', c: 'We are aware of the issues. All of them.', b: 'Runs Zom. Has never used Zom. Apologising on a loop.', L: { shirt: '#222', hair: 'short', hc: '#555' } },
+  { n: 'Your Future Self', k: 'you', r: 3, l: ['sleep', 'school'], bg: 'bedroom', c: "Don't do it. You know what. ...Kidding. Do it.", b: 'You, from 50 years in the future. Still has the same webcam.' },
+  { n: 'The Wi-Fi Router', k: 'router', r: 3, l: ['internet', 'conspiracy'], bg: 'void', c: 'Have you tried moving closer to me?', b: "The router that powers every Zom call. It's tired." },
+];
+const RAR = ['Common', 'Uncommon', 'Rare', 'LEGENDARY'];
+
+// ---------------- looks ----------------
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const SKINS = ['#f6d3b3', '#eabf98', '#c99068', '#93603f', '#5f3c26'];
+const HCOL = ['#2b1d14', '#5a3a22', '#d8a640', '#a8412f', '#9a9a9a', '#3c5fd6', '#d45ab0'];
+const HCN = ['black', 'brown', 'blonde', 'ginger', 'grey', 'blue', 'pink'];
+const HAIRS = ['short', 'long', 'spiky', 'bald', 'bun', 'curly'];
+const SHIRTS = ['#3b6ea8', '#c0504d', '#6a9a3a', '#8a5aa8', '#e0a030', '#444', '#2a8c82', '#d77fa1'];
+const SHN = ['blue', 'red', 'green', 'purple', 'mustard', 'black', 'teal', 'pink'];
+function lookFor(i, over) {
+  const r = mulberry(i * 977 + 13);
+  const L = { skin: SKINS[Math.floor(r() * 5)], hair: HAIRS[Math.floor(r() * 6)], hc: HCOL[Math.floor(r() * 5)], shirt: SHIRTS[Math.floor(r() * 8)], glasses: r() < 0.3, beard: r() < 0.15 };
+  return Object.assign(L, over || {});
+}
+function avatarLook() { const a = save.av; return { skin: SKINS[a.skin], hair: HAIRS[a.hair], hc: HCOL[a.hc], shirt: SHIRTS[a.shirt], hat: a.hat }; }
+const nameCol = i => `hsl(${(i * 47) % 360},55%,38%)`;
+
+// ---------------- drawing ----------------
+let NOW = 0;
+function rr(c, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function ell(c, x, y, rx, ry, col) { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), 0, 0, Math.PI * 2); c.fill(); }
+function tri(c, a, b, d, e, f, g, col) { if (col) c.fillStyle = col; c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.lineTo(f, g); c.closePath(); c.fill(); }
+function line(c, x1, y1, x2, y2, col, w) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
+function eyes(c, cx, ey, ex, r, st, col = '#222') {
+  if (st.closed || st.blink) { line(c, cx - ex - r * 0.1, ey, cx - ex + r * 0.1, ey, col, Math.max(1, r * 0.07)); line(c, cx + ex - r * 0.1, ey, cx + ex + r * 0.1, ey, col, Math.max(1, r * 0.07)); }
+  else { ell(c, cx - ex, ey, r * 0.09, r * 0.11, col); ell(c, cx + ex, ey, r * 0.09, r * 0.11, col); }
+}
+function mouth(c, cx, my, r, st, col = '#5a1d1d') {
+  if (st.talk > 0.04) ell(c, cx, my, r * 0.2, r * (0.05 + 0.2 * st.talk), col);
+  else if (st.chew) ell(c, cx, my, r * 0.16 * (0.6 + 0.4 * st.chew), r * 0.05, col);
+  else { c.strokeStyle = col; c.lineWidth = Math.max(1, r * 0.06); c.beginPath(); c.arc(cx, my - r * 0.12, r * 0.2, 0.3, Math.PI - 0.3); c.stroke(); }
+}
+function drawHat(c, cx, cy, r, h) {
+  const top = cy - r * 0.95;
+  switch (h) {
+    case 'crown': c.fillStyle = '#f2c230'; c.beginPath(); c.moveTo(cx - r * 0.7, top + r * 0.15); c.lineTo(cx - r * 0.7, top - r * 0.45); c.lineTo(cx - r * 0.35, top - r * 0.12); c.lineTo(cx, top - r * 0.55); c.lineTo(cx + r * 0.35, top - r * 0.12); c.lineTo(cx + r * 0.7, top - r * 0.45); c.lineTo(cx + r * 0.7, top + r * 0.15); c.closePath(); c.fill(); ell(c, cx, top - r * 0.02, r * 0.09, r * 0.09, '#d33'); break;
+    case 'beanie': c.fillStyle = '#c0392b'; c.beginPath(); c.ellipse(cx, top + r * 0.45, r * 0.96, r * 0.85, 0, Math.PI, Math.PI * 2); c.fill(); c.fillStyle = '#a02c20'; c.fillRect(cx - r * 0.98, top + r * 0.3, r * 1.96, r * 0.24); ell(c, cx, top - r * 0.42, r * 0.2, r * 0.2, '#eee'); break;
+    case 'headphones': c.strokeStyle = '#222'; c.lineWidth = r * 0.15; c.beginPath(); c.arc(cx, cy - r * 0.05, r * 1.02, Math.PI * 1.05, Math.PI * 1.95); c.stroke(); c.fillStyle = '#2a8c82'; rr(c, cx - r * 1.18, cy - r * 0.3, r * 0.32, r * 0.6, r * 0.1); c.fill(); rr(c, cx + r * 0.86, cy - r * 0.3, r * 0.32, r * 0.6, r * 0.1); c.fill(); break;
+    case 'cap': c.fillStyle = '#2f5fb3'; c.beginPath(); c.ellipse(cx, top + r * 0.45, r * 0.95, r * 0.75, 0, Math.PI, Math.PI * 2); c.fill(); rr(c, cx - r * 0.1, top + r * 0.32, r * 1.45, r * 0.18, r * 0.08); c.fill(); break;
+    case 'chef': c.fillStyle = '#fff'; c.fillRect(cx - r * 0.7, top - r * 0.05, r * 1.4, r * 0.4); ell(c, cx, top - r * 0.4, r * 0.7, r * 0.45, '#fff'); ell(c, cx - r * 0.45, top - r * 0.2, r * 0.4, r * 0.35, '#fff'); ell(c, cx + r * 0.45, top - r * 0.2, r * 0.4, r * 0.35, '#fff'); break;
+    case 'propeller': { c.fillStyle = '#f2c230'; c.beginPath(); c.ellipse(cx, top + r * 0.45, r * 0.95, r * 0.8, 0, Math.PI, Math.PI * 2); c.fill(); c.fillStyle = '#e74c3c'; c.fillRect(cx - r * 0.95, top + r * 0.32, r * 1.9, r * 0.14); c.fillStyle = '#555'; c.fillRect(cx - r * 0.04, top - r * 0.55, r * 0.08, r * 0.3); c.save(); c.translate(cx, top - r * 0.55); c.scale(Math.cos(NOW * 14), 1); c.fillStyle = '#e74c3c'; c.fillRect(-r * 0.6, -r * 0.06, r * 0.6, r * 0.12); c.fillStyle = '#3498db'; c.fillRect(0, -r * 0.06, r * 0.6, r * 0.12); c.restore(); break; }
+    case 'party': tri(c, cx - r * 0.45, top + r * 0.2, cx + r * 0.4, top + r * 0.2, cx + r * 0.05, top - r * 0.95, '#9b59b6'); c.strokeStyle = '#f2c230'; c.lineWidth = r * 0.08; c.beginPath(); c.moveTo(cx - r * 0.3, top - r * 0.1); c.lineTo(cx + r * 0.28, top - r * 0.05); c.moveTo(cx - r * 0.15, top - r * 0.45); c.lineTo(cx + r * 0.2, top - r * 0.42); c.stroke(); ell(c, cx + r * 0.05, top - r * 0.95, r * 0.13, r * 0.13, '#f2c230'); break;
+  }
+}
+function drawHuman(c, cx, cy, r, L, st) {
+  c.fillStyle = L.shirt; rr(c, cx - r * 1.75, cy + r * 0.88, r * 3.5, r * 2.6, r * 0.7); c.fill();
+  c.fillStyle = L.skin; c.fillRect(cx - r * 0.28, cy + r * 0.55, r * 0.56, r * 0.45);
+  if (L.hair === 'long') { c.fillStyle = L.hc; rr(c, cx - r * 1.1, cy - r * 0.95, r * 2.2, r * 2.05, r * 0.8); c.fill(); }
+  ell(c, cx - r * 0.9, cy + r * 0.05, r * 0.16, r * 0.24, L.skin); ell(c, cx + r * 0.9, cy + r * 0.05, r * 0.16, r * 0.24, L.skin);
+  ell(c, cx, cy, r * 0.9, r, L.skin);
+  c.fillStyle = L.hc;
+  const cap = (s = 1) => { c.beginPath(); c.ellipse(cx, cy - r * 0.32, r * 0.93 * s, r * 0.72 * s, 0, Math.PI, Math.PI * 2); c.fill(); };
+  switch (L.hair) {
+    case 'short': case 'long': cap(); break;
+    case 'spiky': cap(); c.beginPath(); c.moveTo(cx - r * 0.95, cy - r * 0.35); for (let i = 0; i <= 8; i++) { c.lineTo(cx - r * 0.95 + i * r * 0.2375, cy - r * (i % 2 ? 0.95 : 1.4)); } c.lineTo(cx + r * 0.95, cy - r * 0.35); c.closePath(); c.fill(); break;
+    case 'bun': cap(); ell(c, cx, cy - r * 1.12, r * 0.36, r * 0.32, L.hc); break;
+    case 'curly': for (let i = 0; i < 9; i++) { const a = Math.PI + i * Math.PI / 8; ell(c, cx + Math.cos(a) * r * 0.85, cy - r * 0.15 + Math.sin(a) * r * 0.9, r * 0.3, r * 0.3, L.hc); } break;
+    case 'bald': c.globalAlpha = 0.35; ell(c, cx - r * 0.3, cy - r * 0.65, r * 0.22, r * 0.1, '#fff'); c.globalAlpha = 1; break;
+  }
+  const ey = cy - r * 0.05, ex = r * 0.34;
+  eyes(c, cx, ey, ex, r, st);
+  if (L.glasses) { c.strokeStyle = '#222'; c.lineWidth = Math.max(1, r * 0.06); c.beginPath(); c.arc(cx - ex, ey, r * 0.2, 0, 7); c.moveTo(cx + ex + r * 0.2, ey); c.arc(cx + ex, ey, r * 0.2, 0, 7); c.moveTo(cx - ex + r * 0.2, ey); c.lineTo(cx + ex - r * 0.2, ey); c.stroke(); }
+  if (L.beard) { c.fillStyle = L.hc; c.beginPath(); c.ellipse(cx, cy + r * 0.42, r * 0.72, r * 0.58, 0, 0, Math.PI); c.fill(); }
+  mouth(c, cx, cy + r * 0.48, r, st);
+  if (st.sweat) { ell(c, cx + r * 0.72, cy - r * 0.5 + (st.sweat * r) % (r * 0.7), r * 0.07, r * 0.11, '#7cc4ff'); ell(c, cx - r * 0.75, cy - r * 0.25 + (st.sweat * r * 0.7) % (r * 0.5), r * 0.06, r * 0.1, '#7cc4ff'); }
+  if (L.helmet) { c.strokeStyle = 'rgba(225,232,255,.95)'; c.lineWidth = r * 0.14; c.beginPath(); c.arc(cx, cy, r * 1.28, 0, 7); c.stroke(); c.fillStyle = 'rgba(170,210,255,.16)'; c.fill(); }
+  if (L.hat) drawHat(c, cx, cy, r, L.hat);
+}
+const KIND = {
+  h: (c, cx, cy, r, st, p) => drawHuman(c, cx, cy, r, p.look, st),
+  twins: (c, cx, cy, r, st, p) => { drawHuman(c, cx - r * 1.3, cy + r * 0.1, r * 0.85, p.look, st); drawHuman(c, cx + r * 1.3, cy + r * 0.1, r * 0.85, Object.assign({}, p.look, { shirt: '#c0504d' }), { talk: st.talk ? 0 : Math.abs(Math.sin(NOW * 9)) * 0.3, blink: !st.blink && st.talk > 0.5 }); },
+  cat: (c, cx, cy, r, st) => {
+    const o = '#e8913a'; ell(c, cx, cy + r * 1.6, r * 1.4, r * 0.95, o);
+    tri(c, cx - r * 0.9, cy - r * 0.3, cx - r * 0.6, cy - r * 1.15, cx - r * 0.2, cy - r * 0.6, o); tri(c, cx + r * 0.9, cy - r * 0.3, cx + r * 0.6, cy - r * 1.15, cx + r * 0.2, cy - r * 0.6, o);
+    tri(c, cx - r * 0.75, cy - r * 0.45, cx - r * 0.6, cy - r * 0.95, cx - r * 0.38, cy - r * 0.6, '#f3b0b0'); tri(c, cx + r * 0.75, cy - r * 0.45, cx + r * 0.6, cy - r * 0.95, cx + r * 0.38, cy - r * 0.6, '#f3b0b0');
+    ell(c, cx, cy, r * 0.98, r * 0.8, o); ell(c, cx, cy + r * 0.32, r * 0.45, r * 0.3, '#f6dcbc');
+    c.fillStyle = '#c96f22'; for (let i = -1; i <= 1; i++) c.fillRect(cx + i * r * 0.22 - r * 0.04, cy - r * 0.78, r * 0.08, r * 0.3);
+    if (st.closed || st.blink) eyes(c, cx, cy - r * 0.1, r * 0.38, r, st); else { ell(c, cx - r * 0.38, cy - r * 0.1, r * 0.17, r * 0.19, '#8fcf4a'); ell(c, cx + r * 0.38, cy - r * 0.1, r * 0.17, r * 0.19, '#8fcf4a'); ell(c, cx - r * 0.38, cy - r * 0.1, r * 0.05, r * 0.16, '#111'); ell(c, cx + r * 0.38, cy - r * 0.1, r * 0.05, r * 0.16, '#111'); }
+    tri(c, cx - r * 0.1, cy + r * 0.18, cx + r * 0.1, cy + r * 0.18, cx, cy + r * 0.3, '#e87a9a');
+    if (st.talk > 0.04) ell(c, cx, cy + r * 0.43, r * 0.12, r * 0.05 + r * 0.12 * st.talk, '#7a2a2a');
+    c.strokeStyle = '#fff'; c.lineWidth = Math.max(1, r * 0.03); for (const s of [-1, 1]) for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(cx + s * r * 0.3, cy + r * 0.3); c.lineTo(cx + s * r * 1.05, cy + r * (0.22 + k * 0.12)); c.stroke(); }
+  },
+  ghost: (c, cx, cy, r, st, p, t) => {
+    c.globalAlpha = 0.6 + 0.25 * Math.sin(t * 2.3); c.fillStyle = '#eef0ff';
+    c.beginPath(); c.arc(cx, cy, r * 1.1, Math.PI, 0); c.lineTo(cx + r * 1.1, cy + r * 1.6);
+    for (let i = 0; i < 5; i++) { const x1 = cx + r * 1.1 - (i + 0.5) * r * 0.44, x2 = cx + r * 1.1 - (i + 1) * r * 0.44; c.quadraticCurveTo(x1, cy + r * (1.3 + 0.3 * Math.sin(t * 4 + i)), x2, cy + r * 1.6); }
+    c.closePath(); c.fill(); c.globalAlpha = 1;
+    ell(c, cx - r * 0.38, cy - r * 0.1, r * 0.17, r * (st.blink ? 0.03 : 0.25), '#111'); ell(c, cx + r * 0.38, cy - r * 0.1, r * 0.17, r * (st.blink ? 0.03 : 0.25), '#111');
+    ell(c, cx, cy + r * 0.45, r * 0.15, r * (0.12 + 0.18 * st.talk), '#111');
+  },
+  fridge: (c, cx, cy, r, st) => {
+    c.fillStyle = '#f2f4f5'; rr(c, cx - r * 1.25, cy - r * 1.9, r * 2.5, r * 4.2, r * 0.25); c.fill(); c.strokeStyle = '#8a9a9f'; c.lineWidth = Math.max(1, r * 0.05); c.stroke();
+    line(c, cx - r * 1.25, cy - r * 0.45, cx + r * 1.25, cy - r * 0.45, '#8a9a9f', Math.max(1, r * 0.05));
+    c.fillStyle = '#8a9a9f'; c.fillRect(cx + r * 0.9, cy - r * 1.5, r * 0.12, r * 0.7); c.fillRect(cx + r * 0.9, cy - r * 0.25, r * 0.12, r * 1.0);
+    [['#e74c3c', -0.8, 0.2], ['#3498db', -0.4, 0.9], ['#f1c40f', 0.4, 0.6], ['#2ecc71', -0.9, 1.2]].forEach(([col, dx, dy]) => { c.fillStyle = col; c.fillRect(cx + dx * r, cy + dy * r, r * 0.22, r * 0.22); });
+    const j = Math.sin(NOW * 7) * r * 0.05;
+    ell(c, cx - r * 0.4, cy - r * 1.1, r * 0.28, r * 0.28, '#fff'); ell(c, cx + r * 0.4, cy - r * 1.1, r * 0.28, r * 0.28, '#fff');
+    c.strokeStyle = '#333'; c.lineWidth = 1; c.beginPath(); c.arc(cx - r * 0.4, cy - r * 1.1, r * 0.28, 0, 7); c.moveTo(cx + r * 0.68, cy - r * 1.1); c.arc(cx + r * 0.4, cy - r * 1.1, r * 0.28, 0, 7); c.stroke();
+    if (!st.blink) { ell(c, cx - r * 0.4 + j, cy - r * 1.05, r * 0.12, r * 0.12, '#111'); ell(c, cx + r * 0.4 - j, cy - r * 1.02, r * 0.12, r * 0.12, '#111'); }
+    mouth(c, cx, cy - r * 0.7, r, st, '#333');
+  },
+  tux: (c, cx, cy, r, st) => {
+    ell(c, cx, cy + r * 1.3, r * 1.35, r * 1.5, '#1b1b1b'); ell(c, cx, cy + r * 1.45, r * 0.95, r * 1.2, '#f5f5f0');
+    ell(c, cx, cy - r * 0.15, r * 0.95, r * 0.95, '#1b1b1b');
+    ell(c, cx - r * 0.3, cy - r * 0.22, r * 0.27, r * 0.38, '#f5f5f0'); ell(c, cx + r * 0.3, cy - r * 0.22, r * 0.27, r * 0.38, '#f5f5f0');
+    if (st.blink || st.closed) eyes(c, cx, cy - r * 0.2, r * 0.3, r, st); else { ell(c, cx - r * 0.25, cy - r * 0.2, r * 0.1, r * 0.15, '#111'); ell(c, cx + r * 0.25, cy - r * 0.2, r * 0.1, r * 0.15, '#111'); }
+    ell(c, cx, cy + r * 0.32 + st.talk * r * 0.16, r * 0.36, r * 0.12, '#e0a010'); ell(c, cx, cy + r * 0.2, r * 0.42, r * 0.15, '#f2b81e');
+  },
+  konqi: (c, cx, cy, r, st) => {
+    const g = '#55b04a';
+    ell(c, cx, cy + r * 1.55, r * 1.4, r * 0.95, g); ell(c, cx, cy + r * 1.65, r * 0.7, r * 0.65, '#e9e3c2');
+    tri(c, cx - r * 0.45, cy - r * 0.7, cx - r * 0.85, cy - r * 1.4, cx - r * 0.15, cy - r * 0.85, '#f0e6c0'); tri(c, cx + r * 0.45, cy - r * 0.7, cx + r * 0.85, cy - r * 1.4, cx + r * 0.15, cy - r * 0.85, '#f0e6c0');
+    ell(c, cx, cy - r * 0.1, r * 0.95, r * 0.85, g);
+    for (let i = -1; i <= 1; i++) tri(c, cx + i * r * 0.3 - r * 0.12, cy - r * 0.88, cx + i * r * 0.3 + r * 0.12, cy - r * 0.88, cx + i * r * 0.3, cy - r * 1.12, '#3d8a35');
+    ell(c, cx, cy + r * 0.42, r * 0.78, r * 0.5, '#7fcf6e');
+    ell(c, cx - r * 0.22, cy + r * 0.3, r * 0.07, r * 0.05, '#2c5a26'); ell(c, cx + r * 0.22, cy + r * 0.3, r * 0.07, r * 0.05, '#2c5a26');
+    ell(c, cx - r * 0.38, cy - r * 0.35, r * 0.22, r * 0.26, '#fff'); ell(c, cx + r * 0.38, cy - r * 0.35, r * 0.22, r * 0.26, '#fff');
+    if (st.blink || st.closed) eyes(c, cx, cy - r * 0.35, r * 0.38, r, st); else { ell(c, cx - r * 0.35, cy - r * 0.32, r * 0.1, r * 0.13, '#111'); ell(c, cx + r * 0.35, cy - r * 0.32, r * 0.1, r * 0.13, '#111'); }
+    mouth(c, cx, cy + r * 0.68, r, st, '#2c5a26');
+  },
+  wilber: (c, cx, cy, r, st) => {
+    const b = '#7d6a52';
+    ell(c, cx, cy + r * 1.6, r * 1.35, r * 0.95, b);
+    tri(c, cx - r * 0.85, cy - r * 0.3, cx - r * 0.7, cy - r * 1.7, cx - r * 0.25, cy - r * 0.6, b); tri(c, cx + r * 0.85, cy - r * 0.3, cx + r * 0.7, cy - r * 1.7, cx + r * 0.25, cy - r * 0.6, b);
+    tri(c, cx - r * 0.72, cy - r * 0.45, cx - r * 0.66, cy - r * 1.35, cx - r * 0.38, cy - r * 0.6, '#d9a98a'); tri(c, cx + r * 0.72, cy - r * 0.45, cx + r * 0.66, cy - r * 1.35, cx + r * 0.38, cy - r * 0.6, '#d9a98a');
+    ell(c, cx, cy, r * 0.95, r * 0.85, b); ell(c, cx, cy + r * 0.38, r * 0.52, r * 0.36, '#e7dccb'); ell(c, cx, cy + r * 0.16, r * 0.12, r * 0.08, '#222');
+    ell(c, cx - r * 0.36, cy - r * 0.2, r * 0.18, r * 0.2, '#fff'); ell(c, cx + r * 0.36, cy - r * 0.2, r * 0.18, r * 0.2, '#fff');
+    if (st.blink || st.closed) eyes(c, cx, cy - r * 0.2, r * 0.36, r, st); else { ell(c, cx - r * 0.33, cy - r * 0.18, r * 0.08, r * 0.1, '#111'); ell(c, cx + r * 0.33, cy - r * 0.18, r * 0.08, r * 0.1, '#111'); }
+    line(c, cx - r * 0.15, cy + r * 0.5 + st.talk * r * 0.1, cx + r * 1.4, cy + r * 0.25, '#c9a46a', r * 0.12);
+    ell(c, cx + r * 1.45, cy + r * 0.24, r * 0.16, r * 0.1, '#e04848');
+  },
+  bird: (c, cx, cy, r, st, p, t) => {
+    const one = (x, y, s, flip, talk) => {
+      ell(c, x, y + s * 1.3, s * 1.2, s * 1.05, '#8d95a3'); ell(c, x, y + s * 0.55, s * 0.62, s * 0.45, '#5f8f7f'); ell(c, x, y - s * 0.1, s * 0.7, s * 0.65, '#9aa2b0');
+      line(c, x, y - s * 0.7, x, y - s * 1.3, '#555', Math.max(1, s * 0.06)); ell(c, x, y - s * 1.32, s * 0.09, s * 0.09, Math.sin(t * 6) > 0 ? '#f33' : '#600');
+      ell(c, x + flip * s * 0.25, y - s * 0.2, s * 0.13, s * 0.13, '#f08a24'); if (!st.blink) ell(c, x + flip * s * 0.27, y - s * 0.2, s * 0.06, s * 0.06, '#111');
+      tri(c, x + flip * s * 0.55, y - s * 0.05, x + flip * s * 0.55, y + s * (0.12 + talk * 0.12), x + flip * s * 0.95, y + s * 0.02, '#444');
+    };
+    one(cx - r * 0.7, cy, r * 0.9, 1, st.talk); one(cx + r * 1.0, cy + r * 0.35, r * 0.7, -1, 0);
+  },
+  moon: (c, cx, cy, r, st) => {
+    ell(c, cx, cy + r * 0.2, r * 1.5, r * 1.5, '#d9d6c8');
+    [[-0.7, -0.6, 0.25], [0.6, -0.8, 0.18], [0.8, 0.7, 0.3], [-0.9, 0.8, 0.2], [0.1, 1.2, 0.15]].forEach(([x, y, s]) => ell(c, cx + x * r, cy + r * 0.2 + y * r, s * r, s * r, '#bdb9a8'));
+    eyes(c, cx, cy - r * 0.05, r * 0.42, r * 1.2, st, '#555'); mouth(c, cx, cy + r * 0.55, r * 1.1, st, '#555');
+  },
+  raccoon: (c, cx, cy, r, st) => {
+    ell(c, cx, cy + r * 1.6, r * 1.35, r * 0.95, '#7d7d7d');
+    ell(c, cx - r * 0.7, cy - r * 0.75, r * 0.28, r * 0.3, '#5d5d5d'); ell(c, cx + r * 0.7, cy - r * 0.75, r * 0.28, r * 0.3, '#5d5d5d');
+    ell(c, cx, cy, r * 1.0, r * 0.85, '#8f8f8f'); ell(c, cx, cy - r * 0.08, r * 0.82, r * 0.26, '#262626');
+    ell(c, cx, cy + r * 0.38, r * 0.5, r * 0.34, '#eee'); ell(c, cx, cy + r * 0.2, r * 0.12, r * 0.08, '#111');
+    if (st.blink || st.closed) eyes(c, cx, cy - r * 0.08, r * 0.36, r, st, '#ddd'); else { ell(c, cx - r * 0.36, cy - r * 0.08, r * 0.1, r * 0.1, '#fff'); ell(c, cx + r * 0.36, cy - r * 0.08, r * 0.1, r * 0.1, '#fff'); ell(c, cx - r * 0.36, cy - r * 0.08, r * 0.05, r * 0.05, '#111'); ell(c, cx + r * 0.36, cy - r * 0.08, r * 0.05, r * 0.05, '#111'); }
+    mouth(c, cx, cy + r * 0.56, r * 0.8, st, '#333');
+  },
+  tokey: (c, cx, cy, r, st, p, t) => {
+    const R1 = r * 1.35; c.save(); c.translate(cx, cy + r * 0.25); c.rotate(Math.sin(t * 1.5) * 0.08);
+    ell(c, 0, 0, R1, R1, '#b8820f'); ell(c, 0, 0, R1 * 0.93, R1 * 0.93, '#f2c230');
+    c.fillStyle = '#d9a41c'; for (let i = 0; i < 28; i++) { c.save(); c.rotate(i * Math.PI * 2 / 28); c.fillRect(-R1 * 0.03, -R1 * 0.92, R1 * 0.06, R1 * 0.12); c.restore(); }
+    ell(c, 0, 0, R1 * 0.74, R1 * 0.74, '#f7d257');
+    if (st.blink || st.closed) { line(c, -R1 * 0.34, -R1 * 0.18, -R1 * 0.16, -R1 * 0.18, '#3a2a00', R1 * 0.06); line(c, R1 * 0.16, -R1 * 0.18, R1 * 0.34, -R1 * 0.18, '#3a2a00', R1 * 0.06); }
+    else { ell(c, -R1 * 0.25, -R1 * 0.18, R1 * 0.08, R1 * 0.15, '#3a2a00'); ell(c, R1 * 0.25, -R1 * 0.18, R1 * 0.08, R1 * 0.15, '#3a2a00'); }
+    ell(c, -R1 * 0.45, R1 * 0.1, R1 * 0.11, R1 * 0.07, '#f29a7a'); ell(c, R1 * 0.45, R1 * 0.1, R1 * 0.11, R1 * 0.07, '#f29a7a');
+    if (st.talk > 0.04) ell(c, 0, R1 * 0.2, R1 * 0.28, R1 * (0.08 + 0.2 * st.talk), '#3a2a00');
+    else { c.strokeStyle = '#3a2a00'; c.lineWidth = R1 * 0.06; c.beginPath(); c.arc(0, R1 * 0.02, R1 * 0.32, 0.4, Math.PI - 0.4); c.stroke(); }
+    c.restore();
+  },
+  router: (c, cx, cy, r, st, p, t) => {
+    line(c, cx - r * 0.9, cy, cx - r * 1.2, cy - r * 1.5, '#222', r * 0.12); line(c, cx + r * 0.9, cy, cx + r * 1.2, cy - r * 1.5, '#222', r * 0.12); line(c, cx, cy, cx, cy - r * 1.3, '#222', r * 0.12);
+    c.fillStyle = '#2a2a2e'; rr(c, cx - r * 1.5, cy - r * 0.05, r * 3, r * 1.2, r * 0.2); c.fill();
+    for (let i = 0; i < 6; i++) ell(c, cx - r * 1.0 + i * r * 0.4, cy + r * 0.85, r * 0.07, r * 0.07, Math.sin(t * (5 + i * 2.3) + i) > -0.2 ? '#3f6' : '#163');
+    ell(c, cx - r * 0.45, cy + r * 0.35, r * 0.22, r * 0.22, '#fff'); ell(c, cx + r * 0.45, cy + r * 0.35, r * 0.22, r * 0.22, '#fff');
+    if (!st.blink) { ell(c, cx - r * 0.42, cy + r * 0.4, r * 0.1, r * 0.1, '#111'); ell(c, cx + r * 0.48, cy + r * 0.38, r * 0.1, r * 0.1, '#111'); }
+    c.fillStyle = '#000'; c.fillRect(cx - r * 0.3, cy + r * 0.62, r * 0.6, Math.max(1, r * 0.04 + st.talk * r * 0.12));
+  },
+  you: (c, cx, cy, r, st) => {
+    const L = Object.assign(avatarLook(), { hc: '#c8c8c8', glasses: true, hat: '' }); if (L.hair === 'spiky' || L.hair === 'curly') L.hair = 'short';
+    drawHuman(c, cx, cy, r, L, st);
+    c.strokeStyle = 'rgba(80,40,20,.45)'; c.lineWidth = Math.max(1, r * 0.03);
+    c.beginPath(); c.moveTo(cx - r * 0.4, cy - r * 0.45); c.lineTo(cx + r * 0.4, cy - r * 0.45); c.moveTo(cx - r * 0.35, cy - r * 0.55); c.lineTo(cx + r * 0.35, cy - r * 0.55); c.moveTo(cx - r * 0.55, cy + r * 0.3); c.lineTo(cx - r * 0.35, cy + r * 0.45); c.moveTo(cx + r * 0.55, cy + r * 0.3); c.lineTo(cx + r * 0.35, cy + r * 0.45); c.stroke();
+  },
+};
+function drawFilter(c, cx, cy, r, f, t) {
+  if (f === 'potato') {
+    ell(c, cx, cy + r * 0.1, r * 1.2, r * 1.3, '#b08850');
+    [[-0.5, -0.6], [0.6, -0.3], [-0.3, 0.8], [0.5, 0.7], [0, -0.9]].forEach(([x, y]) => ell(c, cx + x * r, cy + y * r, r * 0.1, r * 0.07, '#8a6535'));
+    ell(c, cx - r * 0.35, cy - r * 0.1, r * 0.1, r * 0.12, '#222'); ell(c, cx + r * 0.35, cy - r * 0.1, r * 0.1, r * 0.12, '#222');
+    line(c, cx - r * 0.25, cy + r * 0.45, cx + r * 0.25, cy + r * 0.45, '#5a3a1a', r * 0.07);
+  } else if (f === 'cat') {
+    tri(c, cx - r * 0.9, cy - r * 0.5, cx - r * 0.65, cy - r * 1.4, cx - r * 0.25, cy - r * 0.85, '#666'); tri(c, cx + r * 0.9, cy - r * 0.5, cx + r * 0.65, cy - r * 1.4, cx + r * 0.25, cy - r * 0.85, '#666');
+    tri(c, cx - r * 0.75, cy - r * 0.65, cx - r * 0.65, cy - r * 1.15, cx - r * 0.42, cy - r * 0.85, '#f3b0b0'); tri(c, cx + r * 0.75, cy - r * 0.65, cx + r * 0.65, cy - r * 1.15, cx + r * 0.42, cy - r * 0.85, '#f3b0b0');
+    tri(c, cx - r * 0.12, cy + r * 0.18, cx + r * 0.12, cy + r * 0.18, cx, cy + r * 0.32, '#e87a9a');
+    c.strokeStyle = '#333'; c.lineWidth = Math.max(1, r * 0.03); for (const s of [-1, 1]) for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(cx + s * r * 0.3, cy + r * 0.3); c.lineTo(cx + s * r * 1.1, cy + r * (0.22 + k * 0.12)); c.stroke(); }
+  } else if (f === 'old') {
+    c.fillStyle = '#ddd'; c.beginPath(); c.ellipse(cx, cy - r * 0.32, r * 0.95, r * 0.74, 0, Math.PI, Math.PI * 2); c.fill();
+    c.strokeStyle = 'rgba(80,40,20,.5)'; c.lineWidth = Math.max(1, r * 0.03); for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(cx - r * 0.4, cy - r * (0.45 + i * 0.1)); c.lineTo(cx + r * 0.4, cy - r * (0.45 + i * 0.1)); c.stroke(); }
+    c.fillStyle = '#eee'; c.beginPath(); c.ellipse(cx, cy + r * 0.42, r * 0.7, r * 0.6, 0, 0, Math.PI); c.fill();
+  }
+}
+function drawBg(c, w, h, bg, t) {
+  const F = (col, x, y, ww, hh) => { c.fillStyle = col; c.fillRect(x, y, ww, hh); };
+  switch (bg) {
+    case 'kitchen':
+      F('#efe2c0', 0, 0, w, h); for (let i = 0; i < 4; i++) { F('#b07a48', w * (0.02 + i * 0.25), 0, w * 0.22, h * 0.28); F('#8a5a30', w * (0.11 + i * 0.25), h * 0.2, w * 0.04, h * 0.015); }
+      c.fillStyle = '#ddd2b3'; for (let r = 0; r < 4; r++) for (let x = (r % 2) * w * 0.04; x < w; x += w * 0.08) c.fillRect(x, h * 0.36 + r * h * 0.065, w * 0.075, h * 0.058);
+      F('#9a9a9a', 0, h * 0.64, w, h * 0.05); F('#c9b48a', 0, h * 0.69, w, h * 0.31); break;
+    case 'car': {
+      F('#4b5563', 0, 0, w, h); c.save(); rr(c, w * 0.04, h * 0.05, w * 0.92, h * 0.45, h * 0.06); c.clip(); F('#9fd3f5', 0, 0, w, h);
+      for (let i = 0; i < 5; i++) { const x = (((i * 0.3 - t * 0.35) % 1.5) + 1.5) % 1.5 - 0.25; ell(c, x * w, h * 0.42, w * 0.08, h * 0.12, '#4f9a45'); }
+      for (let i = 0; i < 4; i++) { const x = (((i * 0.4 - t * 0.9) % 1.6) + 1.6) % 1.6 - 0.3; F('#777', x * w, h * 0.18, w * 0.015, h * 0.35); }
+      c.restore(); c.fillStyle = '#2f343b'; rr(c, w * 0.36, h * 0.22, w * 0.28, h * 0.32, h * 0.06); c.fill(); F('#3a4048', 0, h * 0.85, w, h * 0.15); break; }
+    case 'office': case 'books': {
+      F('#d8d2c2', 0, 0, w, h); F('#7b5634', w * 0.04, h * 0.05, w * 0.36, h * 0.78);
+      const pal = ['#c0504d', '#3b6ea8', '#6a9a3a', '#e0a030', '#8a5aa8', '#444'];
+      for (let s = 0; s < 3; s++) { const sy = h * (0.08 + s * 0.25); F('#5c3e22', w * 0.05, sy + h * 0.2, w * 0.34, h * 0.025); let x = w * 0.06, k = 0; while (x < w * 0.37) { const bw = bg === 'books' ? w * 0.03 : w * (0.018 + ((s * 7 + k * 13) % 5) * 0.006); const bh = bg === 'books' ? h * 0.18 : h * (0.13 + ((s * 3 + k * 5) % 4) * 0.018); F(pal[(s + k) % 6], x, sy + h * 0.2 - bh, bw - 1, bh); x += bw; k++; } }
+      if (bg === 'office') { F('#a66b3c', w * 0.83, h * 0.55, w * 0.08, h * 0.12); ell(c, w * 0.87, h * 0.48, w * 0.07, h * 0.1, '#4f9a45'); }
+      F('#b9a98a', 0, h * 0.86, w, h * 0.14); break; }
+    case 'closet': {
+      F('#3a2f2a', 0, 0, w, h); line(c, 0, h * 0.08, w, h * 0.08, '#999', 3); const pal = ['#c0504d', '#3b6ea8', '#e0a030', '#6a9a3a', '#8a5aa8', '#ddd', '#444'];
+      for (let i = 0; i < 10; i++) { c.fillStyle = pal[i % 7]; rr(c, i * w * 0.1 + w * 0.005, h * 0.1, w * 0.09, h * 0.6, w * 0.02); c.fill(); } break; }
+    case 'outside': case 'snow': {
+      const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, bg === 'snow' ? '#b9d4ea' : '#7cc6ff'); g.addColorStop(1, bg === 'snow' ? '#e9f2f9' : '#dff3ff'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+      const cx = ((t * 0.04) % 1.4 - 0.2) * w; ell(c, cx, h * 0.18, w * 0.08, h * 0.05, '#fff'); ell(c, cx + w * 0.06, h * 0.16, w * 0.06, h * 0.06, '#fff');
+      F(bg === 'snow' ? '#f6f9fc' : '#6cbf4b', 0, h * 0.7, w, h * 0.3); F('#6b4a2b', w * 0.1, h * 0.35, w * 0.04, h * 0.38); ell(c, w * 0.12, h * 0.32, w * 0.1, h * 0.16, bg === 'snow' ? '#e8f0f2' : '#3f8f3a');
+      if (bg === 'snow') { c.fillStyle = '#fff'; for (let i = 0; i < 30; i++) { const x = ((i * 53) % 100) / 100 * w + Math.sin(t + i) * 6, y = (((i * 29) % 100) / 100 * h + t * h * 0.15) % h; c.fillRect(x, y, 3, 3); } } break; }
+    case 'bathroom':
+      F('#e6f5f8', 0, 0, w, h); c.strokeStyle = '#b6dbe2'; c.lineWidth = 1; for (let x = 0; x < w; x += w * 0.08) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); } for (let y = 0; y < h; y += w * 0.08) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
+      F('#cfe9f0', w * 0.68, h * 0.1, w * 0.2, h * 0.3); F('#e05a7a', w * 0.06, h * 0.2, w * 0.07, h * 0.3); c.fillStyle = '#fff'; rr(c, 0, h * 0.72, w, h * 0.3, h * 0.08); c.fill();
+      for (let i = 0; i < 6; i++) ell(c, w * (0.15 + i * 0.14), h * 0.74, w * 0.04, h * 0.04, '#fff'); break;
+    case 'void': F('#0d0d12', 0, 0, w, h); break;
+    case 'vspace': case 'space': {
+      F('#0b0b2a', 0, 0, w, h); c.fillStyle = '#fff'; for (let i = 0; i < 40; i++) { const s = (Math.sin(t * 2 + i) + 1.4) * 0.8; c.fillRect(((i * 73) % 100) / 100 * w, ((i * 37) % 100) / 100 * h, s, s); }
+      ell(c, w * 0.82, h * 0.25, h * 0.12, h * 0.12, '#d98c4a'); c.strokeStyle = '#e8c28a'; c.lineWidth = 2; c.beginPath(); c.ellipse(w * 0.82, h * 0.25, h * 0.2, h * 0.05, -0.3, 0, 7); c.stroke(); break; }
+    case 'basement': case 'trash': {
+      F('#6e3b2c', 0, 0, w, h); c.strokeStyle = '#4e281d'; c.lineWidth = 2; for (let r = 0; r < 10; r++) { const y = r * h * 0.1; c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); for (let x = (r % 2) * w * 0.06; x < w; x += w * 0.12) { c.beginPath(); c.moveTo(x, y); c.lineTo(x, y + h * 0.1); c.stroke(); } }
+      line(c, w * 0.75, 0, w * 0.75, h * 0.18, '#222', 2); const g = c.createRadialGradient(w * 0.75, h * 0.2, 2, w * 0.75, h * 0.2, w * 0.25); g.addColorStop(0, 'rgba(255,240,170,.75)'); g.addColorStop(1, 'rgba(255,240,170,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); ell(c, w * 0.75, h * 0.2, w * 0.02, w * 0.025, '#fff7c0');
+      if (bg === 'trash') { for (const x of [0.04, 0.8]) { c.fillStyle = '#7a8088'; rr(c, w * x, h * 0.55, w * 0.16, h * 0.45, 4); c.fill(); F('#5d636b', w * (x - 0.01), h * 0.52, w * 0.18, h * 0.05); } } break; }
+    case 'iss': {
+      F('#c9cdd2', 0, 0, w, h); c.strokeStyle = '#a7acb2'; c.lineWidth = 2; for (let x = 0; x < w; x += w * 0.2) c.strokeRect(x + 3, 3, w * 0.2 - 6, h * 0.48); for (let x = 0; x < w; x += w * 0.2) c.strokeRect(x + 3, h * 0.52, w * 0.2 - 6, h * 0.46);
+      ell(c, w * 0.83, h * 0.3, h * 0.2, h * 0.2, '#555'); ell(c, w * 0.83, h * 0.3, h * 0.17, h * 0.17, '#061535'); c.save(); c.beginPath(); c.arc(w * 0.83, h * 0.3, h * 0.17, 0, 7); c.clip(); ell(c, w * 0.83 + h * 0.1, h * 0.45, h * 0.2, h * 0.2, '#2f7fd6'); ell(c, w * 0.83 + h * 0.05, h * 0.4, h * 0.06, h * 0.04, '#4fa64a'); c.restore(); break; }
+    case 'arcade': case 'gold': {
+      if (bg === 'gold') { const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#a87a10'); g.addColorStop(0.5, '#f7d257'); g.addColorStop(1, '#b8820f'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; for (let i = 0; i < 12; i++) { const s = Math.max(0, Math.sin(t * 3 + i * 1.7)) * 4; c.fillRect(((i * 61) % 100) / 100 * w, ((i * 43) % 100) / 100 * h, s, s); } break; }
+      F('#1a0f2e', 0, 0, w, h); const cols = ['#ff4fa3', '#3ff', '#ff0', '#7f5']; for (let i = 0; i < 4; i++) { c.globalAlpha = 0.45 + 0.45 * Math.max(0, Math.sin(t * 3 + i * 1.3)); c.strokeStyle = cols[i]; c.lineWidth = 3; c.strokeRect(w * (0.05 + i * 0.24), h * 0.1, w * 0.18, h * 0.5); } c.globalAlpha = 1;
+      c.fillStyle = Math.sin(t * 4) > 0 ? '#ff0' : '#a80'; c.font = `bold ${h * 0.07}px monospace`; c.textAlign = 'center'; c.fillText('INSERT COIN', w / 2, h * 0.08 + h * 0.03); c.textAlign = 'left'; break; }
+    case 'beach':
+      F('#8fd8ff', 0, 0, w, h * 0.5); ell(c, w * 0.82, h * 0.18, h * 0.09, h * 0.09, '#ffe066'); F('#2f9ec8', 0, h * 0.42, w, h * 0.2); F('#f0d9a0', 0, h * 0.62, w, h * 0.38);
+      c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); for (let x = 0; x <= w; x += 8) c.lineTo(x, h * 0.62 + Math.sin(x * 0.05 + t * 2) * 3); c.stroke(); break;
+    default: {
+      F('#b9c7e0', 0, 0, w, h); F('#d95b5b', w * 0.07, h * 0.1, w * 0.16, h * 0.28); c.fillStyle = '#fff'; c.font = `bold ${h * 0.1}px sans-serif`; c.textAlign = 'center'; c.fillText('★', w * 0.15, h * 0.28); c.textAlign = 'left';
+      F('#f5f0e0', w * 0.72, h * 0.08, w * 0.2, h * 0.3); F('#9fd3f5', w * 0.73, h * 0.095, w * 0.18, h * 0.27); line(c, w * 0.82, h * 0.09, w * 0.82, h * 0.37, '#f5f0e0', 3);
+      F('#7a5a9a', 0, h * 0.8, w, h * 0.2); F('#eee', w * 0.66, h * 0.72, w * 0.3, h * 0.1); }
+  }
+}
+function wrapText(c, text, maxW, maxLines) {
+  const words = String(text).split(' '), lines = []; let cur = '';
+  for (const wd of words) { const tst = cur ? cur + ' ' + wd : wd; if (c.measureText(tst).width > maxW && cur) { lines.push(cur); cur = wd; } else cur = tst; }
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] += '…'; }
+  return lines;
+}
+const initials = n => n.replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map(s => s[0].toUpperCase()).join('') || '?';
+function drawTile(c, x, y, w, h, p, t, lagAll) {
+  c.save(); rr(c, x, y, w, h, 8); c.clip(); c.translate(x, y);
+  const q = p.q;
+  let tt = p.frozen > 0 ? p.frozenAt : t; if (q === 'lag' || lagAll) tt = Math.floor(tt * 3.5) / 3.5;
+  const cx = w / 2, cy = h * 0.55, r = h * 0.2;
+  if (p.camoff) {
+    c.fillStyle = '#1e1e22'; c.fillRect(0, 0, w, h);
+    if (p.talkT > 0) { c.strokeStyle = 'rgba(232,197,71,.6)'; c.lineWidth = 4; c.beginPath(); c.arc(cx, h * 0.46, h * 0.2 + Math.abs(Math.sin(tt * 8)) * h * 0.04, 0, 7); c.stroke(); }
+    ell(c, cx, h * 0.46, h * 0.18, h * 0.18, p.col || '#2a8c82'); c.fillStyle = '#fff'; c.font = `bold ${h * 0.13}px Trebuchet MS`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(p.you ? '📷✕' : initials(p.name), cx, h * 0.47); c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+  } else {
+    drawBg(c, w, h, p.bg, tt);
+    c.save();
+    if (q === 'upside' || p.filter === 'upside') { c.translate(w / 2, h / 2); c.rotate(Math.PI); c.translate(-w / 2, -h / 2); }
+    if (q === 'forehead') c.translate(0, h * 0.42);
+    if (q === 'close') { c.translate(cx, h * 0.62); c.scale(2.0, 2.0); c.translate(-cx, -h * 0.62); }
+    if (q === 'tiny') { c.translate(cx, h * 0.75); c.scale(0.42, 0.42); c.translate(-cx, -h * 0.75); }
+    const st = { talk: p.talkT > 0 ? Math.abs(Math.sin(tt * 15 + (p.i || 0))) : 0, blink: ((tt + (p.i || 0) * 0.7) % 4) < 0.13, closed: p.sleep > 0, chew: q === 'eating' ? Math.abs(Math.sin(tt * 6)) : 0, sweat: q === 'sweat' ? tt * 0.6 : 0 };
+    (KIND[p.kind] || KIND.h)(c, cx, cy, r, st, p, tt);
+    if (p.filter && p.filter !== 'upside') drawFilter(c, cx, cy, r, p.filter, tt);
+    if (q === 'eating') { c.font = `${r * 0.7}px serif`; c.fillText(['🥪', '🍩', '🌭', '🍪'][(p.i || 0) % 4], cx + r * 0.55, cy + r * 0.9); }
+    if (q === 'driving') { c.strokeStyle = '#222'; c.lineWidth = r * 0.18; c.beginPath(); c.arc(cx + r * 0.3, cy + r * 2.4, r * 1.1, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); }
+    if (q === 'glitchbg' && Math.sin(tt * 7 + (p.i || 0)) > 0.35) { c.fillStyle = p.bg === 'void' ? '#000' : '#b9c7e0'; for (let k = 0; k < 4; k++) c.fillRect(cx + (k % 2 ? 1 : -1) * r * (0.6 + Math.random() * 0.4), cy - r + k * r * 0.5, r * 0.5, r * 0.3); }
+    c.restore();
+    if (q === 'dark') { const g = c.createRadialGradient(cx, cy, r * 0.4, cx, cy, r * 2.4); g.addColorStop(0, 'rgba(10,20,60,0.45)'); g.addColorStop(1, 'rgba(0,0,0,0.94)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }
+    if (p.catT != null && p.catT < 0 && p.catT > -3) { const k = -p.catT / 3, kx = -w * 0.35 + k * w * 1.7, ky = h * 0.72; ell(c, kx, ky, w * 0.22, h * 0.2, '#555'); ell(c, kx + w * 0.2, ky - h * 0.1, w * 0.09, h * 0.11, '#555'); tri(c, kx + w * 0.15, ky - h * 0.17, kx + w * 0.18, ky - h * 0.28, kx + w * 0.21, ky - h * 0.18, '#555'); tri(c, kx + w * 0.22, ky - h * 0.18, kx + w * 0.25, ky - h * 0.28, kx + w * 0.28, ky - h * 0.16, '#555'); line(c, kx - w * 0.2, ky, kx - w * 0.3, ky - h * 0.25, '#555', h * 0.04); }
+    if (p.kidT > 0) { ell(c, cx - w * 0.05, h * 0.62, w * 0.45, h * 0.55, '#f1c7a5'); ell(c, cx - w * 0.2, h * 0.5, w * 0.05, h * 0.07, '#222'); ell(c, cx + w * 0.1, h * 0.5, w * 0.05, h * 0.07, '#222'); ell(c, cx - w * 0.05, h * 0.75, w * 0.12, h * 0.1, '#7a2a2a'); }
+    if (p.sleep > 0) { c.fillStyle = '#fff'; c.font = `bold ${h * 0.1}px Trebuchet MS`; c.fillText('z', w * 0.7, h * 0.3 - (tt * 10 % 10)); c.font = `bold ${h * 0.07}px Trebuchet MS`; c.fillText('z', w * 0.76, h * 0.2 - (tt * 8 % 8)); }
+  }
+  if (p.frozen > 0) { c.fillStyle = 'rgba(180,220,255,.25)'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(0,0,0,.65)'; rr(c, w / 2 - 90, h * 0.08, 180, 24, 6); c.fill(); c.fillStyle = '#ffd34d'; c.font = 'bold 13px Trebuchet MS'; c.textAlign = 'center'; c.fillText('⚠ Video frozen — click to poke', w / 2, h * 0.08 + 17); c.textAlign = 'left'; }
+  if (p.noisy) { c.strokeStyle = Math.sin(NOW * 12) > 0 ? '#ffd34d' : '#e05a2a'; c.lineWidth = 6; c.strokeRect(3, 3, w - 6, h - 6); c.font = 'bold 13px Trebuchet MS'; const nt = `🔊 ${p.noisy.e} ${p.noisy.n}!`; c.fillStyle = 'rgba(0,0,0,.75)'; rr(c, 8, 8, Math.min(w - 16, c.measureText(nt).width + 16), 24, 6); c.fill(); c.fillStyle = '#ffd34d'; c.fillText(nt, 15, 25); }
+  // caption
+  if (p.capT > 0 && p.cap) {
+    const fs = Math.max(11, Math.min(15, h * 0.065)); c.font = `${p.q === 'whisper' ? 'italic ' : ''}${fs}px Trebuchet MS`;
+    const ls = wrapText(c, p.cap, w - 26, 2); const bh = ls.length * (fs + 3) + 8;
+    c.globalAlpha = Math.min(1, p.capT); c.fillStyle = 'rgba(0,0,0,.72)'; rr(c, 8, h - 34 - bh, w - 16, bh, 5); c.fill(); c.fillStyle = '#fff';
+    ls.forEach((l, k) => c.fillText(l, 14, h - 34 - bh + 4 + fs + k * (fs + 3))); c.globalAlpha = 1;
+  }
+  // label
+  c.font = 'bold 12.5px Trebuchet MS';
+  const lab = `${p.mic ? '🔇' : '🎤'} ${p.name}${p.likesTxt ? '  ' + p.likesTxt : ''}`; const lw = Math.min(w - 16, c.measureText(lab).width + 14);
+  c.fillStyle = 'rgba(0,0,0,.66)'; rr(c, 8, h - 29, lw, 22, 5); c.fill(); c.fillStyle = '#fff'; c.save(); c.beginPath(); c.rect(8, h - 29, lw - 4, 22); c.clip(); c.fillText(lab, 15, h - 13); c.restore();
+  if (p.showLike) {
+    const lk = clamp(p.like, 0, 100); c.fillStyle = 'rgba(0,0,0,.6)'; rr(c, w - 92, 8, 84, 20, 5); c.fill();
+    c.fillStyle = '#555'; c.fillRect(w - 68, 15, 54, 7); c.fillStyle = p.friend ? '#f2c230' : '#e05a7a'; c.fillRect(w - 68, 15, 54 * lk / 100, 7);
+    c.fillStyle = p.friend ? '#f2c230' : '#ff8fab'; c.font = 'bold 13px Trebuchet MS'; c.fillText(p.friend ? '★' : '♥', w - 85, 24);
+  }
+  if (p.host) { c.font = '18px serif'; c.fillText('👑', w - 30, h - 12); }
+  if (p.fl && p.fl.t > 0) { c.globalAlpha = Math.min(1, p.fl.t * 2); c.font = 'bold 26px Trebuchet MS'; c.fillStyle = p.fl.good ? '#7f7' : '#f66'; c.textAlign = 'center'; c.fillText(p.fl.txt, w / 2, h * 0.3 - (1 - p.fl.t) * 30); c.textAlign = 'left'; c.globalAlpha = 1; }
+  if (p.floaters) p.floaters.forEach(f => { c.globalAlpha = Math.max(0, 1 - f.t / 1.6); c.font = `${Math.round(h * 0.15)}px serif`; c.fillText(f.e, w * (0.2 + f.x * 0.6), h * 0.8 - f.t * h * 0.45); c.globalAlpha = 1; });
+  if (p.talkT > 0 && p.frozen <= 0) { c.strokeStyle = '#e8c547'; c.lineWidth = 5; rr(c, 2.5, 2.5, w - 5, h - 5, 7); c.stroke(); }
+  c.restore();
+}
+function drawShare(c, w, h, S) {
+  const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#2f6fd6'); g.addColorStop(1, '#1a3f8f'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  const bx = w * 0.08, by = h * 0.12, bw = w * 0.84, bh = h * 0.7;
+  c.fillStyle = '#fff'; c.fillRect(bx, by, bw, bh); c.fillStyle = '#ddd'; c.fillRect(bx, by, bw, 34);
+  c.font = '13px Trebuchet MS'; S.set.tabs.forEach((tb, i) => { const tw = Math.min(200, (bw - 20) / S.set.tabs.length); c.fillStyle = i === S.set.tabs.length - 1 ? '#fff' : '#c8c8c8'; c.fillRect(bx + 6 + i * (tw + 3), by + 6, tw, 28); c.fillStyle = '#333'; c.save(); c.beginPath(); c.rect(bx + 6 + i * (tw + 3), by + 6, tw - 6, 28); c.clip(); c.fillText(tb, bx + 12 + i * (tw + 3), by + 25); c.restore(); });
+  c.fillStyle = '#222'; c.font = `bold ${Math.max(16, h * 0.045)}px Trebuchet MS`; S.set.lines.forEach((l, i) => { c.font = `${i === 0 ? 'bold ' : ''}${Math.max(15, h * 0.042)}px Trebuchet MS`; c.fillText(l, bx + 30, by + 80 + i * Math.max(26, h * 0.07)); });
+  c.fillStyle = '#c9c9c9'; c.fillRect(0, h - 36, w, 36); ['🗂', '🌐', '📝', '🎵', '🐟'].forEach((ic, i) => { c.font = '20px serif'; c.fillText(ic, 14 + i * 36, h - 11); });
+  const mx = bx + bw * (0.5 + 0.3 * Math.sin(NOW * 1.3)), my = by + bh * (0.5 + 0.3 * Math.sin(NOW * 1.9)); tri(c, mx, my, mx, my + 18, mx + 12, my + 13, '#000');
+  c.fillStyle = '#c22'; rr(c, w / 2 - 180, 10, 360, 30, 15); c.fill(); c.fillStyle = '#fff'; c.font = 'bold 14px Trebuchet MS'; c.textAlign = 'center'; c.fillText(`🖥 ${S.p.name} is sharing their screen (they don't know)`, w / 2, 30); c.textAlign = 'left';
+}
+
+// ---------------- UI helpers ----------------
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+function setT(e, txt) { if (e._t !== txt) { e._t = txt; e.textContent = txt; } }
+const CHAT = $('#chat');
+function chatLine(name, text, col, cls) {
+  const d = el('div', cls || ''); const b = el('b', null, name + ': '); b.style.color = col; d.append(b, document.createTextNode(text)); CHAT.append(d);
+  while (CHAT.children.length > 120) CHAT.firstChild.remove(); CHAT.scrollTop = CHAT.scrollHeight;
+}
+function sys(text) { const d = el('div', 'sys', text); CHAT.append(d); CHAT.scrollTop = CHAT.scrollHeight; }
+function toast(text) { const t = el('div', 'toast', text); $('#toasts').append(t); setTimeout(() => t.style.opacity = '0', 2600); setTimeout(() => t.remove(), 3100); while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove(); }
+function updSnd() { $('#sndBtn').textContent = save.mute ? '🔇 muted' : '🔊 sound'; }
+function toggleSound() { save.mute = !save.mute; persist(); updSnd(); }
+$('#sndBtn').onclick = toggleSound; updSnd();
+
+// ---------------- call engine ----------------
+let call = null;
+const CV = $('#cv'), cx2 = CV.getContext('2d');
+function after(s, fn) { if (call) call.timers.push({ at: call.t + s, fn }); }
+function alive() { return call.people.filter(p => !p.left); }
+function pickStrangerIdx(used) {
+  const W = save.owned.rare ? [40, 32, 21, 7] : [62, 27, 9, 2];
+  let roll = Math.random() * 100, rar = 0; for (let k = 0; k < 4; k++) { if (roll < W[k]) { rar = k; break; } roll -= W[k]; }
+  let pool = STR.map((s, i) => i).filter(i => !used.has(i) && (STR[i].r || 0) === rar);
+  if (!pool.length) pool = STR.map((s, i) => i).filter(i => !used.has(i));
+  return pick(pool);
+}
+function startCall() {
+  ac(); closeSettings();
+  const big = (save.owned.big1 ? 1 : 0) + (save.owned.big2 ? 1 : 0);
+  const n = 3 + big + (Math.random() < 0.35 ? 1 : 0);
+  const used = new Set(); for (let k = 0; k < n; k++) used.add(pickStrangerIdx(used));
+  call = { t: -2.4, dur: 75 + (save.owned.long1 ? 20 : 0) + (save.owned.long2 ? 20 : 0), awk: 12, vibes: 0, people: [], queue: [...used], joinT: 0, topic: pick(TOPICS),
+    youMuted: true, camOn: true, camCycle: 0, filter: null, echo: false, cc: false, host: false, lag: false, share: null, q: null, react: null, hand: 0,
+    nextTalk: 2.2, lastTalk: 0, nextBug: 8 + (save.owned.eth ? 3 : 0), nextNoise: R(9, 13), warn: null, youTalk: 0, youCap: '', youCapT: 0, youFl: null, floaters: [],
+    timers: [], over: false, friends: 0, room: RI(10000, 99999), pop: null, newMet: 0, crashed: false, rects: [], spam: 0, used };
+  CHAT.innerHTML = ''; sys(`Connecting to Zom servers… (Room #${call.room})`);
+  $('#ask').classList.remove('on'); $('#warn').classList.remove('on'); $('#sbtn').style.display = 'none'; $('#pop').classList.remove('on'); $('#pop').innerHTML = ''; $('#crash').classList.remove('on');
+  show('sCall'); fit();
+}
+function addPerson(i) {
+  const d = STR[i];
+  const p = { i, d, name: d.n, kind: d.k || 'h', look: lookFor(i, d.L), bg: d.bg || 'bedroom', q: d.q || '', camoff: d.q === 'camoff', col: nameCol(i),
+    like: 30 + (save.owned.ring ? 10 : 0) + (save.friends[i] ? 30 : 0), friend: !!save.friends[i], bonus: false, talkT: 0, cap: '', capT: 0, frozen: 0, frozenAt: 0,
+    noisy: null, noisyT: 0, mic: false, left: false, sleep: 0, kidT: 0, kidNext: R(8, 16), catT: d.q === 'cat' ? R(3, 8) : null, pitch: 150 + (i * 53) % 300, wave: ['square', 'triangle', 'sawtooth'][i % 3], showLike: true, fl: null };
+  if (!save.met[i]) { save.met[i] = { n: 0, rev: [] }; call.newMet++; }
+  save.met[i].n++; persist();
+  call.people.push(p); call.used.add(i);
+  sys(`${d.n} joined.`); SND.join();
+  if (p.friend) toast(`⭐ Your friend ${d.n} is here!`);
+  after(R(0.7, 1.5), () => say(p, d.c, 'st'));
+  return p;
+}
+function likesTxt(p) { const rev = (save.met[p.i] && save.met[p.i].rev) || []; return p.d.l.map(t => (p.friend || rev.includes(t)) ? TI[t] : '❔').join(''); }
+function reveal(p, topic) { const m = save.met[p.i]; if (m && !m.rev.includes(topic) && p.d.l.includes(topic)) { m.rev.push(topic); p.fl = { txt: TI[topic] + '!', t: 1.2, good: true }; } }
+function lagify(s) { return s.split(' ').map(w => Math.random() < 0.28 ? w.slice(0, Math.ceil(w.length / 2)) + '—' : w).join(' '); }
+function garble(s) { return s.split(' ').map(w => Math.random() < 0.4 ? pick(GARB) + (/[.?!,]$/.test(w) ? w.slice(-1) : '') : w).join(' '); }
+function say(p, text, type, topic) {
+  if (!call || !p || p.left) return;
+  let shown = text; const q = p.q;
+  if (q === 'mime' && type !== 'q') shown = { j: '*mimes something hilarious*', sad: '*mimes crying into a tiny tissue*', b: '*mimes lifting a giant trophy*', st: '*mimes a long, detailed opinion*' }[type] || '*mimes something*';
+  if (q === 'mime' && type === 'q') shown = '*points at you* (mouths:) ' + text;
+  if (q === 'shout') shown = shown.toUpperCase();
+  if (q === 'whisper') shown = '(' + shown.toLowerCase() + ')';
+  if (q === 'lag') shown = lagify(shown);
+  if (p.kidT > 0 && type !== 'q') shown = pick(['HI!!! HIIII!!!', '*kid screaming*', 'I HAVE A DINOSAUR']);
+  if (call.cc) shown = garble(shown);
+  p.mic = false; p.talkT = clamp(shown.length * 0.05, 1, 3.6); p.cap = shown; p.capT = p.talkT + 2.2;
+  chatLine(p.name, shown, p.col, q === 'whisper' ? 'small' : '');
+  voice(p.pitch, p.wave, shown); call.lastTalk = call.t;
+  if (topic) reveal(p, topic);
+  if (['st', 'j', 'sad', 'b'].includes(type)) call.react = { p, type, until: call.t + 4.5 + (call.lag ? 1.5 : 0), done: false };
+  if (q === 'echo') after(0.9, () => { if (call && !p.left) chatLine(p.name, '…' + shown.split(' ').slice(-2).join(' ').toLowerCase() + '… ' + (shown.split(' ').pop() || '').toLowerCase(), p.col, 'echo'); });
+  if (q === 'troll' && type === 'troll') { call.awk += 4; alive().forEach(o => { if (o !== p) o.like -= 2; }); }
+}
+function gain(v, p) { call.vibes += v; if (v > 0) call.youFl = { txt: '+' + v, t: 1, good: true }; }
+function talkTick() {
+  const av = alive().filter(p => p.frozen <= 0 && !p.noisy && p.sleep <= 0 && p.talkT <= 0);
+  if (!av.length || call.share) return;
+  const p = pick(av);
+  if (p.q === 'troll' && Math.random() < 0.55) { say(p, pick(TROLL), 'troll'); return; }
+  if (call.filter && Math.random() < 0.3) { say(p, pick(FILTER_COMMENT[call.filter]), 'st'); if (p.d.l.includes('weird')) p.like += 6; return; }
+  if (p.d.l.includes('weird') && Math.random() < 0.15) { say(p, pick(WEIRD_SAY), 'j', 'weird'); return; }
+  const real = p.d.l.filter(x => x !== 'weird');
+  const topic = Math.random() < 0.62 ? pick(real.length ? real : TOPICS) : (Math.random() < 0.5 ? call.topic : pick(TOPICS));
+  const roll = Math.random();
+  if (!call.q && roll < 0.24) { ask(p, topic); return; }
+  const type = roll < 0.48 ? 'st' : roll < 0.7 ? 'j' : roll < 0.85 ? 'sad' : 'b';
+  say(p, pick(LINES[topic][type]), type, topic);
+}
+function ask(p, topic) {
+  say(p, `Hey ${save.name || 'You'}, ${pick(LINES[topic].q)}`, 'q', topic);
+  const liked = []; alive().forEach(o => o.d.l.forEach(x => { if (x !== 'weird' && x !== topic) liked.push(x); }));
+  const t2 = liked.length && Math.random() < 0.65 ? pick(liked) : pick(TOPICS.filter(x => x !== topic));
+  const opts = shuffle([{ k: 'on', topic, text: pick(LINES[topic].a) }, { k: 'sw', topic: t2, text: OPEN[t2] }, { k: 'wd', text: pick(WEIRD) }]);
+  call.q = { p, topic, opts, until: call.t + 8.5, len: 8.5, kind: 'q' }; renderAsk(); SND.pop();
+}
+function raiseHand() {
+  if (!call || call.t < 0 || call.over || call.crashed) return;
+  if (call.q) { toast('Answer the question first!'); return; }
+  if (call.hand > call.t) { toast(`✋ Hand cooldown: ${Math.ceil(call.hand - call.t)}s`); return; }
+  const liked = []; alive().forEach(o => o.d.l.forEach(x => { if (x !== 'weird') liked.push(x); }));
+  const ts = new Set(); if (liked.length) ts.add(pick(liked)); while (ts.size < 3) ts.add(pick(TOPICS));
+  call.q = { p: null, kind: 'hand', opts: shuffle([...ts].map(t => ({ k: 'op', topic: t, text: OPEN[t] }))), until: call.t + 8, len: 8 }; call.hand = call.t + 14; renderAsk(); SND.click();
+}
+function renderAsk() {
+  const box = $('#ask'), Q = call && call.q;
+  if (!Q) { box.classList.remove('on'); return; }
+  box.classList.add('on');
+  $('#askQ').textContent = Q.kind === 'hand' ? '✋ Your turn to talk. Pick something:' : `❓ ${Q.p.name} asked you something:`;
+  const o = $('#askOpts'); o.innerHTML = '';
+  Q.opts.forEach((op, k) => {
+    const b = el('button'); const tag = op.k === 'on' ? TI[op.topic] + ' answer' : op.k === 'sw' ? '↪ ' + TI[op.topic] : op.k === 'op' ? TI[op.topic] : '🌀 weird';
+    const sm = el('small', null, tag + ' '); sm.style.color = '#777'; sm.style.marginRight = '4px';
+    b.append(sm, document.createTextNode(op.text), el('kbd', null, 'ASD'[k])); b.onclick = () => answer(k); o.append(b);
+  });
+}
+function answer(k) {
+  if (!call || !call.q || call.over || call.crashed || call.pop) return;
+  const Q = call.q, o = Q.opts[k]; if (!o) return; call.q = null; renderAsk();
+  if (call.lag) { sys('📶 sending… (your connection is terrible)'); after(1.4, () => doAnswer(Q, o)); } else doAnswer(Q, o);
+}
+function youSay(text) { call.youTalk = clamp(text.length * 0.05, 1, 3.5); call.youCap = text; call.youCapT = call.youTalk + 2; chatLine(save.name || 'You', text, '#2a8c82', 'you'); voice(260, 'triangle', text); call.lastTalk = call.t; }
+function doAnswer(Q, o) {
+  if (!call || call.over) return;
+  if (call.youMuted) {
+    sys('🔇 You were on mute. Nobody heard any of that.'); toast('Unmute first! (SPACE)'); SND.err(); call.awk += 12;
+    if (Q.p) { Q.p.like -= 8; after(1.2, () => say(Q.p, pick(['...hello?', "You're on mute.", "We can't hear you!", 'Is your mic on?']), 'x')); }
+    return;
+  }
+  youSay(o.text);
+  const live = alive(); let happy = false;
+  if (o.k === 'on') { if (Q.p) Q.p.like += 16; live.forEach(p => { if (p !== Q.p && p.d.l.includes(o.topic)) { p.like += 6; reveal(p, o.topic); } }); call.awk -= 12; gain(8); happy = true; }
+  else if (o.k === 'sw' || o.k === 'op') {
+    const fans = live.filter(p => p.d.l.includes(o.topic)); fans.forEach(p => { p.like += o.k === 'op' ? 10 : 11; reveal(p, o.topic); });
+    if (o.k === 'sw' && Q.p && !fans.includes(Q.p)) Q.p.like -= 5;
+    call.awk -= fans.length ? (5 + 7 * fans.length) : -4; call.topic = o.topic; gain(fans.length ? 3 + 4 * fans.length : 0); happy = Q.p ? fans.includes(Q.p) : fans.length > 0;
+    if (fans.length) after(1.3, () => { const f = pick(fans.filter(x => !x.left).length ? fans.filter(x => !x.left) : fans); say(f, pick(LINES[o.topic].st), 'st', o.topic); });
+    else if (o.k === 'op') after(1.2, () => sys('...nobody seems into that.'));
+  } else {
+    const fans = live.filter(p => p.d.l.includes('weird')); fans.forEach(p => { p.like += 20; reveal(p, 'weird'); }); live.forEach(p => { if (!fans.includes(p)) p.like -= 6; });
+    call.awk += fans.length ? -8 : 8; gain(fans.length ? 9 : 1); happy = Q.p ? fans.includes(Q.p) : false;
+  }
+  if (call.echo) { after(0.6, () => chatLine(save.name || 'You', o.text + ' …(echo) ' + o.text.split(' ').pop(), '#2a8c82', 'echo')); live.forEach(p => p.like -= 3); call.awk += 5; toast('🔁 Everyone heard you twice. (⚙ Settings → Audio)'); }
+  if (Q.kind === 'q' && Q.p && !Q.p.left) after(1.2, () => say(Q.p, happy ? pick(GOODRESP) : pick(BADRESP), 'x'));
+  happy ? SND.good() : SND.bad();
+}
+function timeoutQ() {
+  const Q = call.q; call.q = null; renderAsk();
+  if (Q.kind === 'q' && Q.p) { Q.p.like -= 10; call.awk += 12; say(Q.p, pick(['...hello? Are you frozen?', 'Okay, never mind then.', '*awkward silence*']), 'x'); SND.bad(); }
+  else call.awk += 3;
+}
+const RMAP = { st: '👍', j: '😂', sad: '❤️', b: '👏' };
+function reactE(e) {
+  if (!call || call.t < 0 || call.over || call.crashed) return;
+  if (call.lag) { toast('📶 Reaction delayed…'); after(1.5, () => doReact(e)); return; }
+  doReact(e);
+}
+function doReact(e) {
+  if (!call || call.over) return;
+  call.floaters.push({ e, t: 0, x: Math.random() });
+  const r = call.react;
+  if (r && !r.done && call.t <= r.until && !r.p.left) {
+    r.done = true;
+    if (RMAP[r.type] === e) { r.p.like += 11; call.awk -= 8; gain(4); SND.good(); r.p.fl = { txt: '+♥', t: 1, good: true }; }
+    else {
+      if (r.type === 'sad' && e === '😂') { r.p.like -= 15; call.awk += 10; after(0.8, () => say(r.p, pick(["...that wasn't a joke.", 'Wow. Okay.', 'Rude.']), 'x')); }
+      else { r.p.like -= 4; call.awk += 2; }
+      SND.bad(); r.p.fl = { txt: '✗', t: 1, good: false };
+    }
+  } else { call.awk += 1.5; }
+}
+function toggleMic() { if (!call || call.over || call.crashed) return; call.youMuted = !call.youMuted; SND.click(); }
+function toggleCam() {
+  if (!call || call.over || call.crashed) return; call.camOn = !call.camOn; SND.click();
+  if (!call.camOn && call.lag) call.camCycle = 1;
+  if (call.camOn && call.camCycle) { call.lag = false; call.camCycle = 0; sys('📶 Turned it off and on again. Connection fixed! Classic.'); toast('📶 Fixed!'); gain(4); SND.good(); }
+}
+function befriend(p) {
+  p.like = 100;
+  if (!p.friend) { p.friend = true; save.friends[p.i] = 1; call.friends++; gain(25); toast(`⭐ ${p.name} added you as a friend!`); sys(`⭐ ${p.name} sent you a friend request. Accepted!`); SND.friend(); say(p, pick(FRIENDL), 'x'); persist(); }
+  else if (!p.bonus) { p.bonus = true; gain(10); toast(`⭐ ${p.name}: best call ever!`); SND.friend(); }
+}
+function leave(p) {
+  if (p.left) return;
+  say(p, pick(LEAVEL), 'x'); p.left = true; p.noisy = null; sys(`${p.name} left the meeting.`); SND.leave(); call.awk += 10;
+  if (call.react && call.react.p === p) call.react = null;
+  if (call.q && call.q.p === p) { call.q = null; renderAsk(); }
+  if (call.share && call.share.p === p) endShare();
+}
+// clicking a tile
+function clickTile(p) {
+  if (!call || call.over || call.crashed) return;
+  if (p.you) { toast('That\'s you. Looking good. Probably.'); return; }
+  if (p.frozen > 0) { p.frozen = 0; gain(3); SND.good(); after(0.6, () => say(p, pick(['Oh! Am I back?', 'Sorry, I froze.', 'Did I miss anything?']), 'x')); return; }
+  if (p.sleep > 0) { p.sleep = 0; gain(2); SND.good(); after(0.5, () => say(p, pick(["Huh? I'm awake! Totally awake.", 'I was just resting my eyes.']), 'x')); return; }
+  if (p.q === 'troll') {
+    if (call.host) { sys(`👑 You removed ${p.name} from the meeting.`); p.left = true; SND.leave(); gain(6); call.awk -= 10; alive().forEach(o => o.like += 4); if (call.react && call.react.p === p) call.react = null; if (call.share && call.share.p === p) endShare(); return; }
+    toast('🚩 Report sent. To nobody. (Only the host can remove people.)'); return;
+  }
+  if (p.noisy) {
+    if (call.host) { p.noisy = null; p.mic = true; sys(`👑 You muted ${p.name}.`); gain(4); call.awk -= 6; SND.good(); return; }
+    chatLine(save.name || 'You', `@${p.name} you're unmuted, there's a ${p.noisy.n}!`, '#2a8c82', 'you');
+    if (p.asked) { toast('You already asked them. Wait.'); return; }
+    p.asked = true;
+    after(1.6, () => { p.asked = false; if (!p.noisy) return; if (Math.random() < 0.6) { p.noisy = null; p.mic = true; say(p, pick(['Oh, sorry!', 'Oops! Muted.', 'My bad!']), 'x'); gain(3); call.awk -= 4; } else say(p, pick(['What? I can\'t hear you over the ' + p.noisy.n + '!', 'Huh?']), 'x'); });
+    return;
+  }
+  const rev = likesTxt(p); toast(`${p.name} — likes: ${rev}   ♥ ${Math.round(clamp(p.like, 0, 100))}`);
+}
+CV.addEventListener('pointerdown', ev => {
+  if (!call) return; const b = CV.getBoundingClientRect(), x = ev.clientX - b.left, y = ev.clientY - b.top;
+  for (const r of call.rects) if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) { clickTile(r.p); return; }
+});
+
+// ---------------- bugs ----------------
+function popBox(title, body, buttons) {
+  const pop = $('#pop'); pop.innerHTML = ''; const b = el('div', 'pbox'); const ph = el('div', 'ph', title); ph.append(el('span', null, 'x')); const pc = el('div', 'pc'); pc.innerHTML = body;
+  const pb = el('div', 'pb'); buttons.forEach(([txt, fn, pri]) => { const bt = el('button', pri ? 'pri' : '', txt); bt.onclick = () => fn(bt, pc, pb); pb.append(bt); });
+  b.append(ph, pc, pb); pop.append(b); pop.classList.add('on'); return { pc, pb };
+}
+function closePop() { $('#pop').classList.remove('on'); $('#pop').innerHTML = ''; if (call) call.pop = null; }
+function bugTick() {
+  const live = alive(); const opts = [];
+  const add = (id, w) => opts.push([id, w]);
+  if (!call.pop) { add('update', 3); add('waiting', live.length < 7 ? 3 : 0); }
+  if (live.some(p => p.frozen <= 0)) add('freeze', 4);
+  if (!call.filter) add('filter', 3);
+  if (!call.echo) add('echo', 2);
+  if (!call.cc) add('cc', 3);
+  if (!call.host && call.t > 15) add('host', 2);
+  if (!call.lag) add('lag', 2);
+  if (!call.share && live.length > 1 && !call.pop) add('share', 2);
+  if (!call.pop && !call.crashed && call.t > 20) add('crash', 0.8);
+  if (live.some(p => !p.noisy && !p.camoff)) add('noisy', 4);
+  if (live.some(p => p.sleep <= 0 && !p.camoff)) add('sleep', 1.5);
+  const tot = opts.reduce((s, o) => s + o[1], 0); let r = Math.random() * tot, id = 'freeze';
+  for (const [k, w] of opts) { if ((r -= w) < 0) { id = k; break; } }
+  BUG[id]();
+}
+const BUG = {
+  update() {
+    call.pop = 'update';
+    popBox('⬇️ Zom Update', '<b>Zom needs to update.</b><br>A new version (v0.9.4) is ready. It fixes nothing and breaks two new things. (2.1 GB)', [
+      ['Update now', (bt, pc, pb) => {
+        pb.innerHTML = ''; pc.innerHTML = 'Updating Zom… do not turn off your feelings.<div class="prog"><div id="upg"></div></div><div id="upt" style="margin-top:6px;font-size:12px;color:#666">0%</div>';
+        let k = 0; const step = () => { if (!call || call.pop !== 'update') return; k++; const v = Math.min(99, k * 9); const g = $('#upg'); if (g) { g.style.width = v + '%'; $('#upt').textContent = v < 99 ? v + '%' : '99%… 99%… still 99%…'; } if (k < 13) after(0.3, step); else after(1.0, () => { pc.innerHTML = '✅ Update complete! Nothing changed.'; gain(2); after(1.0, closePop); }); }; step();
+      }],
+      ['Remind me later', (bt) => { if (!bt.jumped && Math.random() < 0.5) { bt.jumped = 1; bt.style.transform = `translate(${RI(-140, 40)}px,${RI(-90, -20)}px) rotate(${RI(-8, 8)}deg)`; bt.textContent = 'Remind me later (for real)'; SND.bad(); return; } closePop(); gain(1); SND.click(); }, true],
+    ]);
+    sys('⬇️ Zom wants to update. Right now. During your call.'); SND.err();
+  },
+  waiting() {
+    const pool = STR.map((s, i) => i).filter(i => !call.used.has(i)); if (!pool.length) return;
+    const i = pickStrangerIdx(call.used); if (call.used.has(i)) return;
+    call.pop = 'waiting'; const d = STR[i];
+    popBox('🚪 Waiting room', `<b>${d.n.replace(/</g, '&lt;')}</b> wants to join the call.<br><small style="color:#777">(${RAR[d.r || 0]} stranger. Trolls usually say they aren't trolls.)</small>`, [
+      ['Deny', () => { closePop(); sys(`You denied ${d.n}.`); call.used.add(i); }],
+      ['Admit', () => { closePop(); addPerson(i); gain(2); }, true],
+    ]);
+    SND.bell(); const C = call; after(9, () => { if (call === C && call.pop === 'waiting') { closePop(); sys(`${d.n} gave up waiting.`); call.used.add(i); } });
+  },
+  freeze() { const p = pick(alive().filter(p => p.frozen <= 0)); if (!p) return; p.frozen = 12; p.frozenAt = call.t; sys(`⚠ ${p.name}'s video froze. (click their video to poke it)`); SND.err(); },
+  filter() { call.filter = pick(['potato', 'potato', 'cat', 'old', 'upside']); sys(`🥔 Zom put a "${call.filter}" filter on you. Nobody asked. (⚙ Settings → Filters)`); toast('🥔 Zom added a filter to your face'); SND.err(); },
+  echo() { call.echo = true; sys('🔁 Your audio is echoing. Everyone hears you twice. (⚙ Settings → Audio)'); SND.err(); },
+  cc() { call.cc = true; sys('📝 Auto-captions turned themselves on. They are… not good. (CC button)'); SND.err(); },
+  host() { call.host = true; sys('👑 The host left. YOU are the host now! Click noisy people to mute them. Click trolls to remove them.'); toast('👑 You are now the host'); SND.friend(); },
+  lag() { call.lag = true; sys('📶 Your connection is unstable. (Have you tried turning your camera off and on again?)'); toast('📶 Unstable connection'); SND.err(); },
+  share() { const p = pick(alive()); call.share = { p, until: call.t + 14, set: pick(SHARES), asked: false }; sys(`🖥 ${p.name} started sharing their screen. They don't know.`); SND.pop(); updShareBtn(); },
+  crash() {
+    call.crashed = true; SND.crash(); $('#crash').classList.add('on'); $('#crashMsg').innerHTML = 'Zom has stopped responding.<br><br>If you close the program, you might lose information. (You will.)';
+    const cb = $('#crashBtns'); cb.innerHTML = '';
+    const C = call; C.crashT = 0;
+    const fin = msg => { if (call !== C || !C.crashed) return; $('#crash').classList.remove('on'); C.crashed = false; C.crashFin = null; C.awk += 8; sys(msg); };
+    C.crashFin = fin;
+    const bw = el('button', null, 'Wait for the program to respond'); bw.onclick = () => { cb.innerHTML = ''; $('#crashMsg').textContent = 'Waiting… (it is not responding)'; setTimeout(() => fin('Zom came back. Nobody knows why.'), 2600); };
+    const bc = el('button', 'pri', 'Restart Zom'); bc.onclick = () => { cb.innerHTML = ''; $('#crashMsg').textContent = 'Restarting Zom… reconnecting… re-reconnecting…'; setTimeout(() => fin('You rejoined the call. Everyone stared.'), 1600); };
+    cb.append(bw, bc);
+  },
+  noisy() { const p = pick(alive().filter(p => !p.noisy && !p.camoff)); if (!p) return; p.noisy = pick(NOISES); p.noisyT = 9; sys(`🔊 ${p.name} has a ${p.noisy.n} going in the background. (click their video)`); noise(0.5, 0.15, 400); },
+  sleep() { const p = pick(alive().filter(p => p.sleep <= 0 && !p.camoff)); if (!p) return; p.sleep = 10; sys(`😴 ${p.name} fell asleep. (click to poke)`); },
+};
+function endShare(msg) { if (!call.share) return; const p = call.share.p; call.share = null; updShareBtn(); if (msg && !p.left) say(p, msg, 'x'); }
+function updShareBtn() {
+  const b = $('#sbtn');
+  if (!call || !call.share || call.over) { b.style.display = 'none'; return; }
+  b.style.display = 'block'; b.textContent = call.host ? '👑 Stop their share' : (call.share.asked ? '…waiting for them to notice' : '💬 Tell them they\'re sharing');
+}
+$('#sbtn').onclick = () => {
+  if (!call || !call.share) return; const S = call.share;
+  if (call.host) { endShare('Oh. OH. Thank you.'); gain(5); call.awk -= 6; SND.good(); return; }
+  if (S.asked) return; S.asked = true; updShareBtn(); chatLine(save.name || 'You', `@${S.p.name} you're sharing your screen!!`, '#2a8c82', 'you');
+  after(2.2, () => { if (call.share !== S) return; if (Math.random() < 0.65) { endShare(pick(['OH NO. Sorry!', 'Nobody saw that. Right?', 'That was... research.'])); gain(4); call.awk -= 4; } else { say(S.p, "What? I'm not sharing anything.", 'x'); S.asked = false; updShareBtn(); } });
+};
+
+// ---------------- settings ----------------
+let setTab = 'Advanced';
+function openSettings() {
+  if (!call || call.over || call.crashed || call.pop) return;
+  call.pop = 'settings'; setTab = 'Advanced'; drawSettings();
+}
+function closeSettings() { if (call && call.pop === 'settings') closePop(); }
+function drawSettings() {
+  const { pc } = popBox('⚙ Zom Settings', '', [['Close', () => closePop(), true]]);
+  const tabs = el('div', 'tabs'); ['Audio', 'Video', 'Filters', 'Advanced'].forEach(n => { const b = el('button', setTab === n ? 'on' : '', n); b.onclick = () => { setTab = n; drawSettings(); }; tabs.append(b); });
+  pc.append(tabs);
+  const row = (label, btxt, fn, bad) => { const r = el('div', 'setrow'); r.append(el('span', null, label)); const b = el('button', bad ? 'bad' : '', btxt); b.onclick = fn; r.append(b); pc.append(r); };
+  if (setTab === 'Audio') {
+    row('Echo cancellation', call.echo ? 'OFF (broken)' : 'ON', () => { if (call.echo) { call.echo = false; sys('🔁 Echo fixed.'); gain(3); SND.good(); } drawSettings(); }, call.echo);
+    row('Microphone', call.youMuted ? 'Muted' : 'Live', () => { toggleMic(); drawSettings(); });
+    row('Make my voice sound professional', 'Unavailable', () => toast('Upgrade to Zom Ultra (does not exist)'));
+  } else if (setTab === 'Video') {
+    row('Camera', call.camOn ? 'On' : 'Off', () => { toggleCam(); drawSettings(); });
+    row('HD video', 'No', () => toast('Zom does not do HD. Zom barely does video.'));
+    row('Touch up my appearance', 'Already did', () => toast('That was it. That was the touch-up.'));
+  } else if (setTab === 'Filters') {
+    const f = el('div', 'flt'); [['None', null], ['Potato', 'potato'], ['Cat', 'cat'], ['Old', 'old'], ['Upside-down', 'upside']].forEach(([n, v]) => {
+      const b = el('button', call.filter === v ? 'on' : '', n); b.onclick = () => { const was = call.filter; call.filter = v; if (was && !v) { sys('✨ Filter removed. You look human again.'); gain(3); SND.good(); } drawSettings(); }; f.append(b);
+    });
+    pc.append(el('div', null, 'Face filter:'), f);
+  } else {
+    row('Make Zom good', 'Disabled', () => toast('This setting has been disabled by Zom.'));
+    row('Report a bug', 'Report', () => toast('There are too many. We stopped counting.'));
+    row('Settings are in the other tabs', '→ Audio', () => { setTab = 'Audio'; drawSettings(); });
+  }
+}
+
+// ---------------- results ----------------
+function endCall(reason) {
+  if (!call || call.over) return;
+  call.over = true; call.reason = reason; call.q = null; renderAsk(); $('#warn').classList.remove('on'); $('#crash').classList.remove('on');
+  if (call.pop) closePop(); call.share = null; updShareBtn();
+  const live = alive();
+  if (reason === 'time') { call.vibes += 20 + 5 * live.length; sys('⏰ Your free Zom call has ended. Upgrade to Zom Pro for slightly more Zom.'); }
+  if (reason === 'awk') { sys('💀 It got too awkward. Everyone left.'); live.forEach(p => { p.left = true; }); SND.leave(); }
+  save.vibes += call.vibes; save.total = (save.total || 0) + call.vibes; save.calls++; if (call.vibes > save.best) save.best = call.vibes; persist();
+  if (reason === 'skip') return;
+  const C = call; setTimeout(() => { if (call === C) showResults(C); }, reason === 'leave' ? 50 : 1700);
+}
+function showResults(C) {
+  const s = $('#sRes'); s.innerHTML = '';
+  const titles = { time: '⏰ Call over (free tier limit)', awk: '💀 Too awkward. Everyone left.', empty: '👻 Everyone left.', leave: '🚪 You left the call.' };
+  s.append(el('h2', null, titles[C.reason] || 'Call ended'));
+  s.append(el('div', 'sub', `+${C.vibes} vibes · ${C.friends} new friend${C.friends === 1 ? '' : 's'} · ${C.newMet} new contact${C.newMet === 1 ? '' : 's'} met`));
+  const pl = el('div', 'plist');
+  C.people.forEach(p => {
+    const r = el('div', 'pl'); const nm = el('span', 'nm', p.name); nm.style.color = p.col;
+    const hb = el('div', 'hb'); const f = el('div'); f.style.width = clamp(p.like, 0, 100) + '%'; if (p.friend) f.style.background = '#f2c230'; hb.append(f);
+    const stt = p.friend ? '⭐ friends!' : p.like <= 0 ? 'left (didn\'t like you)' : p.left ? 'left' : 'stayed';
+    r.append(nm, el('span', null, likesTxt(p)), hb, el('span', 'st', stt)); pl.append(r);
+  });
+  s.append(pl);
+  const nr = el('div', 'navrow'); const b1 = el('button', 'big', '📞 Another random call'); b1.onclick = startCall; const b2 = el('button', 'btn', '🏠 Menu'); b2.onclick = toTitle; nr.append(b1, b2); s.append(nr);
+  show('sRes');
+}
+function nextCall() { if (call && !call.over) endCall('skip'); startCall(); toast('⏭ New random strangers!'); }
+function toTitle() { call = null; refreshTitle(); show('sTitle'); }
+
+// ---------------- update loop ----------------
+function update(dt) {
+  if (!call) return;
+  const C = call;
+  C.floaters.forEach(f => f.t += dt); C.floaters = C.floaters.filter(f => f.t < 1.6);
+  if (C.youFl) { C.youFl.t -= dt; if (C.youFl.t <= 0) C.youFl = null; }
+  C.people.forEach(p => { if (p.fl) { p.fl.t -= dt; if (p.fl.t <= 0) p.fl = null; } p.talkT -= dt; p.capT -= dt; });
+  if (C.crashed) { C.awk = Math.min(99, C.awk + dt * 1.5); C.crashT = (C.crashT || 0) + dt; if (C.crashT > 10 && C.crashFin) C.crashFin('Zom came back on its own. Nobody knows why.'); return; }
+  C.t += dt;
+  const due = C.timers.filter(tm => tm.at <= C.t); C.timers = C.timers.filter(tm => tm.at > C.t); due.forEach(tm => tm.fn());
+  if (call !== C) return;
+  if (C.t < 0) return;
+  if (C.queue.length && C.t >= C.joinT) { addPerson(C.queue.shift()); C.joinT = C.t + 0.55; }
+  C.youTalk -= dt; C.youCapT -= dt;
+  if (C.over) return;
+  if (C.queue.length) return;
+  C.nextTalk -= dt; if (C.nextTalk <= 0) { talkTick(); C.nextTalk = R(2.5, 4.3) * (C.lag ? 1.3 : 1); }
+  if (C.t >= C.nextBug) { bugTick(); C.nextBug = C.t + R(10, 16) + (save.owned.eth ? 4 : 0) - Math.min(4, save.calls * 0.15); }
+  // your noises
+  const lead = 1.9 + (save.owned.warn ? 1 : 0);
+  if (!C.warn && C.t >= C.nextNoise - lead) { C.warn = pick(NOISE_YOU); }
+  const W = $('#warn');
+  if (C.warn) {
+    W.classList.add('on'); setT(W, `${C.warn.e} ${C.warn.w}  ${C.youMuted ? '✅ (you\'re muted)' : 'MUTE NOW! (SPACE)'}  ${Math.max(0, C.nextNoise - C.t).toFixed(1)}s`);
+    W.style.background = C.youMuted ? '#2a8c82' : '#c22'; W.style.boxShadow = C.youMuted ? '0 0 0 3px #2a8c82' : '0 0 0 3px #c22';
+    if (C.t >= C.nextNoise) {
+      const w = C.warn; C.warn = null; W.classList.remove('on');
+      if (!C.youMuted) { SND[w.s](); chatLine((save.name || 'You') + "'s mic", w.line, '#c22'); C.youCap = w.line; C.youCapT = 2; C.youTalk = 1; alive().forEach(p => { p.like -= 5; }); C.awk += 15; toast(`${w.e} Everyone heard that.`); after(1, () => { const p = pick(alive()); if (p) say(p, pick(['...was that your dog?', 'Bless you?', 'Are you okay??', 'Ow, my ears.']), 'x'); }); }
+      else { sys(`${w.e} ${w.line} (muted — nobody heard. Nice.)`); gain(3); }
+      C.nextNoise = C.t + R(9, 16);
+    }
+  } else W.classList.remove('on');
+  if (C.q && C.t > C.q.until) timeoutQ();
+  // people
+  const live = alive(); let noisyN = 0, troll = false;
+  live.forEach(p => {
+    if (p.frozen > 0) { p.frozen -= dt; if (p.frozen <= 0) { p.like -= 6; C.awk += 5; sys(`${p.name} unfroze. They missed everything.`); } }
+    if (p.noisy) { noisyN++; p.noisyT -= dt; if (p.noisyT <= 0) { p.noisy = null; } }
+    if (p.sleep > 0) { p.sleep -= dt; if (p.sleep <= 0) { p.like -= 3; say(p, 'Oh! Was I asleep? I was asleep.', 'x'); } }
+    if (p.q === 'sleepy' && p.sleep <= 0 && Math.random() < dt * 0.05) { p.sleep = 10; sys(`😴 ${p.name} fell asleep again. (click to poke)`); }
+    if (p.catT != null) { p.catT -= dt; if (p.catT < -3) p.catT = R(9, 15); }
+    if (p.q === 'kid') { if (p.kidT > 0) p.kidT -= dt; else { p.kidNext -= dt; if (p.kidNext <= 0) { p.kidT = 2.4; p.kidNext = R(12, 20); } } }
+    if (p.q === 'troll') troll = true;
+  });
+  let rate = 0.95 + (C.t - C.lastTalk > 5 ? 2.5 : 0) + noisyN * 3 + (C.share ? 1.6 : 0) + (C.filter ? 0.8 : 0) + (!C.camOn ? 0.6 : 0) + (troll ? 0.5 : 0);
+  C.awk += rate * dt;
+  if (C.share && C.t >= C.share.until) endShare('...wait, have I been sharing this whole time?');
+  live.forEach(p => { if (p.like >= 100 && !(p.friend && p.bonus)) befriend(p); else if (p.like <= 0) leave(p); if (p.like > 100) p.like = 100; });
+  C.awk = clamp(C.awk, 0, 100);
+  if (C.awk >= 100) { endCall('awk'); return; }
+  if (!alive().length) { endCall('empty'); return; }
+  if (C.t >= C.dur) endCall('time');
+}
+function uiTick() {
+  if (!call) return; const C = call;
+  setT($('#room'), `Room #${C.room} · 👥 ${alive().length + 1}${C.host ? ' · 👑 you\'re host' : ''}`);
+  setT($('#conn'), C.lag ? '📶 connection: potato' : '📶 connection: okay-ish');
+  const a = Math.round(C.awk); $('#awkFill').style.width = a + '%'; $('#awkFill').style.background = a < 35 ? '#6c6' : a < 65 ? '#e8c547' : a < 85 ? '#e8892a' : '#d33';
+  setT($('#awkLbl'), a < 35 ? '😊 chill' : a < 65 ? '😐 hmm' : a < 85 ? '😬 awkward' : '💀 SO AWKWARD');
+  const rem = Math.max(0, Math.ceil(C.dur - Math.max(0, C.t))); setT($('#timer'), `⏱ Free call ends in ${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, '0')}`); $('#timer').classList.toggle('low', rem <= 10);
+  setT($('#vib'), `✨ ${C.vibes} vibes`);
+  const bm = $('#bMic'); bm.className = C.youMuted ? 'muted' : 'live'; setT(bm, C.youMuted ? '🔇 Unmute (space)' : '🎤 Mute (space)');
+  const bc = $('#bCam'); bc.className = C.camOn ? '' : 'off'; setT(bc, C.camOn ? '📷 Camera (C)' : '🚫 Camera off (C)');
+  $('#bCC').className = C.cc ? 'on' : '';
+  if (C.q) { $('#askBar').style.width = clamp((C.q.until - C.t) / C.q.len * 100, 0, 100) + '%'; $('#askMw').classList.toggle('on', C.youMuted); }
+  const hb = $('#bHand'); setT(hb, C.hand > C.t ? `✋ ${Math.ceil(C.hand - C.t)}s` : '✋ Raise hand (H)');
+  updShareBtn();
+}
+
+// ---------------- render ----------------
+let dpr = 1, lastW = 0, lastH = 0;
+function fit() { const b = $('#stage').getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1); if (b.width !== lastW || b.height !== lastH) { lastW = b.width; lastH = b.height; CV.width = Math.max(1, b.width * dpr); CV.height = Math.max(1, b.height * dpr); } }
+function layout(n, w, h) {
+  const g = 8; let best = null;
+  for (let cols = 1; cols <= n; cols++) { const rows = Math.ceil(n / cols); const tw = Math.min((w - g) / cols - g, ((h - g) / rows - g) * 4 / 3); if (!best || tw > best.tw) best = { cols, rows, tw }; }
+  const tw = best.tw, th = tw * 3 / 4, totH = best.rows * (th + g); const oy = (h - totH) / 2 + g / 2;
+  return i => { const r = Math.floor(i / best.cols), cc = i % best.cols; const inRow = r === best.rows - 1 ? n - r * best.cols : best.cols; const ox = (w - inRow * (tw + g)) / 2 + g / 2; return { x: ox + cc * (tw + g), y: oy + r * (th + g), w: tw, h: th }; };
+}
+function meObj() {
+  const C = call; return { you: true, name: (save.name || 'You') + ' (you)', kind: 'h', look: avatarLook(), bg: save.av.bg || 'bedroom', q: '', camoff: C ? !C.camOn : false, filter: C ? C.filter : null, mic: C ? C.youMuted : true,
+    talkT: C ? C.youTalk : 0, cap: C ? C.youCap : '', capT: C ? C.youCapT : 0, frozen: 0, i: 7, host: C && C.host, floaters: C ? C.floaters : null, fl: C ? C.youFl : null, col: '#2a8c82' };
+}
+function draw() {
+  if (!$('#sCall').classList.contains('on') || !call) return;
+  fit(); const c = cx2, w = CV.width / dpr, h = CV.height / dpr; c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.fillStyle = '#2b2a27'; c.fillRect(0, 0, w, h);
+  const C = call;
+  if (C.t < 0) {
+    c.fillStyle = '#e8c547'; c.font = 'bold 22px Trebuchet MS'; c.textAlign = 'center'; c.fillText('Finding random strangers…', w / 2, h / 2 - 30);
+    c.fillStyle = '#bbb'; c.font = '15px Trebuchet MS'; c.fillText(['(this is fine)', '(asking the router nicely)', '(warming up the webcams)'][Math.floor((C.t + 3) * 1.2) % 3], w / 2, h / 2);
+    for (let i = 0; i < 8; i++) { const a = NOW * 4 + i * Math.PI / 4; c.globalAlpha = (i + 1) / 8; ell(c, w / 2 + Math.cos(a) * 22, h / 2 + 50 + Math.sin(a) * 22, 4, 4, '#2a8c82'); } c.globalAlpha = 1; c.textAlign = 'left';
+    C.rects = []; return;
+  }
+  if (C.share) { drawShare(c, w, h, C.share); C.rects = []; return; }
+  const tiles = [meObj(), ...alive().map(p => Object.assign(p, { likesTxt: likesTxt(p), host: false }))];
+  const L = layout(tiles.length, w, h); C.rects = [];
+  tiles.forEach((p, k) => { const r = L(k); drawTile(c, r.x, r.y, r.w, r.h, p, C.t, C.lag); C.rects.push({ p, ...r }); });
+  if (C.lag) { c.fillStyle = 'rgba(0,0,0,.12)'; for (let i = 0; i < 6; i++) c.fillRect(Math.random() * w, Math.random() * h, R(30, 120), R(4, 14)); }
+}
+
+// ---------------- title, avatar ----------------
+const AVC = $('#avc'), avx = AVC.getContext('2d');
+function hatList() { return [''].concat(SHOP.filter(s => s.t === 'hat' && owned(s)).map(s => s.v)); }
+function bgList() { return ['bedroom', 'kitchen', 'closet'].concat(SHOP.filter(s => s.t === 'bg' && owned(s)).map(s => s.v)); }
+const BGN = { bedroom: 'Bedroom', kitchen: 'Kitchen', closet: 'Closet', books: 'Fake bookshelf', beach: 'Beach', space: 'Space', arcade: 'Tokey Arcade', gold: 'Golden Room' };
+function refreshTitle() {
+  const fr = Object.keys(save.friends).length, met = Object.keys(save.met).length;
+  $('#cCount').textContent = `(${fr}/48)`;
+  $('#stats').textContent = `✨ ${save.vibes} vibes · ${save.calls} calls · ⭐ ${fr} friends · 👋 ${met} met · best call: ${save.best} vibes`;
+  $('#nameIn').value = save.name;
+  const a = save.av; $('#v_skin').textContent = a.skin + 1; $('#v_hair').textContent = HAIRS[a.hair]; $('#v_hc').textContent = HCN[a.hc]; $('#v_shirt').textContent = SHN[a.shirt];
+  $('#v_hat').textContent = a.hat || 'none'; $('#v_bg').textContent = BGN[a.bg] || a.bg;
+  $('#nr').textContent = save.calls > 3 ? '(Not Responding)' : '';
+}
+document.querySelectorAll('.opt button[data-a]').forEach(b => b.onclick = () => {
+  const k = b.dataset.a, d = +b.dataset.d, a = save.av; SND.click();
+  if (k === 'skin') a.skin = (a.skin + d + 5) % 5; else if (k === 'hair') a.hair = (a.hair + d + 6) % 6; else if (k === 'hc') a.hc = (a.hc + d + 7) % 7; else if (k === 'shirt') a.shirt = (a.shirt + d + 8) % 8;
+  else if (k === 'hat') { const l = hatList(); a.hat = l[(l.indexOf(a.hat) + d + l.length) % l.length]; }
+  else if (k === 'bg') { const l = bgList(); a.bg = l[(Math.max(0, l.indexOf(a.bg)) + d + l.length) % l.length]; }
+  persist(); refreshTitle();
+});
+$('#nameIn').oninput = () => { save.name = $('#nameIn').value.replace(/[<>]/g, '').trim().slice(0, 14) || 'You'; persist(); };
+function drawAvatar() {
+  if (!$('#sTitle').classList.contains('on')) return;
+  const me = meObj(); me.name = save.name || 'You'; me.talkT = Math.sin(NOW * 0.9) > 0.6 ? 1 : 0; me.mic = Math.sin(NOW * 0.9) <= 0.6;
+  avx.setTransform(1, 0, 0, 1, 0, 0); drawTile(avx, 0, 0, 480, 360, me, NOW, false);
+}
+
+// ---------------- contacts ----------------
+function showContacts() {
+  const s = $('#sContacts'); s.innerHTML = '';
+  const fr = Object.keys(save.friends).length, met = Object.keys(save.met).length;
+  s.append(el('h2', null, '📇 Contacts'), el('div', 'sub', `⭐ Friends ${fr}/48 · 👋 Met ${met}/48 · Friend rewards: 5 → Party Hat, 15 → Crown, 25 → Tokey Arcade background, 48 → Golden Room`));
+  const back = el('button', 'btn', '← Back'); back.style.maxWidth = '160px'; back.style.marginBottom = '12px'; back.onclick = toTitle; s.append(back);
+  const g = el('div', 'cgrid');
+  STR.forEach((d, i) => {
+    const m = save.met[i], f = save.friends[i], r = d.r || 0;
+    const card = el('div', 'card r' + r); const cv = document.createElement('canvas'); cv.width = 200; cv.height = 150; card.append(cv);
+    const cx = cv.getContext('2d');
+    if (m) { const p = { i, d, name: d.n, kind: d.k || 'h', look: lookFor(i, d.L), bg: d.bg || 'bedroom', q: d.q === 'camoff' || d.q === 'forehead' || d.q === 'tiny' || d.q === 'upside' || d.q === 'close' ? d.q : (d.q === 'dark' ? 'dark' : ''), camoff: d.q === 'camoff', col: nameCol(i), mic: false, talkT: 0, frozen: 0, catT: null, likesTxt: '' }; drawTile(cx, 0, 0, 200, 150, p, 1.3, false); }
+    else { cx.fillStyle = '#2b2a27'; cx.fillRect(0, 0, 200, 150); ell(cx, 100, 82, 30, 34, '#111'); cx.fillStyle = '#111'; rr(cx, 50, 112, 100, 60, 20); cx.fill(); cx.fillStyle = '#888'; cx.font = 'bold 30px Trebuchet MS'; cx.textAlign = 'center'; cx.fillText('?', 100, 93); }
+    card.append(el('div', 'cr c' + r, RAR[r]), el('div', 'cn', m ? d.n : '???'));
+    if (m) { const rev = m.rev || []; card.append(el('div', 'cl', 'Likes: ' + d.l.map(t => (f || rev.includes(t)) ? TI[t] : '❔').join(' ') + (f ? '  ⭐ Friend' : `  · met ×${m.n}`))); card.append(el('div', 'cb', f ? d.b : 'Become friends to read their bio.')); }
+    else card.append(el('div', 'cb', 'Not met yet. Keep calling.'));
+    g.append(card);
+  });
+  s.append(g); show('sContacts');
+}
+
+// ---------------- shop ----------------
+const SHOP = [
+  { id: 'warn', t: 'up', name: 'Bark Radar', d: 'Noise warnings come 1 second earlier.', cost: 120 },
+  { id: 'long1', t: 'up', name: 'Zom Pro Lite', d: 'Calls last 20 seconds longer.', cost: 150 },
+  { id: 'ring', t: 'up', name: 'Ring Light', d: 'Strangers start out liking you a bit more.', cost: 180 },
+  { id: 'eth', t: 'up', name: 'Ethernet Cable (3 m)', d: 'Zom breaks a little less often.', cost: 220 },
+  { id: 'big1', t: 'up', name: 'Bigger Rooms', d: '+1 stranger per call. More friends, more chaos.', cost: 250 },
+  { id: 'long2', t: 'up', name: 'Zom Pro Lite Plus', d: 'Another 20 seconds per call.', cost: 330, req: 'long1' },
+  { id: 'big2', t: 'up', name: 'Even Bigger Rooms', d: '+1 more stranger per call.', cost: 450, req: 'big1' },
+  { id: 'rare', t: 'up', name: 'Rare Rooms Pass', d: 'Rare and legendary strangers show up way more.', cost: 600 },
+  { id: 'h_beanie', t: 'hat', v: 'beanie', name: 'Beanie', d: 'Cosy. Hides bad hair days.', cost: 50 },
+  { id: 'h_headphones', t: 'hat', v: 'headphones', name: 'Gamer Headphones', d: 'Makes you look 40% more online.', cost: 60 },
+  { id: 'h_cap', t: 'hat', v: 'cap', name: 'Cap', d: 'Sideways for extra confidence.', cost: 60 },
+  { id: 'h_chef', t: 'hat', v: 'chef', name: 'Chef Hat', d: 'Food fans will trust you.', cost: 70 },
+  { id: 'h_propeller', t: 'hat', v: 'propeller', name: 'Propeller Hat', d: 'Spins. Constantly.', cost: 90 },
+  { id: 'b_books', t: 'bg', v: 'books', name: 'Fake Bookshelf', d: 'Look smart. All the books are the same book.', cost: 80 },
+  { id: 'b_beach', t: 'bg', v: 'beach', name: 'Beach (virtual)', d: 'You are definitely not in your room.', cost: 80 },
+  { id: 'b_space', t: 'bg', v: 'space', name: 'Space (virtual)', d: 'For calls that are out of this world.', cost: 100 },
+  { id: 'h_party', t: 'hat', v: 'party', name: 'Party Hat', d: 'Reward: 5 friends.', fr: 5 },
+  { id: 'h_crown', t: 'hat', v: 'crown', name: 'Crown', d: 'Reward: 15 friends.', fr: 15 },
+  { id: 'b_arcade', t: 'bg', v: 'arcade', name: 'Tokey Arcade', d: 'Reward: 25 friends.', fr: 25 },
+  { id: 'b_gold', t: 'bg', v: 'gold', name: 'Golden Room', d: 'Reward: all 48 friends. You are Zom.', fr: 48 },
+];
+function owned(s) { return s.fr ? Object.keys(save.friends).length >= s.fr : !!save.owned[s.id]; }
+function showShop() {
+  const s = $('#sShop'); s.innerHTML = '';
+  s.append(el('h2', null, '⭐ Zom Pro™ (still bad)'), el('div', 'sub', `You have ✨ ${save.vibes} vibes. Upgrades, hats and backgrounds. Hats and backgrounds go on in the camera preview.`));
+  const back = el('button', 'btn', '← Back'); back.style.maxWidth = '160px'; back.style.marginBottom = '12px'; back.onclick = toTitle; s.append(back);
+  const g = el('div', 'shopg');
+  SHOP.forEach(it => {
+    const d = el('div', 'si'); d.append(el('div', 'k', it.t === 'up' ? 'upgrade' : it.t === 'hat' ? 'hat' : 'background'), el('b', null, it.name), el('div', null, it.d));
+    const b = el('button');
+    if (owned(it)) { b.textContent = it.t === 'up' ? '✓ Owned' : (save.av.hat === it.v || save.av.bg === it.v) ? '✓ Wearing' : 'Wear it'; b.disabled = it.t === 'up' || save.av.hat === it.v || save.av.bg === it.v; b.onclick = () => { if (it.t === 'hat') save.av.hat = it.v; else save.av.bg = it.v; persist(); SND.good(); showShop(); }; }
+    else if (it.fr) { b.textContent = `🔒 ${Object.keys(save.friends).length}/${it.fr} friends`; b.disabled = true; }
+    else if (it.req && !save.owned[it.req]) { b.textContent = '🔒 Needs the one before'; b.disabled = true; }
+    else { b.textContent = `Buy · ✨ ${it.cost}`; b.disabled = save.vibes < it.cost; b.onclick = () => { if (save.vibes < it.cost) return; save.vibes -= it.cost; save.owned[it.id] = 1; if (it.t === 'hat') save.av.hat = it.v; if (it.t === 'bg') save.av.bg = it.v; persist(); SND.friend(); showShop(); }; }
+    d.append(b); g.append(d);
+  });
+  s.append(g); show('sShop');
+}
+
+// ---------------- wiring ----------------
+$('#bJoin').onclick = startCall; $('#bContacts').onclick = showContacts; $('#bShop').onclick = showShop;
+$('#bMic').onclick = toggleMic; $('#bCam').onclick = toggleCam; $('#bHand').onclick = raiseHand; $('#bSet').onclick = openSettings;
+$('#bCC').onclick = () => { if (!call || call.over) return; if (call.cc) { call.cc = false; sys('📝 Captions off. Thank goodness.'); gain(2); SND.good(); } else { call.cc = true; sys('📝 You turned captions on. Why?'); } };
+$('#bNext').onclick = nextCall; $('#bLeave').onclick = () => { if (call && !call.over) endCall('leave'); else if (call) showResults(call); };
+document.querySelectorAll('#tool .rx').forEach(b => b.onclick = () => reactE(b.dataset.e));
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase();
+  if (k === 'm') { toggleSound(); return; }
+  if (!call || !$('#sCall').classList.contains('on')) return;
+  if (k === ' ') { e.preventDefault(); toggleMic(); }
+  else if (k >= '1' && k <= '4') reactE(['😂', '👍', '❤️', '👏'][+k - 1]);
+  else if (k === 'a' || k === 's' || k === 'd') answer('asd'.indexOf(k));
+  else if (k === 'h') raiseHand(); else if (k === 'c') toggleCam(); else if (k === 'n') nextCall(); else if (k === 'escape') closeSettings();
+});
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; NOW += dt;
+  update(dt); uiTick(); draw(); drawAvatar();
+  requestAnimationFrame(frame);
+}
+refreshTitle(); requestAnimationFrame(frame);
+if (/[?&]tile\b/.test(location.search)) { // homepage tile screenshot: a staged call, nothing saved
+  persist = () => {}; save.mute = true; save.name = 'You';
+  startCall(); call.queue = [3, 22, 36, 37, 2]; call.used = new Set(call.queue);
+  for (let i = 0; i < 60 * 9; i++) update(1 / 60);
+  call.filter = 'potato'; call.youMuted = true; call.awk = 58; call.nextBug = 999; call.nextNoise = 999; call.nextTalk = 999; call.q = null; renderAsk();
+  const ps = call.people; ps.forEach(p => { p.capT = 0; p.talkT = 0; p.like = 62; });
+  ps[1].cap = "Is Gerald there? I'm looking for Gerald."; ps[1].capT = 99; ps[1].talkT = 99; ps[2].noisy = NOISES[0];
+  ps[0].cap = "I'm driving but I'm FINE."; ps[0].capT = 99;
+  update = () => {};
+  const lg = el('div', 'logo', ''); lg.innerHTML = 'Z<i>o</i>m'; Object.assign(lg.style, { position: 'fixed', right: '40px', bottom: '96px', fontSize: '150px', zIndex: 50, background: '#efeadb', padding: '0 22px 10px', border: '4px solid #333', boxShadow: '6px 6px 0 #333' }); document.body.append(lg);
+}
+window.ZOM = { get call() { return call; }, save, STR, BUG, startCall, update, endCall };
+</script>
+</body>
+</html>
