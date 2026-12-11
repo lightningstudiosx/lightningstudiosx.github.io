@@ -90,6 +90,11 @@ body.night #map{background:#151a33}
 #catchBg.urban{background:linear-gradient(180deg,#9fc4ff,#e8eef8 55%,#b8bcc6 55%,#8d929e)}
 #catchBg.night{background:linear-gradient(180deg,#0b1030,#2a2f63 55%,#1c3326 55%,#0f1f17)}
 #camVid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+body.cam #catchBg{display:none}
+body.xr #catch{background:transparent}
+body.xr #catchBg{display:none}
+body.xr #cv{opacity:0}
+#cHint{transition:opacity .2s}
 #cv{position:absolute;inset:0;width:100%;height:100%}
 #cTop{position:absolute;left:0;right:0;top:0;padding:calc(var(--safeT) + 12px) 14px 0;display:flex;align-items:flex-start;gap:8px;z-index:2}
 #cName{background:#fff;border:3px solid var(--ink);border-radius:16px;padding:2px 14px 0;box-shadow:3px 3px 0 var(--ink);line-height:1.05}
@@ -176,7 +181,7 @@ body.demo #demoTag{display:block}
     <div id="cName"><b id="cNm">Kaimon</b><span id="cRar">Common</span></div>
     <div style="margin-left:auto;display:flex;flex-direction:column;gap:8px;align-items:flex-end">
       <button class="sm" id="runBtn">Run away</button>
-      <button class="sm" id="arBtn">📷 Camera</button>
+      <button class="sm" id="arBtn">📷 AR: off</button>
     </div>
   </div>
   <div id="cMsg"></div>
@@ -696,7 +701,7 @@ function tick(t) {
       worldT += dt; if (worldT > 0.5) { worldT = 0; refreshWorld(); }
     }
   }
-  if (catching) catchTick(dt);
+  if (catching && arMode !== 'xr') catchTick(dt);
   if (detailSpin) detailSpin(dt);
   requestAnimationFrame(tick);
 }
@@ -755,10 +760,21 @@ function renderIcon(id) {
 }
 
 // ---------------------------------------------------------------------------------- catching
-let catching = null, cR = null, cScene, cCam, cGround, useGold = false, camStream = null;
+// Three ways to see a Kaimon when you catch it:
+//  'xr'   - phones with WebXR AR (Android Chrome): the Kaimon stands on the real ground you point at
+//  'gyro' - iPhone / iPad (Safari has no WebXR AR): the rear camera behind it, and the phone's motion
+//           sensors turn the view, so the Kaimon stays put in the room while you look around
+//  'flat' - AR off or no camera: a drawn background and a fixed view
+// Everything in a catch lives in `stage`; in AR the stage is put down on the real floor facing you.
+let catching = null, cR = null, cScene, cCam, cGround, stage, useGold = false, camStream = null;
+const MOBILE = matchMedia('(pointer: coarse)').matches;
+if (S.ar === undefined) S.ar = MOBILE;
+let arMode = 'flat', xrOK = false, xrSession = null, xrHit = null, xrPlaced = false, xrPlaceT = 0, xrGood = 0, xrReticle = null, xrLast = 0;
+if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-ar').then(v => { xrOK = v; }).catch(() => {});
+const gyro = { on: false, have: false, yaw0: null, q: new THREE.Quaternion() };
 function startCatch(sp) {
   const k = sp.k, night = isNight();
-  catching = { sp, k, model: null, t: 0, hopT: 1 + Math.random(), x: 0, vx: 0, y: 0, vy: 0, token: null, state: 'idle', fails: 0, stateT: 0 };
+  catching = { sp, k, model: null, t: 0, hopT: 1 + Math.random(), x: 0, vx: 0, y: 0, vy: 0, token: null, state: 'idle', fails: 0, stateT: 0, tall: S.ar && xrOK ? 0.8 : 1.05 };
   $('catch').classList.add('on'); $('result').classList.remove('on');
   $('cNm').textContent = S.dex[k.id] ? k.name : k.name + '?';
   $('cRar').textContent = RARITY[k.rar] + ' · ' + (S.dex[k.id] ? 'caught ' + S.dex[k.id].n + '×' : 'new!'); $('cRar').style.color = RAR_COL[k.rar];
@@ -769,33 +785,116 @@ function startCatch(sp) {
     cCam = new THREE.PerspectiveCamera(50, 1, 0.05, 50);
   }
   cScene = new THREE.Scene(); lights(cScene, night);
+  stage = new THREE.Group(); cScene.add(stage);
   cGround = new THREE.Mesh(new THREE.CircleGeometry(0.75, 40), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22 }));
-  cGround.rotation.x = -Math.PI / 2; cGround.position.y = 0.005; cScene.add(cGround);
+  cGround.rotation.x = -Math.PI / 2; cGround.position.y = 0.005; stage.add(cGround);
   const m = buildModel(k); const box = new THREE.Box3().setFromObject(m); const h = box.getSize(new THREE.Vector3());
-  const sc = 1.05 / Math.max(h.y, h.x * 0.8, 0.4); m.scale.setScalar(sc);
+  const sc = catching.tall / Math.max(h.y, h.x * 0.8, 0.4); m.scale.setScalar(sc);
   catching.model = m; catching.size = Math.max(h.x, h.y) * sc; catching.r = Math.max(0.36, Math.max(h.x, h.y) * sc * 0.48);
-  const pivot = new THREE.Group(); pivot.add(m); cScene.add(pivot); catching.pivot = pivot;
-  resizeCatch(); hud();
+  const pivot = new THREE.Group(); pivot.add(m); stage.add(pivot); catching.pivot = pivot;
+  arMode = 'flat'; resizeCatch(); hud();
+  if (S.ar) startAR();   // called straight from the tap, so the camera / motion / AR prompts are allowed
+  arLabel();
   $('goldBtn').classList.toggle('on', useGold); $('goldBtn').lastChild.textContent = ' Gold token: ' + (useGold ? 'on' : 'off');
   $('cHint').textContent = 'Swipe up to flick a token';
   snd('pop');
 }
-function resizeCatch() { if (!cR) return; const w = innerWidth, h = innerHeight; cR.setSize(w, h, false); cCam.aspect = w / h; cCam.fov = w / h < 0.8 ? 62 : 48; cCam.updateProjectionMatrix(); cCam.position.set(0, 1.25, 3.6); cCam.lookAt(0, 0.55, 0); }
+function resizeCatch() { if (!cR || cR.xr.isPresenting) return; const w = innerWidth, h = innerHeight; cR.setSize(w, h, false); cCam.aspect = w / h; cCam.fov = w / h < 0.8 ? 62 : 48; cCam.updateProjectionMatrix(); cCam.position.set(0, 1.25, 3.6); cCam.lookAt(0, 0.55, 0); }
 addEventListener('resize', resizeCatch);
 function endCatch() {
-  catching = null; $('catch').classList.remove('on'); stopCam();
+  catching = null; stopAR(); $('catch').classList.remove('on');
   refreshWorld(); hud();
 }
 $('runBtn').onclick = () => { snd('lose'); endCatch(); };
 $('goldBtn').onclick = () => { if (!S.gold && !useGold) return toast('No gold tokens. Prize machines sometimes give one.'); useGold = !useGold; $('goldBtn').classList.toggle('on', useGold); $('goldBtn').lastChild.textContent = ' Gold token: ' + (useGold ? 'on' : 'off'); };
-$('arBtn').onclick = async () => {
-  if (camStream) return stopCam();
-  try {
-    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
-    const v = $('camVid'); v.srcObject = camStream; v.style.display = 'block'; $('arBtn').classList.add('on');
-  } catch (e) { toast('No camera available here.'); }
+$('arBtn').onclick = () => {
+  S.ar = !S.ar; persist();
+  if (!catching) return arLabel();
+  if (S.ar) startAR(); else { stopAR(); placeFlat(); }
+  arLabel();
 };
-function stopCam() { if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; } $('camVid').style.display = 'none'; $('arBtn').classList.remove('on'); }
+function arLabel() { $('arBtn').textContent = '📷 AR: ' + (S.ar ? 'on' : 'off'); $('arBtn').classList.toggle('on', S.ar); }
+function startAR() { if (xrOK) startXR(); else startGyro(); }
+function stopAR() {
+  if (xrSession) { const s = xrSession; xrSession = null; s.end().catch(() => {}); }
+  gyro.on = false; stopCam(); document.body.classList.remove('xr', 'cam'); arMode = 'flat';
+}
+function placeFlat() { if (!stage) return; stage.position.set(0, 0, 0); stage.rotation.set(0, 0, 0); stage.visible = true; if (xrReticle) xrReticle.visible = false; resizeCatch(); if (catching) $('cHint').textContent = 'Swipe up to flick a token'; }
+function stopCam() { if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; } $('camVid').style.display = 'none'; }
+
+// iPhone / iPad: camera behind, motion sensors steer the view
+function startGyro() {
+  arMode = 'gyro'; gyro.on = true; gyro.have = false; gyro.yaw0 = null;
+  document.body.classList.add('cam');
+  const D = window.DeviceOrientationEvent;
+  if (D && typeof D.requestPermission === 'function') D.requestPermission().then(r => { if (r !== 'granted') toast('Motion is off, so the view will not follow your phone.'); }).catch(() => {});
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) { document.body.classList.remove('cam'); return toast('No camera here, so AR is off.'); }
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }).then(st => {
+    if (arMode !== 'gyro' || !catching) { st.getTracks().forEach(t => t.stop()); return; }
+    camStream = st; const v = $('camVid'); v.srcObject = st; v.style.display = 'block'; v.play().catch(() => {});
+  }).catch(() => { document.body.classList.remove('cam'); toast('Camera is blocked, so you get the drawn background.'); });
+  cCam.position.set(0, 1.3, 3.2); cCam.lookAt(0, 0.4, 0);
+  $('cHint').textContent = 'Swipe up to flick a token';
+}
+const _D2R = Math.PI / 180, _zee = new THREE.Vector3(0, 0, 1), _yAx = new THREE.Vector3(0, 1, 0), _eu = new THREE.Euler(), _q0 = new THREE.Quaternion(), _q1 = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), _qy = new THREE.Quaternion();
+addEventListener('deviceorientation', e => {
+  if (!gyro.on || e.alpha == null || e.beta == null) return;
+  const orient = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * _D2R;
+  _eu.set(e.beta * _D2R, e.alpha * _D2R, -e.gamma * _D2R, 'YXZ');
+  const q = new THREE.Quaternion().setFromEuler(_eu).multiply(_q1).multiply(_q0.setFromAxisAngle(_zee, -orient));
+  // whichever way you are facing when the catch starts becomes "towards the Kaimon"
+  if (gyro.yaw0 === null) gyro.yaw0 = new THREE.Euler().setFromQuaternion(q, 'YXZ').y;
+  gyro.q.copy(_qy.setFromAxisAngle(_yAx, -gyro.yaw0)).multiply(q);
+  if (!gyro.have) { gyro.have = true; cCam.quaternion.copy(gyro.q); }
+});
+
+// Android: real AR with WebXR, the Kaimon is put on the floor you point at
+function startXR() {
+  arMode = 'xr'; document.body.classList.add('xr');
+  stage.visible = false; xrPlaced = false; xrPlaceT = 0; xrGood = 0; xrLast = 0;
+  navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['hit-test'], optionalFeatures: ['dom-overlay'], domOverlay: { root: $('catch') } }).then(async s => {
+    if (!catching || arMode !== 'xr') { s.end(); return; }
+    xrSession = s; cR.xr.enabled = true; cR.xr.setReferenceSpaceType('local');
+    await cR.xr.setSession(s);
+    const viewer = await s.requestReferenceSpace('viewer');
+    xrHit = await s.requestHitTestSource({ space: viewer });
+    s.addEventListener('end', onXREnd);
+    if (!xrReticle) { xrReticle = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.22, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc93c })); xrReticle.matrixAutoUpdate = true; }
+    cScene.add(xrReticle); xrReticle.visible = false;
+    cR.setAnimationLoop((t, frame) => xrFrame(frame));
+    $('cHint').textContent = 'Point your phone at the ground near you';
+  }).catch(() => { document.body.classList.remove('xr'); arMode = 'flat'; stage.visible = true; startGyro(); });
+}
+$('catch').addEventListener('beforexrselect', e => e.preventDefault());   // touches on the overlay are swipes, not XR taps
+function onXREnd() {
+  cR.setAnimationLoop(null); cR.xr.enabled = false;
+  if (xrHit) { try { xrHit.cancel(); } catch (e) {} xrHit = null; }
+  xrSession = null; document.body.classList.remove('xr');
+  if (arMode === 'xr') { arMode = 'flat'; if (catching) placeFlat(); }   // left AR with the back button: carry on without it
+}
+function xrFrame(frame) {
+  const now = performance.now(), dt = xrLast ? Math.min(0.1, (now - xrLast) / 1000) : 0.016; xrLast = now;
+  if (!catching) { cR.render(cScene, cCam); return; }
+  if (!xrPlaced && frame) {
+    xrPlaceT += dt;
+    const ref = cR.xr.getReferenceSpace(), camW = new THREE.Vector3().setFromMatrixPosition(cR.xr.getCamera(cCam).matrixWorld);
+    let p = null;
+    const hits = xrHit ? frame.getHitTestResults(xrHit) : [];
+    if (hits.length) { const pose = hits[0].getPose(ref); if (pose) { const t = pose.transform.position; p = new THREE.Vector3(t.x, t.y, t.z); } }
+    if (p) { const d = Math.hypot(p.x - camW.x, p.z - camW.z); if (d < 0.7 || d > 5 || p.y > camW.y - 0.3) p = null; }   // a floor, not a wall or your feet
+    if (p) { xrGood += dt; xrReticle.visible = true; xrReticle.position.copy(p); } else { xrGood = 0; xrReticle.visible = false; }
+    if (!p && xrPlaceT > 6) {   // can't find a floor: stand it 2 m ahead at a guessed floor height
+      const fwd = new THREE.Vector3(0, 0, -1).transformDirection(cR.xr.getCamera(cCam).matrixWorld); fwd.y = 0; fwd.normalize();
+      p = camW.clone().addScaledVector(fwd, 2); p.y = camW.y - 1.3; xrGood = 1;
+    }
+    if (p && xrGood > 0.5) {
+      stage.position.copy(p); stage.rotation.set(0, Math.atan2(camW.x - p.x, camW.z - p.z), 0); stage.visible = true;
+      xrPlaced = true; xrReticle.visible = false; if (xrHit) { try { xrHit.cancel(); } catch (e) {} xrHit = null; }
+      $('cHint').textContent = 'Swipe up to flick a token'; snd('pop');
+    }
+  }
+  catchTick(dt);
+}
 
 // the token: a little 3D coin flicked with a swipe
 function coinMesh(faceId) {
@@ -812,7 +911,7 @@ function coinMesh(faceId) {
 }
 let swipe = null;
 const cv = $('cv');
-cv.addEventListener('pointerdown', e => { if (!catching || catching.state !== 'idle' || catching.token) return; swipe = { x: e.clientX, y: e.clientY, t: performance.now(), pts: [[e.clientX, e.clientY, performance.now()]] }; });
+cv.addEventListener('pointerdown', e => { if (!catching || catching.state !== 'idle' || catching.token || (arMode === 'xr' && !xrPlaced)) return; swipe = { x: e.clientX, y: e.clientY, t: performance.now(), pts: [[e.clientX, e.clientY, performance.now()]] }; });
 cv.addEventListener('pointermove', e => { if (swipe) { swipe.pts.push([e.clientX, e.clientY, performance.now()]); if (swipe.pts.length > 8) swipe.pts.shift(); } });
 cv.addEventListener('pointerup', e => {
   if (!swipe || !catching) return; const s = swipe; swipe = null;
@@ -823,15 +922,29 @@ cv.addEventListener('pointerup', e => {
   if (useGold) S.gold--; else S.tokens--;
   persist(); hud();
   const speed = Math.min(2.6, Math.max(0.4, dy / dt));   // px per ms -> how hard you flicked
-  const f = 3.4 + speed * 1.4;                                    // forward speed m/s
+  const c = catching, f = 3.4 + speed * 1.4;                    // forward speed m/s
+  const { o, dir } = launchFrom();
+  const a = Math.atan2(dx, Math.max(60, dy)) * 0.75, d2 = dir.clone().multiplyScalar(Math.cos(a)).add(new THREE.Vector3(-dir.z, 0, dir.x).multiplyScalar(Math.sin(a)));
   // how hard you flick decides how high it arrives: about 1.2 px/ms (a normal flick) lands mid-body,
   // a soft one drops short and low, a hard one sails over the top
-  const t = 2.7 / f, h = 0.5 + (speed - 1.2) * 0.65, G = 9.8 * 0.75;
-  const tok = coinMesh(null); tok.position.set(0, 0.35, 2.7); cScene.add(tok);
-  catching.token = { m: tok, v: new THREE.Vector3(dx / Math.max(60, dy) * f * 0.85, (h - 0.35) / t + 0.5 * G * t, -f), gold: useGold, spin: 14 + speed * 6 };
+  let D = (c.x - o.x) * d2.x + (0 - o.z) * d2.z; if (D < 0.6) D = 2.5; D = Math.min(D, 6);
+  const t = D / f, h = c.size * 0.45 + (speed - 1.2) * 0.65 * (c.tall / 1.05), G = 9.8 * 0.75;
+  const tok = coinMesh(null); tok.position.copy(o); stage.add(tok);
+  c.token = { m: tok, v: d2.clone().multiplyScalar(f).setY((h - o.y) / t + 0.5 * G * t), o: o.clone(), dir: d2, D, age: 0, gold: useGold, spin: 14 + speed * 6 };
   $('cHint').textContent = '';
   snd('flick');
 });
+// where a flicked token starts and which way it goes, in the stage's own coordinates
+function launchFrom() {
+  if (arMode === 'flat' || (arMode === 'gyro' && !gyro.have)) return { o: new THREE.Vector3(0, 0.35, 2.7), dir: new THREE.Vector3(0, 0, -1) };
+  const cam = arMode === 'xr' ? cR.xr.getCamera(cCam) : (cCam.updateMatrixWorld(), cCam), m = cam.matrixWorld;
+  const fwd = new THREE.Vector3(0, 0, -1).transformDirection(m), up = new THREE.Vector3(0, 1, 0).transformDirection(m);
+  const oW = new THREE.Vector3().setFromMatrixPosition(m).addScaledVector(fwd, 0.15).addScaledVector(up, -0.12);
+  stage.updateMatrixWorld(); const o = stage.worldToLocal(oW);
+  const dir = fwd.applyQuaternion(stage.quaternion.clone().invert()); dir.y = 0;
+  if (dir.lengthSq() < 1e-4) dir.set(-o.x, 0, -o.z);
+  return { o, dir: dir.normalize() };
+}
 function say(txt, col) { const m = $('cMsg'); m.textContent = txt; m.style.color = col || '#fff'; m.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(() => m.classList.remove('on'), 900); }
 
 function catchTick(dt) {
@@ -842,7 +955,7 @@ function catchTick(dt) {
     c.hopT -= dt;
     if (c.hopT <= 0 && c.y <= 0) { c.vy = 2.2 + Math.random() * 1.6 * mob; c.vx = (Math.random() * 2 - 1) * 1.3 * mob - c.x * 0.8; c.hopT = 0.8 + Math.random() * (2.4 - k.rar * 0.35); }
     // rare ones see the token coming and dodge
-    if (c.token && k.rar >= 2 && c.y <= 0 && c.token.m.position.z < 1.2 && Math.random() < dt * (k.rar - 1) * 2.2) { c.vy = 2.6; c.vx = (c.token.m.position.x > c.x ? -1 : 1) * 1.6; }
+    if (c.token && k.rar >= 2 && c.y <= 0 && Math.hypot(c.token.m.position.x - c.x, c.token.m.position.z) < 1.3 && Math.random() < dt * (k.rar - 1) * 2.2) { c.vy = 2.6; c.vx = (c.token.m.position.x > c.x ? -1 : 1) * 1.6; }
     c.vy -= 9.8 * dt; c.y += c.vy * dt; c.x += c.vx * dt;
     if (c.y <= 0) { c.y = 0; c.vy = 0; c.vx *= 0.8; }
     c.x = Math.max(-0.95, Math.min(0.95, c.x));
@@ -852,7 +965,8 @@ function catchTick(dt) {
   }
   const tk = c.token;
   if (tk) {
-    tk.v.y -= 9.8 * 0.75 * dt; tk.m.position.addScaledVector(tk.v, dt); tk.m.rotation.x += tk.spin * dt;
+    tk.v.y -= 9.8 * 0.75 * dt; tk.m.position.addScaledVector(tk.v, dt); tk.m.rotation.x += tk.spin * dt; tk.age += dt;
+    const along = (tk.m.position.x - tk.o.x) * tk.dir.x + (tk.m.position.z - tk.o.z) * tk.dir.z;
     const centre = new THREE.Vector3(c.x, c.y + c.size * 0.45, 0), d = tk.m.position.distanceTo(centre);
     if (c.state === 'idle' && d < c.r + 0.08) {
       const off = Math.hypot(tk.m.position.x - centre.x, tk.m.position.y - centre.y) / (c.r + 0.08);
@@ -863,11 +977,11 @@ function catchTick(dt) {
       if (air) setTimeout(() => say('AIR SHOT!', '#7fe5ff'), 500);
       const p = Math.min(0.96, BASE_CATCH[k.rar] + bonus - c.fails * 0.02);
       c.state = 'shrink'; c.stateT = 0; c.win = Math.random() < p; c.q = q;
-      cScene.remove(tk.m); c.token = null;
-      c.coin = coinMesh(k.id); c.coin.position.copy(centre); c.coin.scale.setScalar(0.2); cScene.add(c.coin);
+      stage.remove(tk.m); c.token = null;
+      c.coin = coinMesh(k.id); c.coin.position.copy(centre); c.coin.scale.setScalar(0.2); stage.add(c.coin);
       snd('hit');
-    } else if (tk.m.position.y < -0.5 || tk.m.position.z < -4) {
-      cScene.remove(tk.m); c.token = null; say('MISS', '#ff8fb1'); $('cHint').textContent = 'Swipe up to flick a token';
+    } else if (tk.m.position.y < -0.5 || along > tk.D + 2.5 || tk.age > 3) {
+      stage.remove(tk.m); c.token = null; say('MISS', '#ff8fb1'); $('cHint').textContent = 'Swipe up to flick a token';
     }
   }
   if (c.state === 'shrink') {
@@ -892,9 +1006,21 @@ function catchTick(dt) {
     if (Math.floor(t * 16 / Math.PI) !== Math.floor((t - dt) * 16 / Math.PI) && t < 2.2) snd('tick');
     if (t > 2.4) { c.state = 'done'; c.win ? caught() : escaped(); }
   }
-  cCam.position.x = Math.sin(c.t * 0.3) * 0.08;
-  cCam.lookAt(0, 0.55, 0);
+  if (arMode === 'gyro' && gyro.have) { cCam.position.set(0, 1.3, 3.2); cCam.quaternion.slerp(gyro.q, 0.35); }
+  else if (arMode === 'gyro') { cCam.position.set(0, 1.3, 3.2); cCam.lookAt(0, 0.4, 0); }
+  else if (arMode === 'flat') { cCam.position.set(Math.sin(c.t * 0.3) * 0.08, 1.25, 3.6); cCam.lookAt(0, 0.55, 0); }
+  if (arMode !== 'flat') offscreenHint(c);
   cR.render(cScene, cCam);
+}
+// in AR you can lose sight of it: point the way back
+function offscreenHint(c) {
+  if (c.state !== 'idle' || c.token || (arMode === 'xr' && !xrPlaced)) return;
+  const cam = arMode === 'xr' ? cR.xr.getCamera(cCam) : cCam; if (arMode !== 'xr') cam.updateMatrixWorld();
+  const p = c.pivot.localToWorld(new THREE.Vector3(0, c.size * 0.45, 0));
+  const inv = new THREE.Matrix4().copy(cam.matrixWorld).invert(), v = p.clone().applyMatrix4(inv);
+  const ang = Math.atan2(v.x, -v.z) * 180 / Math.PI, vert = Math.atan2(v.y, -v.z) * 180 / Math.PI;
+  const msg = ang > 28 ? 'It is over to your right ⟶' : ang < -28 ? '⟵ It is over to your left' : vert < -28 ? 'Look down ⬇' : vert > 30 ? 'Look up ⬆' : 'Swipe up to flick a token';
+  if ($('cHint').textContent !== msg) $('cHint').textContent = msg;
 }
 function caught() {
   const c = catching, k = c.k, isNew = !S.dex[k.id];
@@ -913,10 +1039,10 @@ function caught() {
 function escaped() {
   const c = catching, k = c.k;
   c.fails++;
-  cScene.remove(c.coin); c.coin = null;
+  stage.remove(c.coin); c.coin = null;
   c.pivot.visible = true; c.model.scale.setScalar(c.model.scale.x / Math.pow(0.75, 1) > 0 ? c.model.scale.x : 1);
   const box = new THREE.Box3(); c.model.scale.setScalar(1); box.setFromObject(c.model); const h = box.getSize(new THREE.Vector3());
-  c.model.scale.setScalar(1.05 / Math.max(h.y, h.x * 0.8, 0.4));
+  c.model.scale.setScalar(c.tall / Math.max(h.y, h.x * 0.8, 0.4));
   c.vy = 3; c.y = 0.01; c.state = 'idle'; c.stateT = 0;
   const flee = 0.04 + k.rar * 0.06 + c.fails * 0.03;
   snd('lose');
@@ -1017,7 +1143,7 @@ function startScreen() {
 initMap(); hud(); pruneDone();
 if (qs.has('demo')) { startDemo(); } else startScreen();
 requestAnimationFrame(tick);
-window.KAIMON_DEBUG = { S, spawns, machines, me, startCatch, refreshWorld, KAIMON, iconOf, caught, get catching() { return catching; } };
+window.KAIMON_DEBUG = { S, spawns, machines, me, startCatch, refreshWorld, KAIMON, iconOf, caught, gyro, get catching() { return catching; }, get arMode() { return arMode; } };
 
 </script>
 </body>
