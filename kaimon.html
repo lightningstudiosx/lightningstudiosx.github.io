@@ -1,0 +1,1024 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="icons/kaimon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Kaimon · Kai.fun</title>
+<meta name="description" content="Walk around the real world and catch Kaimon: 52 creatures made from kai.fun games, hiding by water, in parks, on streets and at night. Flick tokens, fill your Kaidex.">
+<meta name="theme-color" content="#1d2340">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Luckiest+Guy&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="bdp.js" defer></script>
+<style>
+:root{--ink:#1d2340;--gold:#ffc93c;--pink:#ff4f8b;--sky:#5fb6ff;--safeB:env(safe-area-inset-bottom,0px);--safeT:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#cfe8d0;font-family:'Baloo 2',system-ui,sans-serif;color:var(--ink);touch-action:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+#map{position:fixed;inset:0;z-index:1;background:#dfe9d8}
+.leaflet-tile-pane{filter:saturate(1.35) contrast(1.04) brightness(1.04) hue-rotate(-6deg)}
+body.night .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.82) contrast(.92) saturate(.75)}
+body.night #map{background:#151a33}
+.leaflet-control-attribution{font-size:10px!important;background:#ffffffcc!important;margin-bottom:calc(var(--safeB) + 2px)!important}
+.leaflet-container{font-family:inherit}
+
+/* top bar */
+#top{position:fixed;left:0;right:0;top:0;z-index:20;padding:calc(var(--safeT) + 10px) 12px 0;display:flex;gap:8px;align-items:flex-start;pointer-events:none}
+.chip{pointer-events:auto;background:#fff;border:3px solid var(--ink);border-radius:30px;padding:2px 14px 0;font-weight:800;font-size:19px;box-shadow:3px 3px 0 var(--ink);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.coin{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b0,#ffc93c 45%,#d99a12);border:2px solid var(--ink);display:inline-block;flex:none}
+.coin.g{background:radial-gradient(circle at 35% 35%,#fff,#ffe27a 40%,#ff9d00);box-shadow:0 0 8px #ffb300}
+#gps{margin-left:auto;font-size:15px;padding:3px 12px 0}
+#gps i{width:10px;height:10px;border-radius:50%;background:#aaa;display:inline-block}
+#gps.ok i{background:#2ecc71;box-shadow:0 0 6px #2ecc71}#gps.fuzzy i{background:#ffb300}#gps.demo i{background:#a24fe0}
+
+/* bottom bar */
+#bot{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:0 14px calc(var(--safeB) + 16px);display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
+.big{pointer-events:auto;width:74px;height:74px;border-radius:50%;background:#fff;border:4px solid var(--ink);box-shadow:4px 4px 0 var(--ink);display:grid;place-items:center;font-family:'Luckiest Guy';font-size:15px;line-height:1;text-align:center;padding-top:4px}
+.big b{font-size:26px;display:block}
+.big:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}
+#dexBtn{background:var(--pink);color:#fff}
+#centerBtn{width:58px;height:58px}
+#nearby{pointer-events:auto;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--safeB) + 22px);z-index:19;background:#fffffff0;border:3px solid var(--ink);border-radius:20px;padding:5px 10px 3px;display:flex;gap:4px;max-width:calc(100vw - 210px);overflow:hidden;box-shadow:3px 3px 0 var(--ink)}
+#nearby img{width:40px;height:40px}
+#nearby .lbl{font-size:12px;font-weight:800;writing-mode:vertical-rl;transform:rotate(180deg);opacity:.6}
+
+/* map markers */
+.me{position:relative;width:46px;height:46px}
+.me .ring{position:absolute;inset:-14px;border-radius:50%;border:3px solid #ffc93c;animation:ping 2s infinite;opacity:0}
+@keyframes ping{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.4);opacity:0}}
+.me .body{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3b0,#ffc93c 45%,#d99a12);border:4px solid var(--ink);box-shadow:0 4px 0 #0004}
+.me .body:before,.me .body:after{content:'';position:absolute;top:11px;width:6px;height:10px;background:var(--ink);border-radius:2px}
+.me .body:before{left:11px}.me .body:after{right:11px}
+.me .smile{position:absolute;left:11px;right:11px;top:19px;height:11px;border-bottom:4px solid var(--ink);border-radius:0 0 14px 14px}
+.me .dir{position:absolute;left:50%;top:-16px;margin-left:-9px;border:9px solid transparent;border-bottom:14px solid var(--ink);transform-origin:9px 39px}
+.km{position:relative;width:64px;height:64px;transition:opacity .4s}
+.km img{width:64px;height:64px;animation:hop 1.8s ease-in-out infinite;filter:drop-shadow(0 3px 0 #0003)}
+.km .sh{position:absolute;left:16px;right:16px;bottom:2px;height:8px;border-radius:50%;background:#0003}
+.km.far{opacity:.6}
+.km.r2 img{filter:drop-shadow(0 0 6px #2b7de0)}.km.r3 img{filter:drop-shadow(0 0 8px #a24fe0)}.km.r4 img{filter:drop-shadow(0 0 12px #ffb800) drop-shadow(0 0 4px #fff)}
+@keyframes hop{0%,100%{transform:translateY(0)}45%{transform:translateY(-7px) scale(1.03,.97)}55%{transform:translateY(-8px)}}
+.mach{width:46px;height:62px;position:relative}
+.mach .cab{position:absolute;left:5px;right:5px;top:6px;bottom:4px;background:#ff4f8b;border:3px solid var(--ink);border-radius:8px 8px 4px 4px;box-shadow:0 3px 0 #0004}
+.mach .scr{position:absolute;left:10px;right:10px;top:13px;height:16px;background:#7fe5ff;border:2px solid var(--ink);border-radius:3px}
+.mach .slot{position:absolute;left:18px;right:18px;top:36px;height:8px;background:var(--ink);border-radius:2px}
+.mach .top{position:absolute;left:0;right:0;top:0;height:12px;background:var(--gold);border:3px solid var(--ink);border-radius:8px}
+.mach.used .cab{background:#b9b2c4}.mach.used .top{background:#ddd}.mach.used .scr{background:#999}
+.mach.near .cab{animation:glow 1s infinite alternate}
+@keyframes glow{to{box-shadow:0 0 14px 4px #ffc93c}}
+
+/* overlays */
+.ov{position:fixed;inset:0;z-index:50;display:none}
+.ov.on{display:block}
+#start{background:linear-gradient(180deg,#5fb6ff,#bfe6ff 60%,#8fd18f 60%,#6cc66a);display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:12px}
+#start.on{display:flex}
+#start h1{font-family:'Luckiest Guy';font-size:clamp(64px,17vw,130px);line-height:.9;color:#fff;-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;text-shadow:0 8px 0 var(--ink);letter-spacing:2px}
+#start .sub{font-size:clamp(19px,4.6vw,26px);font-weight:800;max-width:560px;line-height:1.15}
+#start canvas{width:min(78vw,360px);height:min(40vw,190px)}
+.btn{pointer-events:auto;background:var(--gold);border:4px solid var(--ink);border-radius:18px;padding:9px 22px 5px;font-weight:800;font-size:22px;box-shadow:4px 4px 0 var(--ink);min-width:230px}
+.btn.alt{background:#fff;font-size:18px}
+.btn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}
+.note{font-size:13px;font-weight:600;opacity:.75;max-width:440px;line-height:1.25}
+
+#catch{background:#000;touch-action:none}
+#catchBg{position:absolute;inset:0;background:linear-gradient(180deg,#7cc8ff,#cdeeff 55%,#7cc97a 55%,#5aa957)}
+#catchBg.water{background:linear-gradient(180deg,#7cc8ff,#d6f1ff 55%,#4fa7d8 55%,#2d7fb5)}
+#catchBg.urban{background:linear-gradient(180deg,#9fc4ff,#e8eef8 55%,#b8bcc6 55%,#8d929e)}
+#catchBg.night{background:linear-gradient(180deg,#0b1030,#2a2f63 55%,#1c3326 55%,#0f1f17)}
+#camVid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+#cv{position:absolute;inset:0;width:100%;height:100%}
+#cTop{position:absolute;left:0;right:0;top:0;padding:calc(var(--safeT) + 12px) 14px 0;display:flex;align-items:flex-start;gap:8px;z-index:2}
+#cName{background:#fff;border:3px solid var(--ink);border-radius:16px;padding:2px 14px 0;box-shadow:3px 3px 0 var(--ink);line-height:1.05}
+#cName b{font-size:24px;display:block}
+#cName span{font-size:14px;font-weight:800}
+#cBot{position:absolute;left:0;right:0;bottom:0;padding:0 14px calc(var(--safeB) + 14px);display:flex;justify-content:space-between;align-items:flex-end;z-index:2;pointer-events:none}
+#cMsg{position:absolute;left:0;right:0;top:32%;text-align:center;font-family:'Luckiest Guy';font-size:clamp(34px,9vw,60px);color:#fff;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;z-index:3;pointer-events:none;opacity:0;transition:opacity .2s,transform .2s}
+#cMsg.on{opacity:1;transform:scale(1.08)}
+#cHint{position:absolute;left:0;right:0;bottom:calc(var(--safeB) + 110px);text-align:center;font-weight:800;font-size:18px;color:#fff;text-shadow:0 2px 0 #000a;z-index:2;pointer-events:none}
+.sm{pointer-events:auto;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:4px 12px 1px;font-weight:800;font-size:16px;box-shadow:3px 3px 0 var(--ink)}
+.sm.on{background:var(--gold)}
+#result{position:absolute;inset:0;z-index:5;display:none;align-items:center;justify-content:center;background:#1d234088;padding:20px}
+#result.on{display:flex}
+.card{background:#fff;border:5px solid var(--ink);border-radius:24px;box-shadow:8px 8px 0 var(--ink);padding:16px 20px;text-align:center;max-width:380px;width:100%}
+.card img{width:170px;height:170px}
+.card h2{font-family:'Luckiest Guy';font-size:34px;line-height:1;margin:2px 0}
+.card .pill{display:inline-block;color:#fff;border-radius:20px;padding:2px 12px 0;font-weight:800;font-size:15px}
+.card p{font-size:16px;font-weight:600;line-height:1.2;margin:8px 0}
+.newb{display:inline-block;background:var(--pink);color:#fff;font-family:'Luckiest Guy';border-radius:10px;padding:3px 10px 0;transform:rotate(-4deg);margin-bottom:4px}
+
+#dex{background:#fff7e6;overflow:auto;touch-action:pan-y}
+#dexHead{position:sticky;top:0;z-index:2;background:var(--pink);color:#fff;padding:calc(var(--safeT) + 10px) 16px 8px;display:flex;align-items:center;gap:12px;border-bottom:4px solid var(--ink)}
+#dexHead h2{font-family:'Luckiest Guy';font-size:34px;-webkit-text-stroke:2px var(--ink);paint-order:stroke fill}
+#dexHead .x{margin-left:auto;color:var(--ink)}
+#dexBar{height:10px;background:#fff;border:3px solid var(--ink);border-radius:8px;flex:1;max-width:220px;overflow:hidden}
+#dexBar i{display:block;height:100%;background:var(--gold)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;padding:14px 14px calc(var(--safeB) + 30px)}
+.cell{background:#fff;border:3px solid var(--ink);border-radius:16px;padding:4px 4px 2px;text-align:center;box-shadow:3px 3px 0 var(--ink);position:relative}
+.cell img{width:84px;height:84px}
+.cell .n{font-size:11px;font-weight:800;opacity:.5;position:absolute;left:8px;top:3px}
+.cell .c{font-size:12px;font-weight:800;position:absolute;right:8px;top:3px}
+.cell .nm{font-weight:800;font-size:15px;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell.no{background:#efe6d6}.cell.no .nm{opacity:.45}
+.cell .bar{height:5px;border-radius:3px;margin:3px 8px 2px}
+#detail{position:fixed;inset:0;z-index:60;background:#1d2340aa;display:none;align-items:center;justify-content:center;padding:16px}
+#detail.on{display:flex}
+#detail canvas{width:240px;height:240px}
+.hab{font-size:14px;font-weight:800;opacity:.7}
+
+#mach{background:#1d234088;display:none;align-items:center;justify-content:center;padding:20px}
+#mach.on{display:flex}
+#machArt{width:150px;height:200px;margin:4px auto;position:relative}
+#toast{position:fixed;left:50%;top:calc(var(--safeT) + 64px);transform:translateX(-50%) translateY(-20px);z-index:70;background:var(--ink);color:#fff;font-weight:800;font-size:17px;padding:6px 16px 3px;border-radius:16px;opacity:0;transition:all .25s;pointer-events:none;text-align:center;max-width:90vw}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+#joy{position:fixed;left:18px;bottom:calc(var(--safeB) + 110px);z-index:21;width:120px;height:120px;border-radius:50%;background:#ffffff88;border:3px solid var(--ink);display:none;touch-action:none}
+#joy i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:var(--gold);border:3px solid var(--ink)}
+body.demo #joy{display:block}
+#demoTag{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--safeT) + 58px);z-index:19;background:#a24fe0;color:#fff;font-weight:800;font-size:13px;padding:2px 12px 0;border-radius:12px;display:none;border:2px solid var(--ink)}
+body.demo #demoTag{display:block}
+.conf{position:absolute;width:10px;height:14px;z-index:6;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div id="top">
+  <div class="chip" id="tokChip"><span class="coin"></span><span id="tok">0</span></div>
+  <div class="chip" id="goldChip"><span class="coin g"></span><span id="gold">0</span></div>
+  <div class="chip" id="gps"><i></i><span id="gpsT">GPS</span></div>
+</div>
+<div id="demoTag">DEMO WALK · not your real location</div>
+<div id="nearby"></div>
+<div id="bot">
+  <button class="big" id="dexBtn"><span><b id="dexN">0</b>KAIDEX</span></button>
+  <button class="big" id="centerBtn" title="Centre on me">◎</button>
+</div>
+<div id="joy"><i></i></div>
+<div id="toast"></div>
+
+<div class="ov" id="start">
+  <h1>KAIMON</h1>
+  <canvas id="startCv" width="720" height="380"></canvas>
+  <div class="sub">52 creatures made from kai.fun games are hiding in the real world. Walk around, find them, flick tokens, fill your Kaidex.</div>
+  <button class="btn" id="goGps">Use my location</button>
+  <button class="btn alt" id="goDemo">Demo walk (no GPS)</button>
+  <div class="note">Your location stays on this device: it is only used to show the map and the Kaimon around you. Map © OpenStreetMap contributors. Watch where you walk, and stay off roads.</div>
+</div>
+
+<div class="ov" id="catch">
+  <div id="catchBg"></div>
+  <video id="camVid" playsinline muted autoplay></video>
+  <canvas id="cv"></canvas>
+  <div id="cTop">
+    <div id="cName"><b id="cNm">Kaimon</b><span id="cRar">Common</span></div>
+    <div style="margin-left:auto;display:flex;flex-direction:column;gap:8px;align-items:flex-end">
+      <button class="sm" id="runBtn">Run away</button>
+      <button class="sm" id="arBtn">📷 Camera</button>
+    </div>
+  </div>
+  <div id="cMsg"></div>
+  <div id="cHint">Swipe up to flick a token</div>
+  <div id="cBot">
+    <div class="chip"><span class="coin"></span><span id="cTok">0</span></div>
+    <button class="sm" id="goldBtn"><span class="coin g" style="width:16px;height:16px;vertical-align:-2px"></span> Gold token: off</button>
+  </div>
+  <div id="result"><div class="card" id="resCard"></div></div>
+</div>
+
+<div class="ov" id="dex">
+  <div id="dexHead"><h2>KAIDEX</h2><div><b id="dexCount">0 / 52</b><div id="dexBar"><i></i></div></div><button class="sm x" id="dexClose">Map</button></div>
+  <div id="grid"></div>
+</div>
+<div id="detail"><div class="card" id="detCard"></div></div>
+
+<div class="ov" id="mach"><div class="card" id="machCard"></div></div>
+
+<script>
+// ---------------------------------------------------------------------------------------------
+// The Kaimon: creatures made from things in kai.fun games, built from simple 3D shapes.
+// hab: where they live (any | water | green | urban | night); rar: 0 common .. 4 legendary.
+// Every model stands on y = 0, faces +z and is about 1 unit tall.
+// ---------------------------------------------------------------------------------------------
+const RARITY = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary'];
+const RAR_COL = ['#8a94a6', '#3aa65a', '#2b7de0', '#a24fe0', '#ffb800'];
+const HAB_NAME = { any: 'Anywhere', water: 'Near water', green: 'Parks & grass', urban: 'Streets & buildings', night: 'Only at night' };
+
+const _mats = {};
+function mat(c, o) {
+  const k = c + JSON.stringify(o || {});
+  if (!_mats[k]) { const p = Object.assign({ color: c, roughness: 0.5, metalness: 0 }, o || {}); p.metalness = Math.min(0.25, p.metalness); _mats[k] = new THREE.MeshStandardMaterial(p); }
+  return _mats[k];
+}
+function add(g, geo, m, p, r, s) {
+  const me = new THREE.Mesh(geo, (typeof m === 'string' || typeof m === 'number') ? mat(m) : m);
+  if (p) me.position.set(p[0], p[1], p[2]);
+  if (r) me.rotation.set(r[0], r[1], r[2]);
+  if (s) me.scale.set(s[0], s[1], s[2]);
+  g.add(me); return me;
+}
+const SPH = (r, w = 28, h = 18) => new THREE.SphereGeometry(r, w, h);
+const BOX = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+const CYL = (a, b, h, n = 28) => new THREE.CylinderGeometry(a, b, h, n);
+const CONE = (r, h, n = 28) => new THREE.ConeGeometry(r, h, n);
+const TOR = (r, t, arc = Math.PI * 2) => new THREE.TorusGeometry(r, t, 12, 36, arc);
+const PI = Math.PI;
+
+// cartoon eyes: white balls with black pupils, looking slightly at you
+function eyes(g, y, z, sep = 0.17, r = 0.085, x = 0, tilt = 0) {
+  for (const s of [-1, 1]) {
+    add(g, SPH(r), mat('#ffffff', { roughness: 0.25 }), [x + s * sep / 2, y, z]);
+    add(g, SPH(r * 0.52), mat('#111318', { roughness: 0.2 }), [x + s * sep / 2 + s * r * 0.08, y + tilt * s, z + r * 0.62]);
+    add(g, SPH(r * 0.16), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.6 }), [x + s * sep / 2 + r * 0.2, y + r * 0.22, z + r * 0.95]);
+  }
+}
+function smile(g, y, z, w = 0.1, col = '#1d2340', x = 0) {
+  add(g, TOR(w, w * 0.18, PI), col, [x, y, z], [0, 0, PI]);
+}
+function legs(g, col, sep = 0.22, h = 0.16, r = 0.05) {
+  for (const s of [-1, 1]) {
+    add(g, CYL(r, r, h), col, [s * sep / 2, h / 2, 0]);
+    add(g, SPH(r * 1.5), col, [s * sep / 2, 0.03, 0.04], null, [1, 0.6, 1.4]);
+  }
+}
+function arms(g, col, y, sep, len = 0.22, r = 0.035, up = 0.5) {
+  for (const s of [-1, 1]) add(g, CYL(r, r, len), col, [s * sep / 2, y, 0], [0, 0, s * (PI / 2 - up)]);
+}
+
+const KAIMON = [
+  // ---- the mascots
+  { id: 'tokey', name: 'Tokey', game: 'kai.fun', href: 'index.html', hab: 'any', rar: 4, blurb: 'The arcade token who runs kai.fun. Shows up anywhere, almost never. Always smiling. Probably up to something.',
+    build(g) { add(g, CYL(0.42, 0.42, 0.14, 48), '#ffc93c', [0, 0.5, 0], [PI / 2, 0, 0]); add(g, TOR(0.33, 0.03), '#e8a91a', [0, 0.5, 0.075]);
+      for (const s of [-1, 1]) add(g, BOX(0.07, 0.14, 0.03), '#1d2340', [s * 0.11, 0.58, 0.08]); smile(g, 0.44, 0.08, 0.13); legs(g, '#1d2340', 0.2, 0.1, 0.035); } },
+  { id: 'bosskey', name: 'Bosskey', game: 'Bossfight of kaifun.fun', href: 'bossfight.html', hab: 'night', rar: 3, blurb: 'Tokey after a long day. Comes out at night with 57 attacks and no patience. Flick fast.',
+    build(g) { add(g, CYL(0.44, 0.44, 0.15, 48), '#ffb020', [0, 0.52, 0], [PI / 2, 0, 0]); add(g, TOR(0.35, 0.03), '#d1860c', [0, 0.52, 0.08]);
+      for (const s of [-1, 1]) { add(g, BOX(0.08, 0.12, 0.03), '#1d2340', [s * 0.12, 0.58, 0.085]); add(g, BOX(0.16, 0.035, 0.03), '#1d2340', [s * 0.12, 0.68, 0.085], [0, 0, s * 0.45]); }
+      add(g, TOR(0.11, 0.02, PI), '#1d2340', [0, 0.38, 0.085]);
+      for (let i = 0; i < 5; i++) add(g, CONE(0.05, 0.14), '#ffd84d', [(i - 2) * 0.1, 0.98 + (i % 2) * 0.03, 0]); add(g, BOX(0.5, 0.06, 0.06), '#ffd84d', [0, 0.92, 0]); } },
+
+  // ---- water
+  { id: 'noobfish', name: 'Noob Fish', game: 'Kinda Fishy', href: 'kindafishy.html', hab: 'water', rar: 0, blurb: 'The first fish anyone catches. Swims in circles. Proud of it.',
+    build(g) { add(g, SPH(0.36), '#5aa9e6', [0, 0.45, 0], null, [1.25, 0.9, 0.8]); add(g, CONE(0.22, 0.3, 4), '#3b82c4', [0, 0.45, -0.5], [PI / 2, 0, 0], [1, 1, 0.3]);
+      add(g, CONE(0.1, 0.2, 4), '#3b82c4', [0, 0.77, -0.05], null, [0.3, 1, 1.4]); eyes(g, 0.53, 0.24, 0.2, 0.08); smile(g, 0.36, 0.28, 0.06); } },
+  { id: 'rustyboot', name: 'Rusty Boot', game: 'Kinda Fishy', href: 'kindafishy.html', hab: 'water', rar: 0, blurb: 'Not a fish. Has never been a fish. Gets caught more than any fish.',
+    build(g) { add(g, BOX(0.36, 0.6, 0.34), '#8a5a33', [0, 0.42, -0.08]); add(g, BOX(0.36, 0.22, 0.62), '#8a5a33', [0, 0.11, 0.06]); add(g, BOX(0.4, 0.05, 0.66), '#3a2a1e', [0, 0.02, 0.06]);
+      for (let i = 0; i < 4; i++) add(g, BOX(0.3, 0.02, 0.02), '#d8c9a8', [0, 0.3 + i * 0.09, 0.095]); add(g, SPH(0.05), '#c96a2b', [0.15, 0.6, 0.1]); eyes(g, 0.62, 0.1, 0.16, 0.07); } },
+  { id: 'kaifish', name: 'Kaifish', game: 'Kaifish', href: 'kaifish.html', hab: 'water', rar: 2, blurb: 'A chess engine that became a fish. Thinks 30 moves ahead about where you will flick.',
+    build(g) { add(g, SPH(0.36), '#1d2340', [0, 0.46, 0], null, [1.3, 0.95, 0.75]); add(g, CONE(0.24, 0.3, 4), '#ffc93c', [0, 0.46, -0.52], [PI / 2, 0, 0], [1, 1, 0.3]);
+      add(g, BOX(0.18, 0.18, 0.02), '#ffffff', [-0.16, 0.36, 0.27]); add(g, BOX(0.09, 0.09, 0.025), '#1d2340', [-0.205, 0.405, 0.28]); add(g, BOX(0.09, 0.09, 0.025), '#1d2340', [-0.115, 0.315, 0.28]);
+      eyes(g, 0.56, 0.22, 0.22, 0.075); add(g, CONE(0.08, 0.22), '#ffc93c', [0, 0.86, 0]); } },
+  { id: 'castlewet', name: 'Castlewet', game: 'Tide Wars', href: 'tidewars.html', hab: 'water', rar: 1, blurb: 'A sandcastle that walked off the beach before the tide got it. Sheds sand when nervous.',
+    build(g) { const s = '#e8c27a'; add(g, BOX(0.7, 0.4, 0.5), s, [0, 0.2, 0]); for (const x of [-0.3, 0.3]) { add(g, CYL(0.12, 0.13, 0.65), s, [x, 0.33, 0]); add(g, CONE(0.13, 0.15), '#d9a95a', [x, 0.73, 0]); }
+      add(g, CYL(0.15, 0.17, 0.25), s, [0, 0.52, 0]); add(g, CYL(0.005, 0.005, 0.3), '#555', [0, 0.78, 0]); add(g, BOX(0.14, 0.08, 0.01), '#ff4f8b', [0.07, 0.88, 0]);
+      add(g, BOX(0.16, 0.2, 0.02), '#7a5a30', [0, 0.1, 0.25]); eyes(g, 0.3, 0.26, 0.2, 0.07); } },
+  { id: 'pixfish', name: 'Pixfish', game: 'THE BIGGEST GAME EVER', href: 'biggestgame.html', hab: 'water', rar: 1, blurb: 'A fish made of crunchy pixel blocks. Each block is made of smaller fish. Do not think about it.',
+    build(g) { const c = ['#ff8a3c', '#ffb36b', '#e06b1f']; let k = 0;
+      for (let x = -2; x <= 2; x++) for (let y = -1; y <= 1; y++) { if (Math.abs(x) === 2 && y !== 0) continue; add(g, BOX(0.15, 0.15, 0.3), c[(k++) % 3], [x * 0.15, 0.45 + y * 0.15, 0]); }
+      add(g, BOX(0.15, 0.3, 0.2), '#e06b1f', [-0.45, 0.45, 0]); add(g, BOX(0.06, 0.06, 0.02), '#111', [0.2, 0.52, 0.16]); add(g, BOX(0.03, 0.03, 0.02), '#fff', [0.21, 0.54, 0.17]); } },
+  { id: 'lighthouse', name: 'Beamie', game: 'Lighthouse Nights', href: 'lighthouse.html', hab: 'water', rar: 2, night: true, blurb: 'A lighthouse that only wakes up after dark. Sweeps its light over anyone flicking tokens at it.',
+    build(g) { for (let i = 0; i < 4; i++) add(g, CYL(0.17 - i * 0.015, 0.18 - i * 0.015, 0.18), i % 2 ? '#ffffff' : '#e23b3b', [0, 0.09 + i * 0.18, 0]);
+      add(g, CYL(0.13, 0.13, 0.15), mat('#fff4a0', { emissive: '#ffe066', emissiveIntensity: 0.9 }), [0, 0.8, 0]); add(g, CONE(0.17, 0.18), '#1d2340', [0, 0.96, 0]); eyes(g, 0.48, 0.15, 0.15, 0.06); } },
+  { id: 'kraken', name: 'Krakuppa', game: 'Kraken Café', href: 'krakencafe.html', hab: 'water', rar: 2, blurb: 'A kraken living in a coffee cup. Orders a flat white and eight biscuits.',
+    build(g) { add(g, CYL(0.3, 0.24, 0.42), '#f4f1ea', [0, 0.21, 0]); add(g, TOR(0.1, 0.03), '#f4f1ea', [0.33, 0.25, 0], [0, PI / 2, 0]); add(g, CYL(0.28, 0.28, 0.02), '#6b3e1f', [0, 0.41, 0]);
+      add(g, SPH(0.24), '#c04a8a', [0, 0.55, 0], null, [1, 1.1, 1]); eyes(g, 0.6, 0.2, 0.17, 0.07);
+      for (let i = 0; i < 5; i++) { const a = -0.9 + i * 0.45; add(g, TOR(0.09, 0.03, PI * 1.2), '#c04a8a', [Math.sin(a) * 0.3, 0.42, Math.cos(a) * 0.22], [0, a, PI / 2]); } } },
+
+  // ---- parks & grass
+  { id: 'kitey', name: 'Kitey', game: 'Kite Fight', href: 'kitefight.html', hab: 'green', rar: 0, blurb: 'A fighting kite who left the league. Still saws through any string it sees.',
+    build(g) { const k = add(g, new THREE.CylinderGeometry(0, 0.42, 0.06, 4), '#ff4f8b', [0, 0.62, 0], [PI / 2, PI / 4, 0], [1, 1, 1.4]); k.rotation.order = 'YXZ';
+      add(g, BOX(0.02, 0.8, 0.02), '#7a5a30', [0, 0.62, 0.04]); add(g, BOX(0.6, 0.02, 0.02), '#7a5a30', [0, 0.66, 0.04]);
+      for (let i = 0; i < 4; i++) add(g, BOX(0.08, 0.05, 0.01), ['#4fc3e8', '#ffc93c'][i % 2], [Math.sin(i) * 0.05, 0.16 - i * 0.0, 0], [0, 0, i * 0.4]).position.y = 0.2 - i * 0.05;
+      eyes(g, 0.68, 0.08, 0.18, 0.07); smile(g, 0.54, 0.08, 0.06); } },
+  { id: 'stumpy', name: 'Stumpy', game: 'Tree Rings', href: 'treerings.html', hab: 'green', rar: 0, blurb: 'A tree stump who remembers every year it lived. Each ring is a story. They are long stories.',
+    build(g) { add(g, CYL(0.34, 0.4, 0.6), '#8a5a33', [0, 0.3, 0]); add(g, CYL(0.33, 0.33, 0.02), '#e8c99a', [0, 0.61, 0]);
+      for (let i = 1; i < 5; i++) add(g, TOR(i * 0.065, 0.006), '#b8915e', [0, 0.625, 0], [PI / 2, 0, 0]); add(g, CYL(0.05, 0.08, 0.2), '#6b9e3a', [0.25, 0.7, 0.1], [0, 0, -0.5]);
+      add(g, SPH(0.07), '#6b9e3a', [0.33, 0.82, 0.1], null, [1.5, 0.6, 1]); eyes(g, 0.4, 0.33, 0.2, 0.075); smile(g, 0.26, 0.36, 0.06); } },
+  { id: 'knightly', name: 'Knightly', game: 'Chess Advent', href: 'chessadvent.html', hab: 'green', rar: 2, blurb: 'A chess knight. Only moves in an L. Getting close to it is a puzzle.',
+    build(g) { const c = '#3a3f4a', l = '#5a6170'; add(g, CYL(0.3, 0.34, 0.1), c, [0, 0.05, 0]); add(g, TOR(0.27, 0.035), l, [0, 0.12, 0], [PI / 2, 0, 0]); add(g, CYL(0.2, 0.27, 0.22), c, [0, 0.24, 0]);
+      add(g, BOX(0.3, 0.5, 0.32), c, [0, 0.55, -0.05], [-0.18, 0, 0]); add(g, BOX(0.26, 0.2, 0.42), c, [0, 0.76, 0.1], [0.45, 0, 0]); add(g, BOX(0.24, 0.12, 0.18), c, [0, 0.66, 0.3], [0.45, 0, 0]);
+      for (const s of [-1, 1]) { add(g, CONE(0.05, 0.16, 4), c, [s * 0.08, 0.98, -0.05]); add(g, SPH(0.022), '#111', [s * 0.07, 0.62, 0.4]); }
+      for (let i = 0; i < 5; i++) add(g, BOX(0.06, 0.1, 0.08), l, [0, 0.42 + i * 0.11, -0.24 + i * 0.015], [-0.3, 0, 0]);
+      eyes(g, 0.84, 0.2, 0.3, 0.07); } },
+  { id: 'bananazz', name: 'Bananazz', game: 'Bananazz', href: 'bananazz.html', hab: 'green', rar: 0, blurb: 'A banana with big ideas. Slippery when caught.',
+    build(g) { const c = new THREE.Group(); g.add(c); for (let i = 0; i < 9; i++) { const a = (i - 4) * 0.18; add(c, SPH(0.16 - Math.abs(i - 4) * 0.012), '#ffd23f', [Math.sin(a) * 0.55, 0.45 + (1 - Math.cos(a)) * 0.55, 0]); }
+      add(c, CYL(0.035, 0.05, 0.14), '#6b4a1f', [0.44, 0.69, 0], [0, 0, -1.0]); eyes(g, 0.5, 0.13, 0.16, 0.07); smile(g, 0.38, 0.15, 0.05); } },
+  { id: 'rocky', name: 'Rocky', game: 'Ask the Rock', href: 'rock.html', hab: 'green', rar: 0, blurb: 'Knows the answer to every question. The answer is always "rock".',
+    build(g) { const m = add(g, new THREE.DodecahedronGeometry(0.4, 1), '#8f8f96', [0, 0.34, 0], null, [1.15, 0.85, 1]); m.material = mat('#8f8f96', { flatShading: true, roughness: 0.9 });
+      eyes(g, 0.42, 0.3, 0.2, 0.075); add(g, BOX(0.14, 0.02, 0.02), '#2b2b30', [0, 0.27, 0.34]); } },
+  { id: 'fluff', name: 'Fluff', game: 'Cloud Shepherd', href: 'cloudshepherd.html', hab: 'green', rar: 1, blurb: 'A runaway cloud from the flock. Floats just out of reach. Rains when upset.',
+    build(g) { for (const [x, y, r] of [[0, 0.7, 0.26], [-0.25, 0.62, 0.2], [0.26, 0.63, 0.21], [-0.12, 0.85, 0.18], [0.14, 0.86, 0.17]]) add(g, SPH(r), mat('#ffffff', { roughness: 0.9 }), [x, y, 0]);
+      eyes(g, 0.72, 0.24, 0.18, 0.065); for (let i = 0; i < 4; i++) add(g, SPH(0.03), '#6db7ff', [(i - 1.5) * 0.12, 0.3 - (i % 2) * 0.1, 0], null, [1, 1.6, 1]); } },
+  { id: 'monke', name: 'Monke', game: 'Monke Bros', href: 'monkebros.html', hab: 'green', rar: 1, blurb: 'One of the Monke Bros. The other one is probably nearby. They never agree.',
+    build(g) { add(g, SPH(0.28), '#7a4a26', [0, 0.38, 0], null, [1, 1.1, 0.9]); add(g, SPH(0.24), '#7a4a26', [0, 0.78, 0]); add(g, SPH(0.16), '#e8c39a', [0, 0.73, 0.14], null, [1.2, 0.9, 0.8]);
+      for (const s of [-1, 1]) { add(g, SPH(0.09), '#7a4a26', [s * 0.25, 0.82, 0]); add(g, SPH(0.05), '#e8c39a', [s * 0.26, 0.82, 0.04]); }
+      eyes(g, 0.84, 0.19, 0.14, 0.055); smile(g, 0.68, 0.27, 0.05); arms(g, '#7a4a26', 0.45, 0.6, 0.3, 0.045, 0.2); legs(g, '#7a4a26', 0.2, 0.14, 0.05); } },
+  { id: 'mowzer', name: 'Mowzer', game: 'Mow Better', href: 'mowbetter.html', hab: 'green', rar: 0, blurb: 'A lawnmower that has mowed every lawn in the area. Looking for one more.',
+    build(g) { add(g, BOX(0.6, 0.22, 0.46), '#e23b3b', [0, 0.25, 0]); add(g, BOX(0.4, 0.14, 0.3), '#2e3238', [0, 0.42, -0.02]);
+      for (const x of [-0.27, 0.27]) for (const z of [-0.18, 0.18]) add(g, CYL(0.09, 0.09, 0.06), '#1a1a1a', [x, 0.09, z], [0, 0, PI / 2]);
+      add(g, CYL(0.02, 0.02, 0.6), '#9aa0a8', [0, 0.62, -0.38], [0.9, 0, 0]); add(g, CYL(0.025, 0.025, 0.4), '#1a1a1a', [0, 0.86, -0.6], [0, 0, PI / 2]); eyes(g, 0.32, 0.24, 0.22, 0.07); } },
+  { id: 'fossil', name: 'Old Bones', game: 'Fossil Dig', href: 'fossil.html', hab: 'green', rar: 1, blurb: 'A dinosaur skull dug up in a park. 66 million years old and still grinning.',
+    build(g) { const b = '#efe6cf'; add(g, SPH(0.3), b, [0, 0.45, -0.05], null, [1, 0.9, 1.2]); add(g, BOX(0.36, 0.16, 0.36), b, [0, 0.3, 0.25]); add(g, BOX(0.36, 0.08, 0.3), b, [0, 0.14, 0.22]);
+      for (let i = 0; i < 5; i++) add(g, CONE(0.025, 0.07), '#ffffff', [(i - 2) * 0.07, 0.2, 0.39], [PI, 0, 0]);
+      for (const s of [-1, 1]) add(g, SPH(0.08), '#3a2e22', [s * 0.13, 0.5, 0.2]); add(g, CYL(0.07, 0.07, 0.12), '#c9bb96', [0, 0.05, -0.1]); } },
+  { id: 'snowy', name: 'Snowy', game: 'Snowman Architect', href: 'snowman.html', hab: 'green', rar: 1, blurb: 'A snowman who refuses to melt out of spite. Carrot nose, coal opinions.',
+    build(g) { add(g, SPH(0.3), '#f4f8ff', [0, 0.3, 0]); add(g, SPH(0.22), '#f4f8ff', [0, 0.7, 0]); add(g, CONE(0.04, 0.18), '#ff7a1a', [0, 0.7, 0.28], [PI / 2, 0, 0]);
+      for (const s of [-1, 1]) add(g, SPH(0.03), '#1a1a1a', [s * 0.07, 0.77, 0.19]); for (let i = 0; i < 3; i++) add(g, SPH(0.03), '#1a1a1a', [0, 0.22 + i * 0.12, 0.29]);
+      add(g, CYL(0.13, 0.13, 0.16), '#1a1a1a', [0, 0.97, 0]); add(g, CYL(0.2, 0.2, 0.02), '#1a1a1a', [0, 0.89, 0]); arms(g, '#6b4a1f', 0.45, 0.75, 0.3, 0.015, 0.7); } },
+
+  // ---- streets & buildings
+  { id: 'packrat', name: 'Packrat', game: 'Pack Rat', href: 'packrat.html', hab: 'urban', rar: 0, blurb: 'A removals rat who can fit a grandfather clock in a shoebox. Carries a cardboard box everywhere.',
+    build(g) { add(g, SPH(0.26), '#9a9aa3', [0, 0.32, 0], null, [1, 1, 1.3]); add(g, SPH(0.18), '#9a9aa3', [0, 0.52, 0.28]); add(g, CONE(0.09, 0.2), '#9a9aa3', [0, 0.5, 0.5], [PI / 2, 0, 0]);
+      add(g, SPH(0.03), '#ff8fb1', [0, 0.5, 0.6]); for (const s of [-1, 1]) add(g, CYL(0.09, 0.09, 0.02), '#ffb3c7', [s * 0.13, 0.7, 0.24], [PI / 2, 0, 0]);
+      eyes(g, 0.58, 0.4, 0.14, 0.05); add(g, BOX(0.36, 0.26, 0.28), '#c99a5b', [0, 0.75, -0.18]); add(g, BOX(0.37, 0.02, 0.06), '#e8c547', [0, 0.88, -0.18]);
+      add(g, TOR(0.25, 0.02, PI), '#ff8fb1', [0, 0.25, -0.4], [0, PI / 2, 0]); } },
+  { id: 'cheddrip', name: 'Cheddrip', game: 'Cheese Pull', href: 'cheesepull.html', hab: 'urban', rar: 1, blurb: 'A grilled cheese with an endless stretch. Pull it and it just keeps going.',
+    build(g) { add(g, BOX(0.6, 0.1, 0.5), '#d9a15a', [0, 0.1, 0]); add(g, BOX(0.62, 0.06, 0.52), '#ffcf3c', [0, 0.18, 0]); add(g, BOX(0.6, 0.1, 0.5), '#d9a15a', [0.05, 0.62, 0], [0, 0, 0.25]);
+      for (let i = 0; i < 4; i++) add(g, CYL(0.025, 0.04, 0.42), '#ffcf3c', [-0.2 + i * 0.13, 0.4, 0.15 - (i % 2) * 0.2]); eyes(g, 0.66, 0.26, 0.2, 0.065); } },
+  { id: 'bopbox', name: 'Bopbox', game: 'Bop Box', href: 'bopbox.html', hab: 'urban', rar: 0, blurb: 'A music box that only knows one song. It is a banger.',
+    build(g) { add(g, BOX(0.6, 0.45, 0.45), '#5b3a8c', [0, 0.25, 0]); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) add(g, BOX(0.11, 0.08, 0.02), ['#ff4f8b', '#ffc93c', '#4fc3e8', '#7fe08a'][(i + j) % 4], [-0.2 + i * 0.13, 0.17 + j * 0.11, 0.23]);
+      add(g, CYL(0.15, 0.15, 0.04), '#1a1a1a', [0, 0.49, 0]); eyes(g, 0.62, 0.05, 0.2, 0.075); for (const s of [-1, 1]) add(g, SPH(0.05), '#ffc93c', [s * 0.4, 0.7 + (s > 0 ? 0.1 : 0), 0], null, [1, 1, 0.3]); } },
+  { id: 'holdy', name: 'Holdy', game: 'On Hold', href: 'onhold.html', hab: 'urban', rar: 0, blurb: 'An old phone that has been on hold since 1997. Your call is important to it.',
+    build(g) { add(g, BOX(0.56, 0.26, 0.44), '#c8b6ff', [0, 0.15, 0]); add(g, CYL(0.16, 0.16, 0.04), '#ffffff', [0, 0.29, 0.06]);
+      add(g, BOX(0.6, 0.08, 0.12), '#c8b6ff', [0, 0.5, -0.04]); for (const s of [-1, 1]) add(g, BOX(0.12, 0.16, 0.14), '#c8b6ff', [s * 0.24, 0.4, -0.04]);
+      add(g, TOR(0.12, 0.015, PI * 1.5), '#8a74d8', [0.34, 0.2, -0.1], [0, PI / 2, 0]); eyes(g, 0.3, 0.24, 0.2, 0.06); } },
+  { id: 'fridgel', name: 'Fridgel', game: 'Zom', href: 'zom.html', hab: 'urban', rar: 1, blurb: "Kevin's fridge. Kevin left it logged in to a video call. It has been in meetings ever since.",
+    build(g) { add(g, BOX(0.5, 0.95, 0.42), '#f1f3f5', [0, 0.48, 0]); add(g, BOX(0.5, 0.012, 0.43), '#c5cad2', [0, 0.66, 0]);
+      for (const y of [0.45, 0.8]) add(g, BOX(0.03, 0.14, 0.04), '#9aa0a8', [0.2, y, 0.23]); for (const [x, y, c] of [[-0.12, 0.35, '#e74c3c'], [0.02, 0.25, '#3498db'], [-0.05, 0.45, '#2ecc71']]) add(g, BOX(0.05, 0.05, 0.02), c, [x, y, 0.22]);
+      eyes(g, 0.82, 0.22, 0.18, 0.07); smile(g, 0.73, 0.22, 0.05); } },
+  { id: 'pressy', name: 'Pressy', game: 'The Easiest Game Ever', href: 'easiest.html', hab: 'urban', rar: 0, blurb: 'A big friendly button. Press it to win. Then it has 99 more ideas.',
+    build(g) { add(g, CYL(0.42, 0.46, 0.18), '#3c9a3c', [0, 0.09, 0]); add(g, CYL(0.34, 0.34, 0.22), '#8fe08f', [0, 0.28, 0]); eyes(g, 0.31, 0.35, 0.22, 0.07); smile(g, 0.2, 0.36, 0.07); } },
+  { id: 'holdnana', name: 'Holdnana', game: 'Useless 3D Prints', href: 'useless3d.html', hab: 'urban', rar: 1, blurb: 'A banana-shaped banana holder. Holds no bananas. Has never held a banana.',
+    build(g) { add(g, BOX(0.6, 0.05, 0.4), '#f4d03f', [0, 0.03, 0]); for (let i = 0; i < 8; i++) { const a = i / 7; add(g, BOX(0.09, 0.12, 0.12), '#f4d03f', [0.1 + Math.sin(a * 2.2) * 0.12, 0.1 + a * 0.75, 0]); }
+      for (let i = 0; i < 8; i++) add(g, BOX(0.62, 0.006, 0.41), '#d9a91d', [0, 0.008 + i * 0.006, 0]); eyes(g, 0.55, 0.1, 0.13, 0.05, 0.12); } },
+  { id: 'cone', name: 'Conehead', game: 'Traffic Cone', href: 'trafficcone.html', hab: 'urban', rar: 0, blurb: 'A traffic cone that stands exactly where it is not needed. Proudly.',
+    build(g) { add(g, BOX(0.56, 0.05, 0.56), '#ff6a13', [0, 0.025, 0]); add(g, CONE(0.25, 0.85), '#ff6a13', [0, 0.47, 0]); add(g, CYL(0.15, 0.19, 0.12), '#ffffff', [0, 0.46, 0]); add(g, CYL(0.08, 0.11, 0.08), '#ffffff', [0, 0.7, 0]);
+      eyes(g, 0.34, 0.2, 0.16, 0.06); } },
+  { id: 'slice', name: 'Slice', game: 'Pizza Physics', href: 'pizzaphysics.html', hab: 'urban', rar: 0, blurb: 'A slice of pizza obeying its own physics. Mostly the physics of being dropped.',
+    build(g) { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(-0.38, 0.85); sh.quadraticCurveTo(0, 0.98, 0.38, 0.85); sh.lineTo(0, 0);
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.06, bevelEnabled: false }); add(g, geo, '#ffcf5c', [0, 0, -0.03]); add(g, CYL(0.065, 0.065, 0.8), '#d9963a', [0, 0.9, 0.0], [0, 0, PI / 2]);
+      for (const [x, y] of [[-0.12, 0.6], [0.14, 0.68], [0, 0.4]]) add(g, CYL(0.07, 0.07, 0.02), '#c0392b', [x, y, 0.045], [PI / 2, 0, 0]); eyes(g, 0.5, 0.06, 0.16, 0.055); } },
+  { id: 'cookie', name: 'Fortunato', game: 'Fortune Cookie Factory', href: 'fortunecookie.html', hab: 'urban', rar: 0, blurb: 'A fortune cookie. Its fortune says "you will catch this cookie". It is usually wrong.',
+    build(g) { add(g, TOR(0.25, 0.16, PI * 1.4), '#e2a54a', [0, 0.38, 0], [0, 0, 0.6]); add(g, BOX(0.4, 0.06, 0.005), '#ffffff', [0.3, 0.2, 0.1], [0, 0, -0.4]); eyes(g, 0.45, 0.2, 0.18, 0.06); } },
+  { id: 'keycat', name: 'Keycat', game: 'Cat on a Keyboard', href: 'catkeyboard.html', hab: 'urban', rar: 1, blurb: 'A cat lying on a keyboard. Has typed 40,000 letters. Some of them are words.',
+    build(g) { add(g, BOX(0.8, 0.06, 0.32), '#2b2f36', [0, 0.03, 0]); for (let i = 0; i < 10; i++) for (let j = 0; j < 3; j++) add(g, BOX(0.06, 0.025, 0.06), '#dfe3ea', [-0.34 + i * 0.075, 0.07, -0.09 + j * 0.08]);
+      add(g, SPH(0.24), '#f0a35e', [0, 0.25, 0], null, [1.5, 0.65, 0.9]); add(g, SPH(0.16), '#f0a35e', [0.28, 0.38, 0.05]); for (const s of [-1, 1]) add(g, CONE(0.05, 0.1), '#f0a35e', [0.28 + s * 0.09, 0.53, 0.05]);
+      eyes(g, 0.4, 0.19, 0.1, 0.04, 0.28); add(g, CYL(0.03, 0.03, 0.4), '#f0a35e', [-0.4, 0.3, 0], [0, 0, 0.9]); } },
+  { id: 'elevator', name: 'Liftoff', game: 'Elevator Simulator', href: 'elevator.html', hab: 'urban', rar: 1, blurb: 'An elevator with nowhere to go. Hums the same 8 seconds of music forever.',
+    build(g) { add(g, BOX(0.56, 0.95, 0.3), '#9aa0a8', [0, 0.48, 0], null, null).material = mat('#9aa0a8', { metalness: 0.6, roughness: 0.3 });
+      for (const s of [-1, 1]) add(g, BOX(0.22, 0.75, 0.02), mat('#c5cad2', { metalness: 0.7, roughness: 0.25 }), [s * 0.115, 0.4, 0.16]); add(g, BOX(0.2, 0.08, 0.02), mat('#ff3b2f', { emissive: '#ff3b2f', emissiveIntensity: 0.8 }), [0, 0.88, 0.16]);
+      eyes(g, 0.62, 0.18, 0.22, 0.06); } },
+  { id: 'toasty', name: 'Toasty', game: 'a simple game about toasting', href: 'toasting.html', hab: 'urban', rar: 0, blurb: 'A slice of toast. Perfectly golden on one side. Do not ask about the other side.',
+    build(g) { add(g, BOX(0.56, 0.62, 0.1), '#c98a3f', [0, 0.36, 0]); add(g, SPH(0.28), '#c98a3f', [0, 0.68, 0], null, [1.05, 0.45, 0.18]); add(g, BOX(0.46, 0.5, 0.11), '#e8b56a', [0, 0.36, 0]);
+      eyes(g, 0.48, 0.07, 0.18, 0.06); smile(g, 0.32, 0.07, 0.06); legs(g, '#6b4a1f', 0.22, 0.06, 0.025); } },
+  { id: 'sandwich', name: 'Stackwich', game: 'The Anatomy of a Sandwich', href: 'sandwich.html', hab: 'urban', rar: 0, blurb: 'Every layer of a sandwich, labelled. Still delicious.',
+    build(g) { const L = [['#d9a15a', 0.1], ['#6db33f', 0.04], ['#e74c3c', 0.05], ['#ffcf3c', 0.04], ['#d9765a', 0.06], ['#d9a15a', 0.1]]; let y = 0.05;
+      for (const [c, h] of L) { add(g, BOX(0.6 + (c === '#6db33f' ? 0.06 : 0), h, 0.5), c, [0, y + h / 2, 0]); y += h; } eyes(g, y + 0.05, 0.18, 0.2, 0.07); } },
+  { id: 'loady', name: 'Loady', game: 'The Longest Loading Bar', href: 'loading.html', hab: 'urban', rar: 2, blurb: 'A loading bar at 99%. It has been at 99% for a very long time.',
+    build(g) { add(g, BOX(0.95, 0.24, 0.12), '#1d2340', [0, 0.4, 0]); add(g, BOX(0.85, 0.14, 0.13), mat('#7fe08a', { emissive: '#3a9a46', emissiveIntensity: 0.6 }), [-0.0, 0.4, 0]);
+      add(g, BOX(0.04, 0.14, 0.135), '#1d2340', [0.42, 0.4, 0]); eyes(g, 0.62, 0.04, 0.22, 0.07); legs(g, '#1d2340', 0.5, 0.28, 0.03); } },
+
+  // ---- anywhere
+  { id: 'sockgust', name: 'Sockgust', game: 'Gale Force Laundry', href: 'galeforce.html', hab: 'any', rar: 0, blurb: 'The odd sock from every wash. Blown here by a gale. Looking for its partner.',
+    build(g) { add(g, CYL(0.16, 0.16, 0.55), '#ff8fb1', [0, 0.58, 0]); add(g, SPH(0.17), '#ff8fb1', [0.08, 0.27, 0.06], null, [1, 0.9, 1.5]); add(g, CYL(0.17, 0.17, 0.1), '#ffffff', [0, 0.86, 0]);
+      for (let i = 0; i < 3; i++) add(g, CYL(0.165, 0.165, 0.05), '#ff4f8b', [0, 0.45 + i * 0.12, 0]); eyes(g, 0.7, 0.14, 0.13, 0.055); } },
+  { id: 'peekey', name: 'Peekey', game: 'Keyhole', href: 'keyhole.html', hab: 'any', rar: 1, blurb: 'A keyhole that peeks back. Always sees a little bit of something.',
+    build(g) { add(g, BOX(0.5, 0.8, 0.08), '#c9a24a', [0, 0.45, 0]).material = mat('#c9a24a', { metalness: 0.7, roughness: 0.3 });
+      add(g, CYL(0.09, 0.09, 0.09), '#111', [0, 0.55, 0.0], [PI / 2, 0, 0]); add(g, CONE(0.08, 0.22), '#111', [0, 0.4, 0.0]); eyes(g, 0.75, 0.06, 0.2, 0.06); } },
+  { id: 'cardo', name: 'Cardo', game: 'Deck Press', href: 'deckpress.html', hab: 'any', rar: 0, blurb: 'A playing card that walked out of the deck press. Always the ace of something.',
+    build(g) { add(g, BOX(0.54, 0.76, 0.026), '#1d2340', [0, 0.46, -0.008]); add(g, BOX(0.5, 0.72, 0.03), '#ffffff', [0, 0.46, 0]); add(g, BOX(0.46, 0.68, 0.032), '#ffffff', [0, 0.46, 0]);
+      const h = new THREE.Shape(); h.moveTo(0, -0.1); h.bezierCurveTo(-0.16, 0.02, -0.08, 0.14, 0, 0.06); h.bezierCurveTo(0.08, 0.14, 0.16, 0.02, 0, -0.1);
+      add(g, new THREE.ExtrudeGeometry(h, { depth: 0.02, bevelEnabled: false }), '#e23b3b', [0, 0.36, 0.01]); eyes(g, 0.62, 0.03, 0.18, 0.06); legs(g, '#1d2340', 0.24, 0.12, 0.02); } },
+  { id: 'webling', name: 'Webling', game: 'Webling', href: 'webling.html', hab: 'any', rar: 1, blurb: 'A tiny website with legs. Wants you to accept its cookies.',
+    build(g) { add(g, BOX(0.62, 0.48, 0.08), '#ffffff', [0, 0.5, 0]); add(g, BOX(0.62, 0.08, 0.09), '#4f8cff', [0, 0.7, 0]);
+      for (let i = 0; i < 3; i++) add(g, SPH(0.018), ['#ff5f57', '#ffbd2e', '#28c840'][i], [-0.26 + i * 0.05, 0.7, 0.05]);
+      for (let i = 0; i < 3; i++) add(g, BOX(0.4 - i * 0.08, 0.025, 0.09), '#c5cad2', [-0.05, 0.4 - i * 0.06, 0]); eyes(g, 0.55, 0.06, 0.2, 0.06); legs(g, '#4f8cff', 0.3, 0.26, 0.025); } },
+  { id: 'dicey', name: 'Dicey', game: 'Dice', href: 'dice.html', hab: 'any', rar: 0, blurb: 'A die that always lands on whatever you did not want.',
+    build(g) { add(g, BOX(0.56, 0.56, 0.56), '#e8433b', [0, 0.3, 0], [0.1, 0.5, 0]); const d = new THREE.Group(); d.position.set(0, 0.3, 0); d.rotation.set(0.1, 0.5, 0); g.add(d);
+      for (const [x, y] of [[-0.15, 0.15], [0.15, -0.15], [0.15, 0.15], [-0.15, -0.15], [0, 0]]) add(d, SPH(0.045), '#ffffff', [x, y, 0.28], null, [1, 1, 0.3]);
+      for (const [x, z] of [[-0.12, -0.12], [0.12, 0.12]]) add(d, SPH(0.045), '#ffffff', [x, 0.28, z], null, [1, 0.3, 1]); } },
+  { id: 'gumbo', name: 'Gumbo', game: 'Bubble Gum Inventor', href: 'bubblegum.html', hab: 'any', rar: 0, blurb: 'A bubble of gum that never popped. Do not flick it too hard.',
+    build(g) { add(g, SPH(0.4), mat('#ff8fc8', { roughness: 0.15 }), [0, 0.45, 0]); add(g, SPH(0.08), '#ffd0e8', [-0.15, 0.62, 0.3]); eyes(g, 0.48, 0.36, 0.2, 0.07); smile(g, 0.33, 0.37, 0.06); } },
+  { id: 'domino', name: 'Topple', game: 'Domino Architect', href: 'dominoes.html', hab: 'any', rar: 0, blurb: 'A domino that will knock over everything you love, one after another.',
+    build(g) { add(g, BOX(0.36, 0.8, 0.12), '#1d2340', [0, 0.42, 0]); add(g, BOX(0.3, 0.015, 0.125), '#ffffff', [0, 0.42, 0]);
+      for (const [x, y] of [[-0.08, 0.6], [0.08, 0.7], [0, 0.24], [-0.08, 0.16], [0.08, 0.32]]) add(g, SPH(0.03), '#ffffff', [x, y, 0.06], null, [1, 1, 0.4]); eyes(g, 0.86, 0.04, 0.16, 0.055); } },
+  { id: 'crane', name: 'Foldy', game: 'Origami', href: 'origami.html', hab: 'any', rar: 1, blurb: 'A paper crane folded 1,000 times. Wishes are extra.',
+    build(g) { const m = mat('#ff6b6b', { flatShading: true, side: THREE.DoubleSide });
+      add(g, new THREE.TetrahedronGeometry(0.28), m, [0, 0.35, 0], [0.6, 0.8, 0], [1, 0.8, 1.4]);
+      for (const s of [-1, 1]) add(g, new THREE.ConeGeometry(0.18, 0.5, 3), m, [s * 0.28, 0.45, 0], [0, 0, s * 1.2]);
+      add(g, new THREE.ConeGeometry(0.05, 0.4, 3), m, [0, 0.62, 0.22], [0.5, 0, 0]); eyes(g, 0.78, 0.29, 0.08, 0.035); } },
+  { id: 'heli', name: 'Choppa', game: 'Crash Helicopters', href: 'crash.html', hab: 'any', rar: 1, blurb: 'A tiny helicopter that has crashed 400 times and is fine, thank you.',
+    build(g) { add(g, SPH(0.26), '#ffc93c', [0, 0.45, 0], null, [1, 0.9, 1.3]); add(g, SPH(0.16), mat('#9fd8ff', { roughness: 0.1 }), [0, 0.5, 0.2]);
+      add(g, CYL(0.04, 0.02, 0.5), '#ffc93c', [0, 0.5, -0.45], [PI / 2, 0, 0]); add(g, BOX(1.0, 0.02, 0.06), '#2e3238', [0, 0.75, 0]); add(g, BOX(0.06, 0.02, 1.0), '#2e3238', [0, 0.75, 0]);
+      add(g, CYL(0.02, 0.02, 0.12), '#2e3238', [0, 0.69, 0]); for (const s of [-1, 1]) add(g, BOX(0.03, 0.03, 0.6), '#2e3238', [s * 0.2, 0.15, 0]); eyes(g, 0.5, 0.32, 0.12, 0.05); } },
+  { id: 'toothy', name: 'Toothy', game: 'Dragon Dentist', href: 'dragondentist.html', hab: 'any', rar: 1, blurb: 'A dragon tooth with a cavity. Breathes a little fire when it sneezes.',
+    build(g) { add(g, SPH(0.3), '#fdfaf2', [0, 0.55, 0], null, [1, 0.8, 0.8]); for (const s of [-1, 1]) add(g, CONE(0.13, 0.5), '#fdfaf2', [s * 0.14, 0.2, 0], [PI, 0, s * 0.15]);
+      add(g, SPH(0.05), '#3a2e22', [0.12, 0.66, 0.22]); eyes(g, 0.56, 0.22, 0.2, 0.065); smile(g, 0.43, 0.24, 0.05); } },
+  { id: 'matry', name: 'Nestie', game: 'Infinite Matryoshka', href: 'matryoshka.html', hab: 'any', rar: 2, blurb: 'A nesting doll. There is another one inside. And another. Catching one catches them all, maybe.',
+    build(g) { add(g, SPH(0.3), '#d62f3c', [0, 0.32, 0], null, [1, 1.1, 1]); add(g, SPH(0.22), '#d62f3c', [0, 0.72, 0]); add(g, SPH(0.15), '#fbe3c8', [0, 0.72, 0.12], null, [1, 1, 0.6]);
+      add(g, TOR(0.29, 0.02), '#ffc93c', [0, 0.45, 0], [PI / 2, 0, 0]); for (const [x, y] of [[0, 0.3], [-0.1, 0.22], [0.1, 0.22]]) add(g, SPH(0.05), '#ffc93c', [x, y, 0.29]);
+      eyes(g, 0.75, 0.24, 0.09, 0.035); add(g, SPH(0.025), '#ff6b8b', [-0.08, 0.68, 0.24]); add(g, SPH(0.025), '#ff6b8b', [0.08, 0.68, 0.24]); } },
+  { id: 'pinball', name: 'Flipper', game: 'PINBALL WORKSHOP', href: 'pinball.html', hab: 'any', rar: 1, blurb: 'A pinball that escaped the machine. Bounces off everything for bonus points.',
+    build(g) { add(g, SPH(0.32), mat('#dfe6f2', { metalness: 0.2, roughness: 0.08 }), [0, 0.42, 0]); add(g, SPH(0.09), mat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.5 }), [-0.12, 0.56, 0.22]); for (const s of [-1, 1]) add(g, BOX(0.36, 0.06, 0.1), '#ff4f8b', [s * 0.34, 0.12, 0.05], [0, 0, s * -0.35]);
+      eyes(g, 0.48, 0.28, 0.18, 0.06); } },
+  { id: 'checky', name: 'Checky', game: 'One Million Checkboxes', href: 'millioncheckboxes.html', hab: 'any', rar: 0, blurb: 'One checkbox out of a million. It is checked. It is very proud.',
+    build(g) { add(g, BOX(0.6, 0.6, 0.12), '#ffffff', [0, 0.38, 0]); add(g, BOX(0.5, 0.5, 0.13), '#2b7de0', [0, 0.38, 0]);
+      add(g, BOX(0.1, 0.24, 0.05), '#ffffff', [-0.08, 0.34, 0.07], [0, 0, 0.7]); add(g, BOX(0.1, 0.4, 0.05), '#ffffff', [0.08, 0.42, 0.07], [0, 0, -0.6]); eyes(g, 0.78, 0.05, 0.22, 0.06); legs(g, '#1d2340', 0.28, 0.1, 0.025); } },
+  { id: 'bottle', name: 'Flipsy', game: 'Bottle Flip Legends', href: 'bottleflip.html', hab: 'any', rar: 0, blurb: 'A water bottle that always lands the flip. Unbearable about it.',
+    build(g) { add(g, CYL(0.17, 0.17, 0.6), mat('#9fd8ff', { roughness: 0.1, transparent: true, opacity: 0.75 }), [0, 0.32, 0]); add(g, CYL(0.165, 0.165, 0.3), '#3a8fe0', [0, 0.17, 0]);
+      add(g, CYL(0.08, 0.17, 0.12), mat('#9fd8ff', { roughness: 0.1, transparent: true, opacity: 0.75 }), [0, 0.68, 0]); add(g, CYL(0.08, 0.08, 0.08), '#2b7de0', [0, 0.78, 0]);
+      add(g, CYL(0.175, 0.175, 0.14), '#ffffff', [0, 0.42, 0]); eyes(g, 0.5, 0.17, 0.13, 0.05); } },
+
+  // ---- night only
+  { id: 'static', name: 'Static', game: 'Dead Air', href: 'deadair.html', hab: 'night', rar: 2, blurb: 'An old radio that only picks up stations at night. Some of them should not exist.',
+    build(g) { add(g, BOX(0.7, 0.45, 0.3), '#7a4a26', [0, 0.28, 0]); add(g, CYL(0.15, 0.15, 0.02), '#d8c9a8', [-0.15, 0.28, 0.16], [PI / 2, 0, 0]);
+      for (let i = 0; i < 5; i++) add(g, BOX(0.02, 0.24, 0.02), '#3a2a1e', [-0.25 + i * 0.05, 0.28, 0.165]); add(g, BOX(0.2, 0.08, 0.02), mat('#ffb54d', { emissive: '#ff8a00', emissiveIntensity: 0.7 }), [0.18, 0.36, 0.16]);
+      add(g, CYL(0.01, 0.01, 0.6), '#c5cad2', [0.25, 0.75, 0], [0, 0, -0.3]); eyes(g, 0.2, 0.16, 0.12, 0.05, 0.18); } },
+  { id: 'munch', name: 'Munch', game: 'Feed the Black Hole', href: 'blackhole.html', hab: 'night', rar: 3, blurb: 'A small black hole that is always hungry. Tokens that miss it are still gone.',
+    build(g) { add(g, SPH(0.3), mat('#000000', { roughness: 1 }), [0, 0.5, 0]); add(g, TOR(0.48, 0.05), mat('#ff9a3c', { emissive: '#ff5a1a', emissiveIntensity: 1 }), [0, 0.5, 0], [1.3, 0, 0]);
+      add(g, TOR(0.6, 0.02), mat('#ffd27a', { emissive: '#ffb030', emissiveIntensity: 1 }), [0, 0.5, 0], [1.3, 0.2, 0]); eyes(g, 0.56, 0.27, 0.16, 0.06); } },
+  { id: 'planet', name: 'Pocketeer', game: 'Pocket Planet', href: 'pocketplanet.html', hab: 'night', rar: 2, blurb: 'A planet small enough for a pocket. Has its own weather and a tiny moon.',
+    build(g) { add(g, SPH(0.32), '#3a86d6', [0, 0.5, 0]); for (const [x, y, z, r] of [[0.15, 0.6, 0.22, 0.12], [-0.18, 0.4, 0.2, 0.1], [0.05, 0.3, -0.25, 0.14]]) add(g, SPH(r), '#56a83a', [x, y, z], null, [1, 0.6, 1]);
+      add(g, SPH(0.06), '#d8d8d8', [0.5, 0.8, 0]); add(g, TOR(0.5, 0.004), mat('#ffffff', { transparent: true, opacity: 0.4 }), [0, 0.5, 0], [1.2, 0.3, 0]); eyes(g, 0.56, 0.29, 0.16, 0.055); } },
+  { id: 'dancer', name: 'Glassdancer', game: '4D ANIM', href: '4danim.html', hab: 'night', rar: 3, blurb: 'A glass dancer whose every move is happening at once. Mostly comes out to dance at night.',
+    build(g) { const m = mat('#bfe6ff', { roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.65, emissive: '#5ab0ff', emissiveIntensity: 0.3 });
+      add(g, SPH(0.12), m, [0, 0.9, 0]); add(g, CYL(0.1, 0.07, 0.35), m, [0, 0.62, 0]); add(g, CYL(0.04, 0.03, 0.4), m, [-0.18, 0.75, 0], [0, 0, 1.0]); add(g, CYL(0.04, 0.03, 0.4), m, [0.2, 0.86, 0], [0, 0, -0.5]);
+      add(g, CYL(0.05, 0.035, 0.45), m, [-0.06, 0.24, 0], [0, 0, 0.1]); add(g, CYL(0.05, 0.035, 0.45), m, [0.14, 0.3, 0], [0, 0, -0.6]); add(g, BOX(0.5, 0.02, 0.02), mat('#ff1d2e', { emissive: '#ff1d2e', emissiveIntensity: 0.8 }), [0, 0.45, 0.15]);
+      eyes(g, 0.92, 0.1, 0.09, 0.035); } },
+];
+const KMAP = Object.fromEntries(KAIMON.map(k => [k.id, k]));
+
+</script>
+<script>
+'use strict';
+// =============================================================================================
+// KAIMON: walk the real world, find Kaimon, flick tokens at them.
+// Everyone sees the same Kaimon in the same place at the same time: spawns come from a hash of a
+// 90 m map cell and the current 15-minute window. What spawns depends on what the map shows
+// under it (water, park, streets) and on the time of day.
+// =============================================================================================
+const $ = id => document.getElementById(id);
+const CATCH_RANGE = 45, SEE_RANGE = 270, CELL = 90, MCELL = 230, SLOT_MS = 15 * 60 * 1000, MACHINE_COOLDOWN = 5 * 60 * 1000;
+const RAR_W = [100, 38, 13, 4, 0.8];
+const BASE_CATCH = [0.75, 0.58, 0.42, 0.3, 0.2];
+const DEMO_START = [40.7797, -73.9678];   // a big public city park: a pond, lawns and streets all within a short walk
+const qs = new URLSearchParams(location.search);
+
+// ---------------------------------------------------------------------------------- save
+const SAVE_KEY = 'kaimon_v1';
+let S = load();
+function load() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
+  return Object.assign({ tokens: 30, gold: 2, dex: {}, done: {}, mach: {}, catches: 0, muted: false, seen: {} }, s || {});
+}
+function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+function pruneDone() { const now = slotNow(); for (const k in S.done) if (S.done[k] < now - 1) delete S.done[k]; for (const k in S.mach) if (Date.now() - S.mach[k] > MACHINE_COOLDOWN) delete S.mach[k]; }
+
+// ---------------------------------------------------------------------------------- hashing
+function hash(str) { let h = 2166136261 >>> 0; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return h >>> 0; }
+function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// ---------------------------------------------------------------------------------- geo
+const R = 6378137;
+const toM = (lat, lon) => ({ x: R * lon * Math.PI / 180, y: R * Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) });
+const fromM = (x, y) => ({ lat: (2 * Math.atan(Math.exp(y / R)) - Math.PI / 2) * 180 / Math.PI, lon: x / R * 180 / Math.PI });
+function dist(a, b) { // metres on the ground
+  const p = Math.PI / 180, dLat = (b.lat - a.lat) * p, dLon = (b.lon - a.lon) * p;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * p) * Math.cos(b.lat * p) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+const slotNow = () => Math.floor(Date.now() / SLOT_MS);
+const isNight = () => { if (qs.has('night')) return true; if (qs.has('day')) return false; const h = new Date().getHours(); return h >= 20 || h < 6; };
+
+// ---------------------------------------------------------------------------------- habitat from the map itself
+// OpenStreetMap's map colours say what is under a point: blue = water, green = park/grass/wood, grey/pink = built up.
+const tileCache = new Map();
+function tileFor(lat, lon, z) {
+  const n = 2 ** z, x = (lon + 180) / 360 * n, lr = lat * Math.PI / 180;
+  const y = (1 - Math.log(Math.tan(lr) + 1 / Math.cos(lr)) / Math.PI) / 2 * n;
+  return { z, tx: Math.floor(x), ty: Math.floor(y), px: Math.floor((x % 1) * 256), py: Math.floor((y % 1) * 256) };
+}
+function loadTile(z, tx, ty) {
+  const key = z + '/' + tx + '/' + ty;
+  if (!tileCache.has(key)) tileCache.set(key, new Promise(res => {
+    const img = new Image(); img.crossOrigin = 'anonymous';
+    img.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0); g.getImageData(0, 0, 1, 1); res(g); } catch (e) { res(null); } };
+    img.onerror = () => res(null);
+    img.src = 'https://tile.openstreetmap.org/' + key + '.png';
+  }));
+  return tileCache.get(key);
+}
+function classify(r, g, b) {
+  if (Math.abs(r - 170) < 22 && Math.abs(g - 211) < 22 && Math.abs(b - 223) < 22 && b > r + 30) return 'water';
+  if (b > r + 25 && b > g - 5 && b > 180 && r < 190) return 'water';
+  if (g > r + 14 && g >= b) return 'green';
+  if (r > 200 && g > 200 && b > 200 && Math.abs(r - g) < 14 && Math.abs(g - b) < 14 && r < 250) return 'urban';
+  if (r > 210 && g > 190 && b > 180 && r >= g && r >= b) return 'urban';
+  return 'any';
+}
+async function habitatAt(lat, lon, seed) {
+  const t = tileFor(lat, lon, 17);
+  const g = await loadTile(t.z, t.tx, t.ty);
+  if (!g) { const r = rng(seed)(); return r < 0.18 ? 'water' : r < 0.45 ? 'green' : r < 0.85 ? 'urban' : 'any'; }
+  const votes = {};
+  for (const [dx, dy] of [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]]) {
+    const px = Math.min(255, Math.max(0, t.px + dx)), py = Math.min(255, Math.max(0, t.py + dy));
+    const d = g.getImageData(px, py, 1, 1).data; const h = classify(d[0], d[1], d[2]); votes[h] = (votes[h] || 0) + 1;
+  }
+  return Object.entries(votes).sort((a, b) => b[1] - a[1])[0][0];
+}
+
+function pickSpecies(hab, night, r) {
+  const pool = [];
+  for (const k of KAIMON) {
+    if (k.hab === 'night' && !night) continue;
+    if (k.night && !night) continue;
+    let ok = k.hab === 'any' || k.hab === 'night' || k.hab === hab;
+    if (hab === 'any' && k.hab !== 'water') ok = true;
+    if (!ok) continue;
+    let w = RAR_W[k.rar];
+    if (k.hab === hab && hab !== 'any') w *= 1.6;
+    if (k.hab === 'night' || k.night) w *= 5;   // night is when the night-only Kaimon come out: make them worth staying up for
+    pool.push([k, w]);
+  }
+  let tot = pool.reduce((s, p) => s + p[1], 0), x = r * tot;
+  for (const [k, w] of pool) { x -= w; if (x <= 0) return k; }
+  return pool[pool.length - 1][0];
+}
+
+// ---------------------------------------------------------------------------------- spawns & machines
+const spawns = new Map();   // id -> {id, lat, lon, k, hab, marker}
+const machines = new Map(); // id -> {id, lat, lon, marker}
+let curSlot = slotNow();
+function cellsAround(m, size, rad) {
+  const out = [], cx0 = Math.floor((m.x - rad) / size), cx1 = Math.floor((m.x + rad) / size), cy0 = Math.floor((m.y - rad) / size), cy1 = Math.floor((m.y + rad) / size);
+  for (let cx = cx0; cx <= cx1; cx++) for (let cy = cy0; cy <= cy1; cy++) out.push([cx, cy]);
+  return out;
+}
+function refreshWorld() {
+  if (!me.ok) return;
+  const slot = slotNow();
+  if (slot !== curSlot) { curSlot = slot; for (const s of spawns.values()) if (s.marker) map.removeLayer(s.marker); spawns.clear(); }
+  const night = isNight();
+  document.body.classList.toggle('night', night);
+  const m = toM(me.lat, me.lon), scale = 1 / Math.cos(me.lat * Math.PI / 180);   // mercator metres per real metre
+  const want = new Set();
+  for (const [cx, cy] of cellsAround(m, CELL, SEE_RANGE * scale)) {
+    const r = rng(hash(cx + ':' + cy + ':' + slot));
+    const n = r() < 0.08 ? 2 : r() < 0.42 ? 1 : 0;
+    for (let i = 0; i < n; i++) {
+      const id = cx + ':' + cy + ':' + slot + ':' + i;
+      const p = fromM((cx + 0.1 + r() * 0.8) * CELL, (cy + 0.1 + r() * 0.8) * CELL), pr = r(), seed = hash(id);
+      if (dist(me, p) > SEE_RANGE) continue;
+      want.add(id);
+      if (spawns.has(id) || S.done[id]) continue;
+      const sp = { id, lat: p.lat, lon: p.lon, k: null, hab: null, marker: null };
+      spawns.set(id, sp);
+      habitatAt(p.lat, p.lon, seed).then(hab => { sp.hab = hab; sp.k = pickSpecies(hab, night, pr); placeSpawn(sp); });
+    }
+  }
+  for (const [id, sp] of spawns) if (!want.has(id) || S.done[id]) { if (sp.marker) map.removeLayer(sp.marker); spawns.delete(id); }
+
+  const wantM = new Set();
+  for (const [cx, cy] of cellsAround(m, MCELL, (SEE_RANGE + 150) * scale)) {
+    const r = rng(hash('m' + cx + ':' + cy));
+    if (r() > 0.6) continue;
+    const id = 'm' + cx + ':' + cy, p = fromM((cx + 0.15 + r() * 0.7) * MCELL, (cy + 0.15 + r() * 0.7) * MCELL);
+    if (dist(me, p) > SEE_RANGE + 150) continue;
+    wantM.add(id);
+    if (!machines.has(id)) { const mc = { id, lat: p.lat, lon: p.lon }; machines.set(id, mc); placeMachine(mc); }
+  }
+  for (const [id, mc] of machines) if (!wantM.has(id)) { map.removeLayer(mc.marker); machines.delete(id); }
+  updateMarkers();
+}
+function placeSpawn(sp) {
+  if (!spawns.has(sp.id) || sp.marker) return;
+  const k = sp.k, icon = L.divIcon({ className: '', iconSize: [64, 64], iconAnchor: [32, 58], html: `<div class="km r${k.rar}"><div class="sh"></div><img src="${iconOf(k.id)}" alt=""></div>` });
+  sp.marker = L.marker([sp.lat, sp.lon], { icon, zIndexOffset: 100 + k.rar * 50 }).addTo(map);
+  sp.marker.on('click', () => tapSpawn(sp));
+  updateMarkers();
+}
+function placeMachine(mc) {
+  const icon = L.divIcon({ className: '', iconSize: [46, 62], iconAnchor: [23, 58], html: `<div class="mach"><div class="cab"></div><div class="top"></div><div class="scr"></div><div class="slot"></div></div>` });
+  mc.marker = L.marker([mc.lat, mc.lon], { icon, zIndexOffset: 50 }).addTo(map);
+  mc.marker.on('click', () => tapMachine(mc));
+}
+function updateMarkers() {
+  const near = [];
+  for (const sp of spawns.values()) {
+    if (!sp.marker) continue;
+    const d = dist(me, sp), el = sp.marker.getElement();
+    if (el) el.firstChild.classList.toggle('far', d > CATCH_RANGE);
+    near.push([d, sp]);
+  }
+  for (const mc of machines.values()) {
+    const el = mc.marker && mc.marker.getElement(); if (!el) continue;
+    el.firstChild.classList.toggle('used', !!S.mach[mc.id]);
+    el.firstChild.classList.toggle('near', !S.mach[mc.id] && dist(me, mc) <= CATCH_RANGE);
+  }
+  near.sort((a, b) => a[0] - b[0]);
+  const nb = $('nearby');
+  nb.innerHTML = '<span class="lbl">NEARBY</span>' + near.slice(0, 6).map(([d, sp]) => `<img src="${S.dex[sp.k.id] ? iconOf(sp.k.id) : silOf(sp.k.id)}" title="${Math.round(d)} m">`).join('');
+  nb.style.display = near.length ? 'flex' : 'none';
+}
+
+// ---------------------------------------------------------------------------------- map & player
+let map, meMarker, accCircle, rangeCircle, follow = true;
+const me = { lat: DEMO_START[0], lon: DEMO_START[1], acc: 0, ok: false, head: 0 };
+let mode = null, watchId = null;
+function initMap() {
+  map = L.map('map', { zoomControl: false, attributionControl: true, minZoom: 15, maxZoom: 19, zoomSnap: 0.25, tap: true }).setView([me.lat, me.lon], 18);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors' }).addTo(map);
+  accCircle = L.circle([me.lat, me.lon], { radius: 10, color: '#2b7de0', weight: 1, fillOpacity: 0.08, interactive: false }).addTo(map);
+  rangeCircle = L.circle([me.lat, me.lon], { radius: CATCH_RANGE, color: '#ffc93c', weight: 3, dashArray: '6 8', fill: false, interactive: false }).addTo(map);
+  meMarker = L.marker([me.lat, me.lon], { icon: L.divIcon({ className: '', iconSize: [46, 46], iconAnchor: [23, 23], html: '<div class="me"><div class="ring"></div><div class="dir" id="meDir"></div><div class="body"><div class="smile"></div></div></div>' }), zIndexOffset: 1000, interactive: false }).addTo(map);
+  map.on('dragstart', () => { follow = false; });
+  $('centerBtn').onclick = () => { follow = true; map.setView([me.lat, me.lon], Math.max(map.getZoom(), 17.5)); };
+}
+function moveMe(lat, lon, acc) {
+  me.lat = lat; me.lon = lon; me.acc = acc; me.ok = true;
+  meMarker.setLatLng([lat, lon]); accCircle.setLatLng([lat, lon]).setRadius(Math.max(3, acc)); rangeCircle.setLatLng([lat, lon]);
+  if (follow) map.panTo([lat, lon], { animate: true, duration: 0.5 });
+  const g = $('gps');
+  if (mode === 'demo') { g.className = 'chip demo'; $('gpsT').textContent = 'Demo'; }
+  else { g.className = 'chip ' + (acc <= 30 ? 'ok' : 'fuzzy'); $('gpsT').textContent = '±' + Math.round(acc) + ' m'; }
+  refreshWorld();
+}
+function startGps() {
+  mode = 'gps'; document.body.classList.remove('demo');
+  if (!navigator.geolocation) { toast('This device has no GPS. Starting a demo walk.'); return startDemo(); }
+  let first = true;
+  $('gpsT').textContent = 'Finding you…';
+  watchId = navigator.geolocation.watchPosition(p => {
+    if (p.coords.heading != null && !isNaN(p.coords.heading)) setHeading(p.coords.heading);
+    moveMe(p.coords.latitude, p.coords.longitude, p.coords.accuracy);
+    if (first) { first = false; map.setView([me.lat, me.lon], 18); if (p.coords.accuracy > 60) toast('Your GPS is fuzzy (±' + Math.round(p.coords.accuracy) + ' m). Step outside for a better fix.'); }
+  }, err => {
+    toast(err.code === 1 ? 'Location is blocked. Starting a demo walk instead.' : 'Could not find you. Starting a demo walk.');
+    if (watchId != null) navigator.geolocation.clearWatch(watchId);
+    startDemo();
+  }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 30000 });
+}
+function setHeading(h) { me.head = h; const d = document.getElementById('meDir'); if (d) d.style.transform = 'rotate(' + h + 'deg)'; }
+
+// demo walk: joystick or WASD / arrow keys, walking pace x3
+let joy = { x: 0, y: 0 }, keys = {};
+function startDemo() {
+  mode = 'demo'; document.body.classList.add('demo');
+  const at = qs.get('at'); if (at) { const [a, b] = at.split(',').map(Number); if (isFinite(a) && isFinite(b)) { me.lat = a; me.lon = b; } }
+  moveMe(me.lat, me.lon, 5); map.setView([me.lat, me.lon], 18);
+}
+addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; });
+addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+(function joystick() {
+  const j = $('joy'), k = j.firstElementChild; let id = null, cx, cy;
+  j.addEventListener('pointerdown', e => { id = e.pointerId; const r = j.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; j.setPointerCapture(id); mv(e); });
+  j.addEventListener('pointermove', e => { if (e.pointerId === id) mv(e); });
+  const up = e => { if (e.pointerId !== id) return; id = null; joy = { x: 0, y: 0 }; k.style.transform = ''; };
+  j.addEventListener('pointerup', up); j.addEventListener('pointercancel', up);
+  function mv(e) { let dx = (e.clientX - cx) / 45, dy = (e.clientY - cy) / 45; const l = Math.hypot(dx, dy); if (l > 1) { dx /= l; dy /= l; } joy = { x: dx, y: dy }; k.style.transform = `translate(${dx * 35}px,${dy * 35}px)`; }
+})();
+let lastT = performance.now(), worldT = 0;
+function tick(t) {
+  const dt = Math.min(0.1, (t - lastT) / 1000); lastT = t;
+  if (mode === 'demo' && !catching && !$('dex').classList.contains('on')) {
+    let x = joy.x + ((keys['d'] || keys['arrowright']) ? 1 : 0) - ((keys['a'] || keys['arrowleft']) ? 1 : 0);
+    let y = joy.y + ((keys['s'] || keys['arrowdown']) ? 1 : 0) - ((keys['w'] || keys['arrowup']) ? 1 : 0);
+    if (x || y) {
+      const sp = 4.2 * dt, l = Math.max(1, Math.hypot(x, y));
+      const dLat = -y / l * sp / 111320, dLon = x / l * sp / (111320 * Math.cos(me.lat * Math.PI / 180));
+      setHeading(Math.atan2(x, -y) * 180 / Math.PI);
+      me.lat += dLat; me.lon += dLon; me.ok = true;
+      meMarker.setLatLng([me.lat, me.lon]); accCircle.setLatLng([me.lat, me.lon]); rangeCircle.setLatLng([me.lat, me.lon]);
+      if (follow) map.panTo([me.lat, me.lon], { animate: false });
+      worldT += dt; if (worldT > 0.5) { worldT = 0; refreshWorld(); }
+    }
+  }
+  if (catching) catchTick(dt);
+  if (detailSpin) detailSpin(dt);
+  requestAnimationFrame(tick);
+}
+setInterval(() => { if (me.ok && !catching) { pruneDone(); refreshWorld(); } }, 5000);
+
+// ---------------------------------------------------------------------------------- UI bits
+function toast(msg, ms = 2600) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), ms); }
+function hud() { $('tok').textContent = S.tokens; $('gold').textContent = S.gold; $('dexN').textContent = Object.keys(S.dex).length; $('cTok').textContent = S.tokens; }
+function tapSpawn(sp) {
+  const d = dist(me, sp);
+  if (d > CATCH_RANGE) { toast((S.dex[sp.k.id] ? sp.k.name : 'Something') + ' is ' + Math.round(d) + ' m away. Walk closer!'); return; }
+  if (S.tokens <= 0 && S.gold <= 0) { toast('You are out of tokens. Find a prize machine!'); return; }
+  startCatch(sp);
+}
+
+// ---------------------------------------------------------------------------------- sound
+let AC = null;
+function snd(type) {
+  if (S.muted) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.connect(g); g.connect(AC.destination);
+    const P = { flick: [600, 1200, 0.12, 'triangle'], hit: [880, 440, 0.15, 'square'], tick: [1400, 1300, 0.04, 'square'], win: [523, 1046, 0.5, 'triangle'], lose: [300, 150, 0.35, 'sawtooth'], coin: [990, 1320, 0.2, 'square'], pop: [400, 900, 0.1, 'sine'] }[type];
+    o.type = P[3]; o.frequency.setValueAtTime(P[0], t); o.frequency.exponentialRampToValueAtTime(P[1], t + P[2]);
+    g.gain.setValueAtTime(0.13, t); g.gain.exponentialRampToValueAtTime(0.001, t + P[2] + 0.05); o.start(t); o.stop(t + P[2] + 0.06);
+    if (type === 'win') setTimeout(() => snd('coin'), 180);
+  } catch (e) {}
+}
+
+// ---------------------------------------------------------------------------------- 3D: icons
+function lights(scene, night) {
+  scene.add(new THREE.HemisphereLight(night ? 0x8899ff : 0xffffff, night ? 0x223322 : 0x99aa88, night ? 0.75 : 0.95));
+  const d = new THREE.DirectionalLight(0xffffff, night ? 0.6 : 0.85); d.position.set(2, 4, 3); scene.add(d);
+}
+let iconR = null, iconScene, iconCam;
+const icons = {}, sils = {};
+function iconOf(id) { if (!icons[id]) renderIcon(id); return icons[id]; }
+function silOf(id) { if (!sils[id]) renderIcon(id); return sils[id]; }
+function buildModel(k) { const g = new THREE.Group(); k.build(g); return g; }
+function renderIcon(id) {
+  if (!iconR) {
+    iconR = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    iconR.setSize(192, 192); iconR.setClearColor(0x000000, 0); 
+    iconScene = new THREE.Scene(); lights(iconScene, false);
+    iconCam = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
+  }
+  const m = buildModel(KMAP[id]); m.rotation.y = -0.45;
+  const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const s = Math.max(size.x, size.y, size.z);
+  iconCam.position.set(c.x + s * 0.35, c.y + s * 0.45, c.z + s * 2.4); iconCam.lookAt(c);
+  iconScene.add(m);
+  iconR.render(iconScene, iconCam); icons[id] = iconR.domElement.toDataURL();
+  iconScene.overrideMaterial = new THREE.MeshBasicMaterial({ color: 0x1d2340 });
+  iconR.render(iconScene, iconCam); sils[id] = iconR.domElement.toDataURL();
+  iconScene.overrideMaterial = null; iconScene.remove(m);
+}
+
+// ---------------------------------------------------------------------------------- catching
+let catching = null, cR = null, cScene, cCam, cGround, useGold = false, camStream = null;
+function startCatch(sp) {
+  const k = sp.k, night = isNight();
+  catching = { sp, k, model: null, t: 0, hopT: 1 + Math.random(), x: 0, vx: 0, y: 0, vy: 0, token: null, state: 'idle', fails: 0, stateT: 0 };
+  $('catch').classList.add('on'); $('result').classList.remove('on');
+  $('cNm').textContent = S.dex[k.id] ? k.name : k.name + '?';
+  $('cRar').textContent = RARITY[k.rar] + ' · ' + (S.dex[k.id] ? 'caught ' + S.dex[k.id].n + '×' : 'new!'); $('cRar').style.color = RAR_COL[k.rar];
+  $('catchBg').className = night ? 'night' : (sp.hab === 'water' ? 'water' : sp.hab === 'urban' ? 'urban' : '');
+  if (!cR) {
+    cR = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true, alpha: true }); cR.setClearColor(0, 0);
+    cR.setPixelRatio(Math.min(2, devicePixelRatio));
+    cCam = new THREE.PerspectiveCamera(50, 1, 0.05, 50);
+  }
+  cScene = new THREE.Scene(); lights(cScene, night);
+  cGround = new THREE.Mesh(new THREE.CircleGeometry(0.75, 40), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22 }));
+  cGround.rotation.x = -Math.PI / 2; cGround.position.y = 0.005; cScene.add(cGround);
+  const m = buildModel(k); const box = new THREE.Box3().setFromObject(m); const h = box.getSize(new THREE.Vector3());
+  const sc = 1.05 / Math.max(h.y, h.x * 0.8, 0.4); m.scale.setScalar(sc);
+  catching.model = m; catching.size = Math.max(h.x, h.y) * sc; catching.r = Math.max(0.36, Math.max(h.x, h.y) * sc * 0.48);
+  const pivot = new THREE.Group(); pivot.add(m); cScene.add(pivot); catching.pivot = pivot;
+  resizeCatch(); hud();
+  $('goldBtn').classList.toggle('on', useGold); $('goldBtn').lastChild.textContent = ' Gold token: ' + (useGold ? 'on' : 'off');
+  $('cHint').textContent = 'Swipe up to flick a token';
+  snd('pop');
+}
+function resizeCatch() { if (!cR) return; const w = innerWidth, h = innerHeight; cR.setSize(w, h, false); cCam.aspect = w / h; cCam.fov = w / h < 0.8 ? 62 : 48; cCam.updateProjectionMatrix(); cCam.position.set(0, 1.25, 3.6); cCam.lookAt(0, 0.55, 0); }
+addEventListener('resize', resizeCatch);
+function endCatch() {
+  catching = null; $('catch').classList.remove('on'); stopCam();
+  refreshWorld(); hud();
+}
+$('runBtn').onclick = () => { snd('lose'); endCatch(); };
+$('goldBtn').onclick = () => { if (!S.gold && !useGold) return toast('No gold tokens. Prize machines sometimes give one.'); useGold = !useGold; $('goldBtn').classList.toggle('on', useGold); $('goldBtn').lastChild.textContent = ' Gold token: ' + (useGold ? 'on' : 'off'); };
+$('arBtn').onclick = async () => {
+  if (camStream) return stopCam();
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    const v = $('camVid'); v.srcObject = camStream; v.style.display = 'block'; $('arBtn').classList.add('on');
+  } catch (e) { toast('No camera available here.'); }
+};
+function stopCam() { if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; } $('camVid').style.display = 'none'; $('arBtn').classList.remove('on'); }
+
+// the token: a little 3D coin flicked with a swipe
+function coinMesh(faceId) {
+  const g = new THREE.Group();
+  const side = new THREE.MeshStandardMaterial({ color: 0xd99a12, metalness: 0.6, roughness: 0.35 });
+  const gold = useGold;
+  const face = new THREE.MeshStandardMaterial({ color: gold ? 0xffe27a : 0xffc93c, metalness: 0.5, roughness: 0.3, emissive: gold ? 0xff9d00 : 0x000000, emissiveIntensity: gold ? 0.35 : 0 });
+  let top = face;
+  if (faceId) { const tx = new THREE.TextureLoader().load(iconOf(faceId)); top = new THREE.MeshStandardMaterial({ map: tx, color: 0xffffff, roughness: 0.4, metalness: 0.2 }); }
+  const c = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.03, 36), [side, top, face]);
+  g.add(c);
+  if (!faceId) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.008, 8, 30), side); ring.rotation.x = Math.PI / 2; ring.position.y = 0.016; g.add(ring); }
+  return g;
+}
+let swipe = null;
+const cv = $('cv');
+cv.addEventListener('pointerdown', e => { if (!catching || catching.state !== 'idle' || catching.token) return; swipe = { x: e.clientX, y: e.clientY, t: performance.now(), pts: [[e.clientX, e.clientY, performance.now()]] }; });
+cv.addEventListener('pointermove', e => { if (swipe) { swipe.pts.push([e.clientX, e.clientY, performance.now()]); if (swipe.pts.length > 8) swipe.pts.shift(); } });
+cv.addEventListener('pointerup', e => {
+  if (!swipe || !catching) return; const s = swipe; swipe = null;
+  const p0 = s.pts[0], dy = p0[1] - e.clientY, dx = e.clientX - p0[0], dt = Math.max(16, performance.now() - p0[2]);
+  if (dy < 30) return;
+  if (!useGold && S.tokens <= 0) return toast('Out of tokens! Find a prize machine.');
+  if (useGold && S.gold <= 0) { useGold = false; return; }
+  if (useGold) S.gold--; else S.tokens--;
+  persist(); hud();
+  const speed = Math.min(2.6, Math.max(0.4, dy / dt));   // px per ms -> how hard you flicked
+  const f = 3.4 + speed * 1.4;                                    // forward speed m/s
+  // how hard you flick decides how high it arrives: about 1.2 px/ms (a normal flick) lands mid-body,
+  // a soft one drops short and low, a hard one sails over the top
+  const t = 2.7 / f, h = 0.5 + (speed - 1.2) * 0.65, G = 9.8 * 0.75;
+  const tok = coinMesh(null); tok.position.set(0, 0.35, 2.7); cScene.add(tok);
+  catching.token = { m: tok, v: new THREE.Vector3(dx / Math.max(60, dy) * f * 0.85, (h - 0.35) / t + 0.5 * G * t, -f), gold: useGold, spin: 14 + speed * 6 };
+  $('cHint').textContent = '';
+  snd('flick');
+});
+function say(txt, col) { const m = $('cMsg'); m.textContent = txt; m.style.color = col || '#fff'; m.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(() => m.classList.remove('on'), 900); }
+
+function catchTick(dt) {
+  const c = catching; c.t += dt; c.stateT += dt;
+  const k = c.k, mob = 0.25 + k.rar * 0.22;
+  if (c.state === 'idle') {
+    // the Kaimon hops about; rarer ones dart further, faster
+    c.hopT -= dt;
+    if (c.hopT <= 0 && c.y <= 0) { c.vy = 2.2 + Math.random() * 1.6 * mob; c.vx = (Math.random() * 2 - 1) * 1.3 * mob - c.x * 0.8; c.hopT = 0.8 + Math.random() * (2.4 - k.rar * 0.35); }
+    // rare ones see the token coming and dodge
+    if (c.token && k.rar >= 2 && c.y <= 0 && c.token.m.position.z < 1.2 && Math.random() < dt * (k.rar - 1) * 2.2) { c.vy = 2.6; c.vx = (c.token.m.position.x > c.x ? -1 : 1) * 1.6; }
+    c.vy -= 9.8 * dt; c.y += c.vy * dt; c.x += c.vx * dt;
+    if (c.y <= 0) { c.y = 0; c.vy = 0; c.vx *= 0.8; }
+    c.x = Math.max(-0.95, Math.min(0.95, c.x));
+    const sq = c.y > 0 ? 1 : 1 + Math.sin(c.t * 5) * 0.03;
+    c.pivot.position.set(c.x, c.y, 0); c.model.scale.y = c.model.scale.x * (c.y > 0 ? 1.06 : sq); c.pivot.rotation.y = Math.sin(c.t * 0.9) * 0.35;
+    cGround.position.x = c.x; cGround.scale.setScalar(Math.max(0.3, 1 - c.y * 0.6));
+  }
+  const tk = c.token;
+  if (tk) {
+    tk.v.y -= 9.8 * 0.75 * dt; tk.m.position.addScaledVector(tk.v, dt); tk.m.rotation.x += tk.spin * dt;
+    const centre = new THREE.Vector3(c.x, c.y + c.size * 0.45, 0), d = tk.m.position.distanceTo(centre);
+    if (c.state === 'idle' && d < c.r + 0.08) {
+      const off = Math.hypot(tk.m.position.x - centre.x, tk.m.position.y - centre.y) / (c.r + 0.08);
+      const q = Math.max(0, 1 - off);
+      const air = c.y > 0.05;
+      let bonus = q * 0.22 + (air ? 0.08 : 0) + (tk.gold ? 0.25 : 0);
+      say(q > 0.8 ? 'PERFECT!' : q > 0.5 ? 'GREAT!' : 'NICE!', q > 0.8 ? '#ffc93c' : '#fff');
+      if (air) setTimeout(() => say('AIR SHOT!', '#7fe5ff'), 500);
+      const p = Math.min(0.96, BASE_CATCH[k.rar] + bonus - c.fails * 0.02);
+      c.state = 'shrink'; c.stateT = 0; c.win = Math.random() < p; c.q = q;
+      cScene.remove(tk.m); c.token = null;
+      c.coin = coinMesh(k.id); c.coin.position.copy(centre); c.coin.scale.setScalar(0.2); cScene.add(c.coin);
+      snd('hit');
+    } else if (tk.m.position.y < -0.5 || tk.m.position.z < -4) {
+      cScene.remove(tk.m); c.token = null; say('MISS', '#ff8fb1'); $('cHint').textContent = 'Swipe up to flick a token';
+    }
+  }
+  if (c.state === 'shrink') {
+    // the Kaimon gets pulled into the token
+    const t = Math.min(1, c.stateT / 0.45);
+    c.model.scale.setScalar(c.model.scale.x * (1 - t * 0.25)); c.pivot.rotation.y += dt * 14;
+    c.coin.scale.setScalar(0.2 + t * 0.8); c.coin.rotation.y += dt * 10;
+    if (t >= 1) { c.pivot.visible = false; c.state = 'flip'; c.stateT = 0; c.coinV = 3.4; c.coinY = c.coin.position.y; c.spins = 0; }
+  }
+  if (c.state === 'flip') {
+    // the coin flips up, spins and lands: Kaimon side up = caught, plain side up = it gets away
+    c.coinV -= 9.8 * dt; c.coinY += c.coinV * dt;
+    if (c.coinY <= 0.02 && c.coinV < 0) { c.coinY = 0.02; c.state = 'settle'; c.stateT = 0; snd('tick'); }
+    c.coin.position.set(c.x, c.coinY, 0.2); c.coin.rotation.x += dt * 19; c.coin.rotation.y = 0;
+  }
+  if (c.state === 'settle') {
+    // it wobbles flat; the side it settles on is the result
+    const t = c.stateT, target = c.win ? 0 : Math.PI;
+    const wob = Math.exp(-t * 1.6) * Math.sin(t * 16) * 0.9;
+    c.coin.rotation.x = target + wob + Math.sign(Math.sin(t * 16)) * 0;
+    c.coin.position.y = 0.02 + Math.abs(Math.sin(t * 16)) * Math.exp(-t * 2) * 0.03;
+    if (Math.floor(t * 16 / Math.PI) !== Math.floor((t - dt) * 16 / Math.PI) && t < 2.2) snd('tick');
+    if (t > 2.4) { c.state = 'done'; c.win ? caught() : escaped(); }
+  }
+  cCam.position.x = Math.sin(c.t * 0.3) * 0.08;
+  cCam.lookAt(0, 0.55, 0);
+  cR.render(cScene, cCam);
+}
+function caught() {
+  const c = catching, k = c.k, isNew = !S.dex[k.id];
+  S.dex[k.id] = S.dex[k.id] || { n: 0, first: Date.now() }; S.dex[k.id].n++;
+  S.done[c.sp.id] = slotNow(); S.catches++;
+  const reward = isNew ? 3 : 1; S.tokens += reward;
+  persist(); hud(); snd('win'); confetti();
+  const n = KAIMON.indexOf(k) + 1;
+  $('resCard').innerHTML = `${isNew ? '<div class="newb">NEW KAIMON!</div>' : ''}<img src="${iconOf(k.id)}" alt=""><h2>${k.name}</h2>
+    <span class="pill" style="background:${RAR_COL[k.rar]}">${RARITY[k.rar]}</span> <span class="hab">#${String(n).padStart(3, '0')} · from ${k.game}</span>
+    <p>${k.blurb}</p><p style="font-size:14px">+${reward} token${reward > 1 ? 's' : ''} · caught ${S.dex[k.id].n}× · Kaidex ${Object.keys(S.dex).length}/${KAIMON.length}</p>
+    <button class="btn" id="resOk">Back to the map</button>`;
+  $('result').classList.add('on'); $('resOk').onclick = () => { endCatch(); };
+  const sp = spawns.get(c.sp.id); if (sp && sp.marker) { map.removeLayer(sp.marker); spawns.delete(c.sp.id); }
+}
+function escaped() {
+  const c = catching, k = c.k;
+  c.fails++;
+  cScene.remove(c.coin); c.coin = null;
+  c.pivot.visible = true; c.model.scale.setScalar(c.model.scale.x / Math.pow(0.75, 1) > 0 ? c.model.scale.x : 1);
+  const box = new THREE.Box3(); c.model.scale.setScalar(1); box.setFromObject(c.model); const h = box.getSize(new THREE.Vector3());
+  c.model.scale.setScalar(1.05 / Math.max(h.y, h.x * 0.8, 0.4));
+  c.vy = 3; c.y = 0.01; c.state = 'idle'; c.stateT = 0;
+  const flee = 0.04 + k.rar * 0.06 + c.fails * 0.03;
+  snd('lose');
+  if (Math.random() < flee) {
+    say('IT RAN OFF!', '#ff8fb1');
+    S.done[c.sp.id] = slotNow(); persist();
+    const sp = spawns.get(c.sp.id); if (sp && sp.marker) { map.removeLayer(sp.marker); spawns.delete(c.sp.id); }
+    setTimeout(() => { if (catching === c) endCatch(); toast(k.name + ' wandered off.'); }, 1200);
+    c.state = 'gone';
+  } else { say(['TAILS!', 'SO CLOSE!', 'ALMOST!'][c.fails % 3], '#fff'); $('cHint').textContent = 'It popped back out! Flick again'; }
+}
+function confetti() {
+  const box = $('catch');
+  for (let i = 0; i < 60; i++) {
+    const d = document.createElement('div'); d.className = 'conf';
+    d.style.background = ['#ffc93c', '#ff4f8b', '#4fc3e8', '#7fe08a', '#a24fe0'][i % 5];
+    d.style.left = (40 + Math.random() * 20) + '%'; d.style.top = '45%';
+    const a = Math.random() * Math.PI * 2, r = 160 + Math.random() * 260;
+    d.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: `translate(${Math.cos(a) * r}px,${Math.sin(a) * r + 200}px) rotate(${Math.random() * 720}deg)`, opacity: 0 }], { duration: 1400 + Math.random() * 600, easing: 'cubic-bezier(.2,.7,.4,1)' });
+    box.appendChild(d); setTimeout(() => d.remove(), 2100);
+  }
+}
+
+// ---------------------------------------------------------------------------------- prize machines
+function tapMachine(mc) {
+  const d = dist(me, mc);
+  if (S.mach[mc.id]) { const m = Math.ceil((MACHINE_COOLDOWN - (Date.now() - S.mach[mc.id])) / 60000); return toast('This prize machine is out of tokens. Back in ' + m + ' min.'); }
+  if (d > CATCH_RANGE) return toast('Prize machine: ' + Math.round(d) + ' m away. Walk closer!');
+  const r = rng(hash(mc.id + ':' + Math.floor(Date.now() / MACHINE_COOLDOWN)));
+  const toks = 4 + Math.floor(r() * 5), gold = r() < 0.18 ? 1 : 0;
+  $('machCard').innerHTML = `<h2>PRIZE MACHINE</h2><div id="machArt"></div><p>Pull the lever for free tokens.</p><button class="btn" id="pull">Pull the lever</button>`;
+  $('mach').classList.add('on');
+  drawMachine(false);
+  $('pull').onclick = () => {
+    S.mach[mc.id] = Date.now(); S.tokens += toks; S.gold += gold; persist(); hud(); updateMarkers();
+    drawMachine(true); snd('coin'); setTimeout(() => snd('coin'), 150); setTimeout(() => snd('coin'), 300);
+    $('machCard').querySelector('p').innerHTML = `<b style="font-size:22px">+${toks} tokens${gold ? ' and a GOLD token!' : ''}</b>`;
+    const b = $('pull'); b.textContent = 'Nice'; b.onclick = () => $('mach').classList.remove('on');
+  };
+}
+function drawMachine(pay) {
+  const a = $('machArt');
+  a.innerHTML = `<div class="mach" style="transform:scale(3);transform-origin:top left;position:absolute;left:6px;top:4px"><div class="cab"></div><div class="top"></div><div class="scr"></div><div class="slot"></div></div>`;
+  if (pay) for (let i = 0; i < 12; i++) {
+    const c = document.createElement('span'); c.className = 'coin'; c.style.position = 'absolute'; c.style.left = (60 + Math.random() * 30) + 'px'; c.style.top = '120px';
+    c.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${(Math.random() - 0.5) * 160}px,${40 + Math.random() * 60}px)`, opacity: 0.2 }], { duration: 700 + Math.random() * 500, fill: 'forwards', delay: i * 40 });
+    a.appendChild(c);
+  }
+}
+
+// ---------------------------------------------------------------------------------- Kaidex
+let detailSpin = null, dR = null;
+function openDex() {
+  const g = $('grid'); const have = Object.keys(S.dex).length;
+  $('dexCount').textContent = have + ' / ' + KAIMON.length; $('dexBar').firstElementChild.style.width = (have / KAIMON.length * 100) + '%';
+  g.innerHTML = KAIMON.map((k, i) => { const d = S.dex[k.id]; return `<button class="cell ${d ? '' : 'no'}" data-id="${k.id}"><span class="n">#${String(i + 1).padStart(3, '0')}</span>${d ? `<span class="c">×${d.n}</span>` : ''}
+    <img src="${d ? iconOf(k.id) : silOf(k.id)}" alt=""><div class="nm">${d ? k.name : '???'}</div><div class="bar" style="background:${RAR_COL[k.rar]}"></div></button>`; }).join('');
+  g.querySelectorAll('.cell').forEach(b => b.onclick = () => openDetail(KMAP[b.dataset.id]));
+  $('dex').classList.add('on');
+}
+function openDetail(k) {
+  const d = S.dex[k.id], i = KAIMON.indexOf(k) + 1;
+  $('detCard').innerHTML = `<canvas id="detCv" width="480" height="480"></canvas><h2>${d ? k.name : '???'}</h2>
+    <span class="pill" style="background:${RAR_COL[k.rar]}">${RARITY[k.rar]}</span> <span class="hab">#${String(i).padStart(3, '0')} · ${HAB_NAME[k.night && k.hab !== 'night' ? 'night' : k.hab]}${k.night && k.hab !== 'night' ? ' · ' + HAB_NAME[k.hab].toLowerCase() : ''}</span>
+    <p>${d ? k.blurb : 'Not caught yet. Look ' + ({ any: 'anywhere', water: 'near water', green: 'in parks and on grass', urban: 'on streets and around buildings', night: 'after dark' })[k.hab] + (k.night ? ', at night' : '') + '.'}</p>
+    ${d ? `<p style="font-size:14px">Caught ${d.n}× · first on ${new Date(d.first).toLocaleDateString()}</p><a class="btn" style="display:inline-block;text-decoration:none;margin:4px 0 8px" href="${k.href}">Play ${k.game} →</a><br>` : ''}
+    <button class="btn alt" id="detX">Close</button>`;
+  $('detail').classList.add('on'); $('detX').onclick = () => { $('detail').classList.remove('on'); detailSpin = null; };
+  if (!dR) { dR = new THREE.WebGLRenderer({ antialias: true, alpha: true }); dR.setClearColor(0, 0); dR.setSize(480, 480, false); }
+  const cvs = $('detCv'), ctx = cvs.getContext('2d');
+  const sc = new THREE.Scene(); lights(sc, false); const m = buildModel(k); sc.add(m);
+  if (!d) sc.overrideMaterial = new THREE.MeshBasicMaterial({ color: 0x1d2340 });
+  const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3()), s = Math.max(size.x, size.y, size.z);
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 20); cam.position.set(c.x, c.y + s * 0.4, c.z + s * 2.5); cam.lookAt(c);
+  let a = 0;
+  detailSpin = dt => { a += dt * 0.9; m.rotation.y = a; dR.render(sc, cam); ctx.clearRect(0, 0, 480, 480); ctx.drawImage(dR.domElement, 0, 0); };
+}
+$('dexBtn').onclick = openDex;
+$('dexClose').onclick = () => $('dex').classList.remove('on');
+
+// ---------------------------------------------------------------------------------- start screen
+function startScreen() {
+  $('start').classList.add('on');
+  const cvs = $('startCv'), ctx = cvs.getContext('2d');
+  const picks = ['tokey', 'noobfish', 'kitey', 'packrat', 'munch', 'pressy', 'fridgel'];
+  let i = 0;
+  const draw = () => {
+    ctx.clearRect(0, 0, 720, 380);
+    for (let q = picks.length - 1; q >= 0; q--) { const id = picks[q], o = [3, 2, 4, 1, 5, 0, 6][q], x = 360 + (o - 3) * 112, y = 200 + Math.abs(o - 3) * 14, s = o === 3 ? 300 : 230 - Math.abs(o - 3) * 18; const im = new Image(); im.src = iconOf(id); ctx.drawImage(im, x - s / 2, y - s / 2 + Math.sin(i / 10 + o) * 6, s, s); }
+  };
+  const loop = () => { if (!$('start').classList.contains('on')) return; i++; draw(); requestAnimationFrame(loop); };
+  loop();
+  $('goGps').onclick = () => { $('start').classList.remove('on'); startGps(); };
+  $('goDemo').onclick = () => { $('start').classList.remove('on'); startDemo(); };
+}
+
+// ---------------------------------------------------------------------------------- go
+initMap(); hud(); pruneDone();
+if (qs.has('demo')) { startDemo(); } else startScreen();
+requestAnimationFrame(tick);
+window.KAIMON_DEBUG = { S, spawns, machines, me, startCatch, refreshWorld, KAIMON, iconOf, caught, get catching() { return catching; } };
+
+</script>
+</body>
+</html>
