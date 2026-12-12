@@ -279,6 +279,7 @@ details p,details li{color:#cfd3f5}
       <button class="tab" id="tabP" aria-pressed="false">Platformer <small id="nP"></small></button>
       <button class="tab" id="tabL" aria-pressed="false">Insane to Auto <small id="nL">…</small></button>
       <button class="tab" id="tabU" aria-pressed="false">Unrated <small id="nU">…</small></button>
+      <button class="tab" id="tabA" aria-pressed="false">Everything <small id="nA">…</small></button>
     </div>
     <div class="r1">
       <input id="q" type="search" placeholder="Search a level, a creator or an ID…" autocomplete="off" spellcheck="false" aria-label="Search demons">
@@ -341,6 +342,7 @@ details p,details li{color:#cfd3f5}
       <li><b>Pointercrate</b> positions are shown as a badge next to AREDL's.</li>
       <li><b>Pemonlist</b> and <b>AREPL</b> order the Platformer tab, because platformer demons are timed rather than ranked by tier.</li>
     </ul>
+    <p>The <b>Everything</b> tab joins all the lists into one numbered run: classic demons, then platformer demons, then the rest.</p>
     <p><b>Below the demons</b> come the other levels, from <b>GD History</b>, which keeps a copy of every level. Nobody ranks these by difficulty, so they go by stars (9 down to 1) and then by downloads. <b>Unrated</b> levels come last: there are over 43 million of them, so the list keeps the ones with 100,000 downloads or more and leaves out rude names.</p>
     <p>A demon with a dashed tier has not been voted on yet. It sits at the middle tier of its in-game difficulty until players rate it. Demons with the same score are ordered by enjoyment.</p>
     <p>The ladder's data is a saved copy (the date is on its card above). The saved copies refresh by themselves: the demon lists every day, the other levels every Monday. The other lists are pulled live in your browser when their sites allow it, at most once every six hours, or when you press Pull live.</p>
@@ -429,12 +431,15 @@ function renderMe(){
 
 /* ---------- filters ---------- */
 var st={tab:"classic",q:"",diffs:new Set(),on:"",show:"",sort:"rank"}, VIEW=[];
-function base(){return st.tab==="plat"?PLAT:st.tab==="lv"?LV:st.tab==="un"?UN:CLASSIC;}
-var TABNAME={classic:"classic demons",plat:"platformer demons",lv:"levels from Insane down to Auto",un:"unrated levels with 100,000 downloads or more"};
+function base(){return st.tab==="plat"?PLAT:st.tab==="lv"?LV:st.tab==="un"?UN:st.tab==="all"?EVERY:CLASSIC;}
+function rk(o){return st.tab==="all"?o.arank:o.rank;}            // the Everything tab numbers all the lists as one
+function grp(o){if(o.lv)return o.k;var d=o.diff;if(d==null)d=3;if(d===0){var t=o.tier||12;d=t<=5?1:t<=10?2:t<=15?3:t<=20?4:5;}return 6+d;}
+var EVERY=[];
+var TABNAME={all:"levels: classic demons, platformer demons, Insane down to Auto, then unrated",classic:"classic demons",plat:"platformer demons",lv:"levels from Insane down to Auto",un:"unrated levels with 100,000 downloads or more"};
 function refilter(keep){
   var words=norm(st.q).split(/\s+/).filter(Boolean);
   VIEW=base().filter(function(o){
-    if(st.diffs.size&&!st.diffs.has(o.lv?o.k:o.diff))return false;
+    if(st.diffs.size&&!st.diffs.has(st.tab==="all"?grp(o):o.lv?o.k:o.diff))return false;
     if(st.on&&!o[st.on])return false;
     if(st.show==="done"&&!DONE.has(o.id))return false;
     if(st.show==="todo"&&DONE.has(o.id))return false;
@@ -443,18 +448,22 @@ function refilter(keep){
   });
   var s=st.sort;
   if(s==="easy")VIEW.reverse();
-  else if(s==="fun")VIEW.sort(function(a,b){return (b.enj==null?-1:b.enj)-(a.enj==null?-1:a.enj)||a.rank-b.rank;});
-  else if(s==="dl")VIEW.sort(function(a,b){return (b.dl||0)-(a.dl||0)||a.rank-b.rank;});
+  else if(s==="fun")VIEW.sort(function(a,b){return (b.enj==null?-1:b.enj)-(a.enj==null?-1:a.enj)||rk(a)-rk(b);});
+  else if(s==="dl")VIEW.sort(function(a,b){return (b.dl||0)-(a.dl||0)||rk(a)-rk(b);});
   else if(s==="new")VIEW.sort(function(a,b){return b.id-a.id;});
   else if(s==="old")VIEW.sort(function(a,b){return a.id-b.id;});
-  else if(s==="az")VIEW.sort(function(a,b){return norm(a.name)<norm(b.name)?-1:norm(a.name)>norm(b.name)?1:a.rank-b.rank;});
+  else if(s==="az")VIEW.sort(function(a,b){return norm(a.name)<norm(b.name)?-1:norm(a.name)>norm(b.name)?1:rk(a)-rk(b);});
   $("count").textContent=VIEW.length===base().length?"Showing all "+fmt(VIEW.length)+" "+TABNAME[st.tab]:"Showing "+fmt(VIEW.length)+" of "+fmt(base().length);
-  list.classList.toggle("wide",st.tab==="lv"||st.tab==="un");
+  list.classList.toggle("wide",st.tab==="lv"||st.tab==="un"||st.tab==="all");
   layout();if(!keep)scrollToRow(0,true);paint(true);
 }
 function renderChips(){
   var b=base();
   if(st.tab==="un"){$("chips").innerHTML="";return;}
+  if(st.tab==="all"){var cnt=CN.map(function(){return 0;});b.forEach(function(o){cnt[grp(o)]++;});
+    $("chips").innerHTML=[11,10,9,8,7,6,5,4,3,2,1,0].map(function(k){
+      return cnt[k]?'<button class="chip" data-d="'+k+'" style="--c:'+CC[k]+'" aria-pressed="'+st.diffs.has(k)+'">'+CN[k]+" <small>"+fmt(cnt[k])+"</small></button>":"";
+    }).join("");return;}
   if(st.tab==="lv"){$("chips").innerHTML=[6,5,4,3,2,1].map(function(k){
     var n=b.filter(function(o){return o.k===k;}).length; if(!n)return "";
     return '<button class="chip" data-d="'+k+'" style="--c:'+CC[k]+'" aria-pressed="'+st.diffs.has(k)+'">'+CN[k]+" <small>"+fmt(n)+"</small></button>";
@@ -475,7 +484,7 @@ function rowHTML(o){
     if(o.len===5)t+='<span class="bd pm">Platformer</span>';
     if(o.feat)t+='<span class="bd f'+o.feat+'">'+RATE[o.feat]+"</span>";
     t+='<span class="bd">⬇ '+dls(o.dl)+"</span>"+(o.stars?'<span class="tier" style="--tc:'+CC[o.k]+';color:#0b0d24;text-shadow:none">★'+o.stars+"</span>":'<span class="tier est" title="Unrated">NA</span>');
-    return '<div class="rk">#'+fmt(o.rank)+'</div><div class="nm"><b>'+esc(o.name)+"</b><span><em>"+CN[o.k]+"</em>"+(o.by?" · by "+esc(o.by):"")+" · ID "+o.id+'</span></div><div class="tg">'+t+'</div><button class="ck" aria-label="Beaten '+esc(o.name)+'" aria-pressed="'+DONE.has(o.id)+'">✓</button>';
+    return '<div class="rk">#'+fmt(rk(o))+'</div><div class="nm"><b>'+esc(o.name)+"</b><span><em>"+CN[o.k]+"</em>"+(o.by?" · by "+esc(o.by):"")+" · ID "+o.id+'</span></div><div class="tg">'+t+'</div><button class="ck" aria-label="Beaten '+esc(o.name)+'" aria-pressed="'+DONE.has(o.id)+'">✓</button>';
   }
   var c=o.diff==null?"var(--d0)":DCOL[o.diff], tg="";
   if(o.pc)tg+='<span class="bd pc">Pointercrate #'+o.pc+"</span>";
@@ -484,7 +493,7 @@ function rowHTML(o){
   if(o.pemon)tg+='<span class="bd pm">Pemonlist #'+o.pemon+"</span>";
   if(o.arepl)tg+='<span class="bd ar">AREPL #'+o.arepl+"</span>";
   tg+=o.tier!=null?'<span class="tier" style="--tc:'+tierCol(o.tier)+'" title="Player-voted tier">'+o.tier.toFixed(o.tier<10?1:1)+"</span>":o.plat?"":'<span class="tier est" title="Not voted on yet">?</span>';
-  return '<div class="rk">#'+fmt(o.rank)+'</div><div class="nm"><b>'+esc(o.name)+"</b><span><em>"+(o.diff==null?"Demon":DIFF[o.diff])+"</em>"+(o.by?" · by "+esc(o.by):"")+" · ID "+o.id+'</span></div><div class="tg">'+tg+'</div><button class="ck" aria-label="Beaten '+esc(o.name)+'" aria-pressed="'+DONE.has(o.id)+'">✓</button>';
+  return '<div class="rk">#'+fmt(rk(o))+'</div><div class="nm"><b>'+esc(o.name)+"</b><span><em>"+(o.diff==null?"Demon":DIFF[o.diff]+(st.tab==="all"&&o.diff?" Demon":""))+(st.tab==="all"&&o.plat?" · Platformer":"")+"</em>"+(o.by?" · by "+esc(o.by):"")+" · ID "+o.id+'</span></div><div class="tg">'+tg+'</div><button class="ck" aria-label="Beaten '+esc(o.name)+'" aria-pressed="'+DONE.has(o.id)+'">✓</button>';
 }
 function paint(force){
   if(mode!=="list")return;
@@ -527,7 +536,7 @@ function openSheet(id){
     if(o.feat)line("Rate",RATE[o.feat]);
     sheet.style.setProperty("--c",c);
     sheet.innerHTML='<button class="btn" id="x" aria-label="Close">✕</button><h3 id="sName">'+esc(o.name)+'</h3><div class="by"><b style="color:'+c+'">'+CN[o.k]+"</b>"+(o.len===5?" · Platformer":"")+(o.by?" · by "+esc(o.by):"")+'</div>'+
-      '<div class="big"><div class="stat"><b>#'+fmt(o.rank)+"</b><i>of "+fmt(CLASSIC.length+LV.length+UN.length)+' levels in the list</i></div><div class="stat"><b>'+(o.stars?"★"+o.stars:"NA")+"</b><i>"+(o.stars?"stars":"not rated")+'</i></div><div class="stat"><b>'+dls(o.dl)+"</b><i>downloads</i></div></div>"+
+      '<div class="big"><div class="stat"><b>#'+fmt(o.rank)+"</b><i>of "+fmt(EVERY.length)+' levels in the list</i></div><div class="stat"><b>'+(o.stars?"★"+o.stars:"NA")+"</b><i>"+(o.stars?"stars":"not rated")+'</i></div><div class="stat"><b>'+dls(o.dl)+"</b><i>downloads</i></div></div>"+
       "<table>"+tr+"<tr><td>Level ID</td><td>"+o.id+"</td></tr></table>"+
       '<div class="acts"><button class="btn go" id="sDone">'+(DONE.has(o.id)?"✓ Beaten (undo)":"I've beaten this")+'</button><button class="btn" id="sCopy">Copy ID</button><button class="btn" id="sCard">🎴 Its card</button><a class="btn" href="https://gdbrowser.com/'+o.id+'" target="_blank" rel="noopener">Level info</a></div>';
     sheetWire(o);return;
@@ -568,20 +577,20 @@ $("sort").addEventListener("change",function(){st.sort=this.value;refilter();});
 $("on").addEventListener("change",function(){st.on=this.value;refilter();});
 $("show").addEventListener("change",function(){st.show=this.value;refilter();});
 $("chips").addEventListener("click",function(e){var b=e.target.closest(".chip");if(!b)return;var d=+b.dataset.d;if(st.diffs.has(d))st.diffs.delete(d);else st.diffs.add(d);renderChips();refilter();});
-var TABS={classic:"tabC",plat:"tabP",lv:"tabL",un:"tabU"};
+var TABS={classic:"tabC",plat:"tabP",lv:"tabL",un:"tabU",all:"tabA"};
 function setTab(t){
   st.tab=t;st.diffs.clear();
   Object.keys(TABS).forEach(function(k){$(TABS[k]).setAttribute("aria-pressed",k===t);});
   var lvl=t==="lv"||t==="un", so=$("sort").options, i;
   $("on").hidden=t!=="classic";if(t!=="classic"){st.on="";$("on").value="";}
-  for(i=0;i<so.length;i++){var off=so[i].value==="fun"?lvl:so[i].value==="dl"?!lvl:false;so[i].hidden=so[i].disabled=off;if(off&&st.sort===so[i].value){st.sort="rank";$("sort").value="rank";}}
-  $("q").placeholder=lvl?"Search a level, a creator or an ID…":"Search a demon, a creator or an ID…";
+  for(i=0;i<so.length;i++){var off=so[i].value==="fun"?lvl||t==="all":so[i].value==="dl"?!lvl:false;so[i].hidden=so[i].disabled=off;if(off&&st.sort===so[i].value){st.sort="rank";$("sort").value="rank";}}
+  $("q").placeholder=lvl||t==="all"?"Search a level, a creator or an ID…":"Search a demon, a creator or an ID…";
   renderChips();refilter();
 }
 Object.keys(TABS).forEach(function(k){$(TABS[k]).addEventListener("click",function(){setTab(k);});});
 $("jump").addEventListener("keydown",function(e){if(e.key!=="Enter")return;var n=parseInt(this.value,10);if(!n)return;
-  var i=VIEW.findIndex(function(o){return o.rank===n;});
-  if(i<0){$("q").value="";$("sort").value="rank";$("on").value="";$("show").value="";st.q="";st.sort="rank";st.on="";st.show="";st.diffs.clear();renderChips();refilter(true);i=VIEW.findIndex(function(o){return o.rank===n;});}
+  var i=VIEW.findIndex(function(o){return rk(o)===n;});
+  if(i<0){$("q").value="";$("sort").value="rank";$("on").value="";$("show").value="";st.q="";st.sort="rank";st.on="";st.show="";st.diffs.clear();renderChips();refilter(true);i=VIEW.findIndex(function(o){return rk(o)===n;});}
   if(i<0){toast("There is no #"+fmt(n)+" here");return;}
   scrollToRow(i);paint(false);var el=rows.get(i);if(el)el.animate([{outline:"4px solid var(--gold)"},{outline:"4px solid transparent"}],{duration:1600});});
 $("rand").addEventListener("click",function(){if(!VIEW.length)return;var i=Math.floor(Math.random()*VIEW.length);scrollToRow(i);paint(false);openSheet(VIEW[i].id);});
@@ -908,12 +917,15 @@ $("bGrid").addEventListener("click",function(e){var el=e.target.closest(".bcell"
 function start(S){
   CUR=S;merge(S);
   if(lvState===2){
-    var n=CLASSIC.length;LVBY=new Map();
+    var n=CLASSIC.length+PLAT.length;LVBY=new Map();
     LV=LV.filter(function(o){return !BYID.has(o.id);});UN=UN.filter(function(o){return !BYID.has(o.id);});
     LV.forEach(function(o,i){o.rank=n+i+1;LVBY.set(o.id,o);});
     UN.forEach(function(o,i){o.rank=n+LV.length+i+1;LVBY.set(o.id,o);});
     $("nL").textContent=fmt(LV.length);$("nU").textContent=fmt(UN.length);$("nLv").textContent="all "+fmt(LV.length)+" levels";$("nUn").textContent=fmt(UN.length)+" most-downloaded";
   }
+  CLASSIC.forEach(function(o){o.arank=o.rank;});PLAT.forEach(function(o){o.arank=CLASSIC.length+o.rank;});
+  LV.forEach(function(o){o.arank=o.rank;});UN.forEach(function(o){o.arank=o.rank;});
+  EVERY=CLASSIC.concat(PLAT,LV,UN);$("nA").textContent=lvState===2?fmt(EVERY.length):"…";
   $("nAll").textContent=fmt(ALL.length);$("nC").textContent=fmt(CLASSIC.length);$("nP").textContent=fmt(PLAT.length);
   buildPools();
   renderSrc(S);renderMe();renderChips();refilter(true);renderWallet();
@@ -933,7 +945,7 @@ else if(location.hash==="#binder")setMode("binder");
 addEventListener("hashchange",function(){var h=location.hash,mm=/#id=(\d+)/.exec(h);if(h==="#packs"||h==="#binder"){if(mode!==h.slice(1))setMode(h.slice(1));}else if(mm&&find(+mm[1])&&sheet.hidden)goTo(find(+mm[1]));});
 if(SNAP.gddl.length)setTimeout(function(){pullLive(false);},600);
 setTimeout(loadLevels,150);
-window.GDD={all:function(){return ALL;},classic:function(){return CLASSIC;},plat:function(){return PLAT;},view:function(){return VIEW;},lv:function(){return LV;},un:function(){return UN;},
+window.GDD={all:function(){return ALL;},classic:function(){return CLASSIC;},plat:function(){return PLAT;},view:function(){return VIEW;},lv:function(){return LV;},un:function(){return UN;},every:function(){return EVERY;},
   cards:{state:function(){return CS;},pools:function(){return POOL;},roll:rollCard,packs:PACKS,open:openPack,cls:clsOf,html:cardHTML,zoom:zoom,mode:setMode}};   // for checking in the console
 })();
 </script>
