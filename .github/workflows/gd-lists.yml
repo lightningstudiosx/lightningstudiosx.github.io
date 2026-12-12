@@ -1,0 +1,55 @@
+# Every GD Demon Ranked (gddemons.html): keeps the saved level lists fresh without anyone touching them.
+# Every day it re-pulls the demon lists; on Mondays it also re-pulls the Insane-to-Auto and unrated levels.
+# A list whose site is down keeps the copy already saved (see gddemons-tools/README.md).
+name: Update GD level lists
+on:
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+    inputs:
+      levels:
+        description: 'Also re-pull the Insane-to-Auto and unrated levels (slow; normally Mondays only)'
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/gd-lists.yml'
+      - 'gddemons-tools/*.py'
+permissions:
+  contents: write
+concurrency:
+  group: gd-lists
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pull the demon lists
+        run: python gddemons-tools/pull.py --out . || echo "::warning::The demon lists could not be pulled; keeping the saved copy"
+      - name: Pull the other levels (Mondays, or when asked)
+        env:
+          ASKED: ${{ github.event_name == 'workflow_dispatch' && inputs.levels && '1' || '' }}
+        run: |
+          if [ "$(date -u +%u)" = "1" ] || [ -n "$ASKED" ]; then
+            python gddemons-tools/pull_levels.py --fresh --out . || echo "::warning::The other levels could not be pulled; keeping the saved copy"
+          else
+            echo "Not Monday: leaving gdlevels-data.js as it is"
+          fi
+      - name: Save what changed
+        run: |
+          git config user.name "kai.fun list bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gddemons-data.js gdlevels-data.js
+          if git diff --cached --quiet; then
+            echo "Nothing changed"
+          else
+            git commit -m "Refresh the GD level lists"
+            git pull --rebase
+            git push
+          fi
