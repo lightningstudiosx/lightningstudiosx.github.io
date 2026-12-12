@@ -253,6 +253,79 @@ if(localStorage.getItem("kaifun_bigsmall")==="1")r.classList.add("big-small");}c
       <div class="wordmark"><span>KAI</span><svg class="face" viewBox="-6 -20 112 122" aria-hidden="true"></svg><span>FUN</span></div>
       <p class="subtitle">games and stuff by the best person ever Kai</p>
       <p class="game-count" id="gameCount" aria-live="polite"></p>
+      <button type="button" id="kfSearchBtn" aria-expanded="false" aria-controls="kfSearchBox">🔍 Search</button>
+      <div id="kfSearchBox" role="search" hidden>
+        <div class="kfs-row">
+          <input id="kfSearchIn" type="search" placeholder="Search the games…" autocomplete="off" spellcheck="false" aria-label="Search the games" enterkeyhint="go">
+          <button type="button" id="kfSearchX" aria-label="Close search">✕</button>
+        </div>
+        <p id="kfSearchMsg" aria-live="polite"></p>
+      </div>
+      <style>
+        #kfSearchBtn{display:inline-block;margin:12px 0 0 8px;font:900 15px "Comic Sans MS","Trebuchet MS",sans-serif;color:var(--ink);cursor:pointer;border:2px solid var(--ink);border-radius:999px;padding:3px 14px;background:#fff7c2;box-shadow:3px 3px 0 var(--ink);transform:rotate(-1deg);transition:transform .08s,box-shadow .08s}
+        #kfSearchBtn:hover,#kfSearchBtn:focus-visible{transform:translate(-1px,-1px) rotate(-1deg);box-shadow:4px 4px 0 var(--ink)}
+        #kfSearchBtn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+        #kfSearchBtn[aria-expanded="true"]{background:var(--sun,#ffd23d)}
+        #kfSearchBox{margin:14px auto 0;width:min(460px,100%)}
+        #kfSearchBox .kfs-row{display:flex;gap:8px;align-items:stretch}
+        #kfSearchIn{flex:1;min-width:0;font:700 18px "Trebuchet MS",system-ui,sans-serif;color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:12px;padding:9px 14px;box-shadow:3px 3px 0 var(--ink);outline:none;-webkit-appearance:none;appearance:none}
+        #kfSearchIn:focus-visible{outline:3px dashed var(--ink);outline-offset:3px}
+        #kfSearchIn::-webkit-search-cancel-button{display:none}
+        #kfSearchX{flex:none;width:44px;font:900 18px "Trebuchet MS",sans-serif;color:var(--ink);cursor:pointer;background:#fff;border:2px solid var(--ink);border-radius:12px;box-shadow:3px 3px 0 var(--ink)}
+        #kfSearchX:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+        #kfSearchMsg{min-height:18px;margin-top:8px;font:800 13px "Trebuchet MS",system-ui,sans-serif;color:var(--muted)}
+        .game-tile.kf-nomatch{display:none !important}
+        html.kf-searching #scrambleBtn{display:none}
+        html.theme-cardboard #kfSearchBtn,html.theme-cardboard #kfSearchIn,html.theme-cardboard #kfSearchX{background:#d8b58a;border-color:#2b1d10;color:#2b1d10;box-shadow:2px 3px 0 rgba(50,30,10,.4)}
+        html.theme-chalkboard #kfSearchBtn,html.theme-chalkboard #kfSearchIn,html.theme-chalkboard #kfSearchX{background:transparent;border:2px dashed rgba(242,239,230,.8);color:#f2efe6;box-shadow:none}
+        html.theme-chalkboard #kfSearchMsg{color:#f2efe6}
+      </style>
+      <script>
+      /* Search: the button opens a box; typing hides every tile that does not match. "/" opens it, Esc closes it, Enter opens the first match. */
+      (function(){
+        var btn=document.getElementById("kfSearchBtn"), box=document.getElementById("kfSearchBox"),
+            inp=document.getElementById("kfSearchIn"), msg=document.getElementById("kfSearchMsg"),
+            root=document.documentElement, cache=new WeakMap();
+        function norm(t){ return (t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g," ").trim(); }
+        function tiles(){ return [].slice.call(document.querySelectorAll("main.games > .game-tile")); }
+        function hay(t){
+          var h=cache.get(t); if(h!==undefined) return h;
+          var bits=[t.getAttribute("aria-label")||"", t.textContent||"", (t.getAttribute("href")||"").replace(/^https?:\/\//,"").replace(/\.html.*$/,"")];
+          [].forEach.call(t.querySelectorAll("img[alt]"),function(i){ bits.push(i.alt); });
+          h=" "+norm(bits.join(" "))+" "; h+=h.replace(/ /g,"")+" ";      // also matches "noodlebridge" typed as one word
+          cache.set(t,h); return h;
+        }
+        function apply(){
+          var words=norm(inp.value).split(" ").filter(Boolean), list=tiles(), n=0;
+          root.classList.toggle("kf-searching",words.length>0);
+          list.forEach(function(t){
+            var ok=words.every(function(w){ return hay(t).indexOf(w)>=0; });
+            t.classList.toggle("kf-nomatch",!ok);
+            if(ok && t.offsetParent!==null) n++;
+          });
+          msg.textContent=!words.length?"Type a game's name, or what it is about.":n===0?"Nothing matches “"+inp.value.trim()+"”. Try a shorter word.":n===1?"1 match. Press Enter to play it.":n+" matches";
+        }
+        function open(){ box.hidden=false; btn.setAttribute("aria-expanded","true"); apply(); inp.focus(); }
+        function close(){ inp.value=""; apply(); msg.textContent=""; box.hidden=true; btn.setAttribute("aria-expanded","false"); }
+        btn.addEventListener("click",function(){ if(box.hidden) open(); else { close(); btn.focus(); } });
+        document.getElementById("kfSearchX").addEventListener("click",function(){ close(); btn.focus(); });
+        inp.addEventListener("input",apply);
+        inp.addEventListener("keydown",function(e){
+          if(e.key==="Escape"){ e.preventDefault(); close(); btn.focus(); }
+          else if(e.key==="Enter"){
+            var first=tiles().filter(function(t){ return !t.classList.contains("kf-nomatch") && t.offsetParent!==null; })[0];
+            if(first && norm(inp.value)){ e.preventDefault(); location.href=first.href; }
+          }
+        });
+        addEventListener("keydown",function(e){
+          if(e.key!=="/"||e.ctrlKey||e.metaKey||e.altKey) return;
+          var a=document.activeElement, tag=a&&a.tagName;
+          if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT"||(a&&a.isContentEditable)) return;
+          e.preventDefault(); open(); btn.scrollIntoView({block:"center"});
+        });
+        addEventListener("pageshow",function(e){ if(e.persisted&&!box.hidden) apply(); });   // coming back with the Back button
+      })();
+      </script>
       <style>
         .game-count{display:inline-block;margin-top:12px;font:900 15px "Comic Sans MS","Trebuchet MS",sans-serif;border:2px solid var(--ink);border-radius:999px;padding:3px 14px;background:#fff;box-shadow:3px 3px 0 var(--ink);transform:rotate(1deg)}
         .game-count b{font-variant-numeric:tabular-nums}
@@ -1393,6 +1466,7 @@ const QT=["Every {n} was once a {a} {n2} that refused to give up.", "Be the {a} 
   }
   function render(n){ el.innerHTML="🎮 <b>"+n+"</b> games"; }
   function update(){
+    if(shown>=0 && document.documentElement.classList.contains("kf-searching")) return;   // the Search box hides tiles; the count stays the real total
     var n=count(); if(n===shown) return;
     var from=shown<0?0:shown; shown=n; cancelAnimationFrame(anim);
     var t0=performance.now(), dur=from===0?900:300;
