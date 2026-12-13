@@ -25,6 +25,8 @@ button{font-family:inherit;cursor:pointer}
 .door .lid{position:absolute;inset:0;border-radius:10px;transform-origin:left center;transition:transform .7s cubic-bezier(.3,.9,.4,1);display:flex;align-items:center;justify-content:center;font-size:clamp(26px,4.4vw,46px);font-weight:bold;color:#fff7e0;text-shadow:0 2px 0 rgba(0,0,0,.4);border:3px solid rgba(255,255,255,.35);backface-visibility:hidden}
 .door.open .lid{transform:rotateY(-105deg)}
 .door.locked{cursor:not-allowed}
+.door.locked .lid{filter:saturate(.35) brightness(.62)}
+.door.today:not(.done) .lid{box-shadow:0 0 0 3px #ffd27a,0 0 22px 6px rgba(255,210,122,.55)}
 .door.locked .lid::after{content:"🔒";position:absolute;bottom:6px;right:8px;font-size:16px}
 .door.done .in{background:#203a33}
 .door.locked .in{visibility:hidden}
@@ -138,6 +140,7 @@ const KN = [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -
 function aInit(V) {
   const b = []; V.fen.split('/').forEach(r => { for (const ch of r) { if (/\d/.test(ch)) for (let k = 0; k < +ch; k++) b.push(''); else b.push(ch); } });
   const st = { b, turn: 'w', cas: V.castle ? 'KQkq' : '', ep: -1, half: 0, checks: { w: 0, b: 0 }, hand: { w: {}, b: {} }, win: null, sub: 0 };
+  if (V.drops) st.pr = new Set();
   if (V.mines) { st.mines = new Set(shuffle([...Array(V.w * 4).keys()].map(k => k + V.w * 2)).slice(0, V.mines)); st.seen = new Set(); st.booms = new Set(); }
   return st;
 }
@@ -163,7 +166,7 @@ function aGen(V, st, color) {
       const P = to => { if ((to / W | 0) === last && !V.pawnRace) add(to, { promo: 'Q' }); else add(to); };
       const f = sq(x, y + d);
       if (f >= 0 && !b[f]) { P(f); if (V.double !== false && (y === start || (V.horde && color === 'w' && y === H - 1))) { const f2 = sq(x, y + 2 * d); if (f2 >= 0 && !b[f2]) add(f2, { dbl: true }); } }
-      for (const dx of [-1, 1]) { const c = sq(x + dx, y + d); if (c < 0) continue; if (enemy(b[c])) P(c); else if (V.ep && c === st.ep) add(c, { epcap: true }); }
+      for (const dx of [-1, 1]) { const c = sq(x + dx, y + d); if (c < 0) continue; if (enemy(b[c])) P(c); else if (V.ep && c === st.ep) add(c, { epcap: true, cap: color === 'w' ? 'p' : 'P' }); }
       continue;
     }
     if (t === 'N' || t === 'K') {
@@ -187,7 +190,7 @@ function aGen(V, st, color) {
 }
 function aMake(V, st, m, real) {
   const b = st.b.slice(), mover = st.turn, opp = other(mover), W = V.w;
-  const n = { b, turn: mover, cas: st.cas, ep: -1, half: st.half + 1, checks: st.checks, hand: st.hand, win: null, sub: 0, mines: st.mines, seen: st.seen, booms: st.booms };
+  const n = { b, turn: mover, cas: st.cas, ep: -1, half: st.half + 1, checks: st.checks, hand: st.hand, win: null, sub: 0, mines: st.mines, seen: st.seen, booms: st.booms, pr: st.pr, raceW: st.raceW };
   let land = m.to;
   if (m.drop) { n.hand = { w: { ...st.hand.w }, b: { ...st.hand.b } }; b[m.to] = mover === 'w' ? m.drop : m.drop.toLowerCase(); n.hand[mover][m.drop]--; }
   else {
@@ -195,7 +198,9 @@ function aMake(V, st, m, real) {
     if (m.promo) p = mover === 'w' ? m.promo : m.promo.toLowerCase();
     if (m.epcap) b[m.to + (mover === 'w' ? W : -W)] = '';
     if (cap || m.epcap || p.toUpperCase() === 'P') n.half = 0;
-    if (cap && V.drops) { n.hand = { w: { ...st.hand.w }, b: { ...st.hand.b } }; const t = cap.toUpperCase(); if (t !== 'K') n.hand[mover][t] = (n.hand[mover][t] || 0) + 1; }
+    let capPromo = false;
+    if (V.drops) { const pr = new Set(st.pr); capPromo = pr.has(m.to); pr.delete(m.to); if (pr.has(m.from)) { pr.delete(m.from); pr.add(m.to); } if (m.promo) pr.add(m.to); n.pr = pr; }
+    if (cap && V.drops) { n.hand = { w: { ...st.hand.w }, b: { ...st.hand.b } }; const t = capPromo ? 'P' : cap.toUpperCase(); if (t !== 'K') n.hand[mover][t] = (n.hand[mover][t] || 0) + 1; }
     if (cap && V.andernach && p.toUpperCase() !== 'K') p = isW(p) ? p.toLowerCase() : p.toUpperCase();
     if (cap && V.rifle) { b[m.to] = ''; b[m.from] = st.b[m.from]; land = m.from; } else b[m.to] = p;
     if (m.castle) { if (m.to === 62) { b[61] = b[63]; b[63] = ''; } if (m.to === 58) { b[59] = b[56]; b[56] = ''; } if (m.to === 6) { b[5] = b[7]; b[7] = ''; } if (m.to === 2) { b[3] = b[0]; b[0] = ''; } }
@@ -213,7 +218,12 @@ function aMake(V, st, m, real) {
   if (V.horde && !b.some(q => q && q !== '*' && isW(q))) n.win = 'b';
   if (!n.win && V.hill) { const k = b.indexOf(mover === 'w' ? 'K' : 'k'); if ([27, 28, 35, 36].includes(k)) n.win = mover; }
   if (!n.win && V.three) { const k = b.indexOf(opp === 'w' ? 'K' : 'k'); if (k >= 0 && attackedStd(b, k, mover)) { n.checks = { ...st.checks }; n.checks[mover]++; if (n.checks[mover] >= 3) n.win = mover; } }
-  if (!n.win && V.racing) { const k = b.indexOf(mover === 'w' ? 'K' : 'k'); if (k >= 0 && k < 8) n.win = mover; }
+  if (!n.win && V.racing) {
+    const k = b.indexOf(mover === 'w' ? 'K' : 'k'), reached = k >= 0 && k < W;
+    if (st.raceW) n.win = mover === 'b' && reached ? 'draw' : 'w';
+    else if (reached && mover === 'b') n.win = 'b';
+    else if (reached) { n.raceW = true; if (!aMoves(V, n).some(x => n.b[x.from] === 'k' && x.to < W)) { n.raceW = false; n.win = 'w'; } }
+  }
   if (!n.win && V.pawnRace) { if (!m.drop && b[m.to] && b[m.to].toUpperCase() === 'P' && ((m.to / W | 0) === (mover === 'w' ? 0 : V.h - 1))) n.win = mover; else if (!b.some(q => q && colr(q) === opp)) n.win = mover; }
   if (!n.win && V.anti) { if (!b.some(q => q && q !== '*' && colr(q) === opp)) n.win = opp; else if (!b.some(q => q && q !== '*' && colr(q) === mover)) n.win = mover; }
   if (!n.win && n.half >= 100) n.win = 'draw';
@@ -223,6 +233,7 @@ function aMoves(V, st) {
   let ms = aGen(V, st);
   if (st.roll) ms = ms.filter(m => !m.drop && st.b[m.from].toUpperCase() === st.roll);
   if (V.anti) { const c = ms.filter(m => m.cap); if (c.length) ms = c; }
+  if (V.atomic) { const myK = st.turn === 'w' ? 'K' : 'k'; ms = ms.filter(m => !m.cap || aMake(V, st, m, false).b.includes(myK)); }
   if (V.legal || V.racing) ms = ms.filter(m => { const s2 = aMake(V, st, m, false); const k = s2.b.indexOf(st.turn === 'w' ? 'K' : 'k'); if (k >= 0 && attackedStd(s2.b, k, other(st.turn))) return false; if (V.racing) { const k2 = s2.b.indexOf(st.turn === 'w' ? 'k' : 'K'); if (k2 >= 0 && attackedStd(s2.b, k2, st.turn)) return false; } return true; });
   return ms;
 }
@@ -230,7 +241,7 @@ function aMoves(V, st) {
 function aNoMoves(V, st) {
   if (V.legal) { const k = st.b.indexOf(st.turn === 'w' ? 'K' : 'k'); return k >= 0 && attackedStd(st.b, k, other(st.turn)) ? other(st.turn) : 'draw'; }
   if (V.anti) return st.turn;
-  if (V.racing) return 'draw';
+  if (V.racing || V.horde) return 'draw';
   return other(st.turn);
 }
 function aEval(V, st) {
@@ -269,7 +280,8 @@ function aSearch(V, st, d, a, bt, ply, qd) {
 function aThink(V, st, ms, noise = 12) {
   DEADLINE = performance.now() + ms; NODES = 0; let root = aMoves(V, st).sort(mvv); if (!root.length) return null; let best = root[0];
   for (let d = 1; d <= 6; d++) {
-    try { let a = -1e9, bm = null; for (const m of root) { const c = aMake(V, st, m, false); let v = c.turn === st.turn ? aSearch(V, c, d - 1, a, 1e9, 1, 3) : -aSearch(V, c, d - 1, -1e9, -a, 1, 3); v += Math.random() * noise; if (v > a) { a = v; bm = m; } }
+    try { // noise only breaks ties between near-equal moves: search with a window wide enough that every candidate gets an exact score
+      let a = -1e9, araw = -1e9, bm = null; for (const m of root) { const c = aMake(V, st, m, false), lo = araw - noise; let v = c.turn === st.turn ? aSearch(V, c, d - 1, lo, 1e9, 1, 3) : -aSearch(V, c, d - 1, -1e9, -lo, 1, 3); const raw = v; if (Math.abs(v) < 5e5) v += Math.random() * noise; if (v > a) { a = v; araw = raw; bm = m; } }
       best = bm; root = [bm, ...root.filter(m => m !== bm)]; if (a > 9e5) break; } catch (e) { if (e !== TIMEOUT) throw e; break; }
   }
   return best;
@@ -316,8 +328,9 @@ function makeGeo(kind) {
     G.promo = (c, col) => G.at([c[0] + G.fwd[col][0], c[1] + G.fwd[col][1]]) < 0;
     const W0 = [[[0, 5], 'B'], [[0, 4], 'B'], [[0, 3], 'B'], [[-1, 5], 'Q'], [[1, 4], 'K'], [[-2, 5], 'N'], [[2, 3], 'N'], [[-3, 5], 'R'], [[3, 2], 'R']];
     const WP = [[-4, 5], [-3, 4], [-2, 3], [-1, 2], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1]];
-    W0.forEach(([c, t]) => { place(c, 'w' + t); place([-c[0], -c[1]], 'b' + t); }); WP.forEach(c => { place(c, 'wP'); place([-c[0], -c[1]], 'bP'); });
-    const wps = new Set(WP.map(c => c.join(','))), bps = new Set(WP.map(c => (-c[0]) + ',' + (-c[1])));
+    const mir = c => [c[0], -c[0] - c[1]];
+    W0.forEach(([c, t]) => { place(c, 'w' + t); place(mir(c), 'b' + t); }); WP.forEach(c => { place(c, 'wP'); place(mir(c), 'bP'); });
+    const wps = new Set(WP.map(c => c.join(','))), bps = new Set(WP.map(c => mir(c).join(',')));
     G.start = (c, col) => (col === 'w' ? wps : bps).has(c.join(','));
     const S = 25; G.S = S * 1.9; G.layout = i => { const [q, r] = G.cells[i]; const x = 1.5 * q * S + 8.5 * S, y = Math.sqrt(3) * (r + q / 2) * S + 9.5 * S; return { x: x - S, y: y - S * 0.866, w: 2 * S, h: Math.sqrt(3) * S, shade: ((q - r) % 3 + 3) % 3, hex: true }; };
     G.W = 17 * S; G.H = 19 * S; G.labels = [];
@@ -386,7 +399,7 @@ function bSearch(G, st, d, a, bt, ply) {
 const mvvB = (a, b) => (b.cap ? VAL[pcT(b.cap)] || 9999 : 0) - (a.cap ? VAL[pcT(a.cap)] || 9999 : 0);
 function bThink(G, st, ms) {
   DEADLINE = performance.now() + ms; NODES = 0; let root = bGen(G, st).sort(mvvB); if (!root.length) return null; let best = root[0];
-  for (let d = 1; d <= 5; d++) { try { let a = -1e9, bm = null; for (const m of root) { const v = -bSearch(G, bMake(G, st, m), d - 1, -1e9, -a, 1) + Math.random() * 10; if (v > a) { a = v; bm = m; } } best = bm; root = [bm, ...root.filter(m => m !== bm)]; if (a > 9e5) break; } catch (e) { if (e !== TIMEOUT) throw e; break; } }
+  for (let d = 1; d <= 5; d++) { try { let a = -1e9, araw = -1e9, bm = null; for (const m of root) { let v = -bSearch(G, bMake(G, st, m), d - 1, -1e9, -(araw - 10), 1); const raw = v; if (Math.abs(v) < 5e5) v += Math.random() * 10; if (v > a) { a = v; araw = raw; bm = m; } } best = bm; root = [bm, ...root.filter(m => m !== bm)]; if (a > 9e5) break; } catch (e) { if (e !== TIMEOUT) throw e; break; } }
   return best;
 }
 // greedy AI for four-player chess
@@ -415,7 +428,7 @@ function makeView(host, cells, W, H, labels, onClick) {
   const els = cells.map((c, i) => { const d = h('div', 'cell ' + (c.hex ? 'hex ' + ['l', 'd', 'm'][c.shade] : c.shade ? 'd' : 'l')); Object.assign(d.style, { left: c.x + 'px', top: c.y + 'px', width: c.w + 'px', height: c.h + 'px' }); d.onclick = () => onClick(i); v.append(d); return d; });
   (labels || []).forEach(l => { const s = h('div', 'blab', l.t); s.style.left = l.x + 'px'; s.style.top = l.y + 'px'; v.append(s); });
   host.append(v);
-  const fit = () => { const max = Math.min(host.parentElement.clientWidth - 10, innerWidth - 30); const k = Math.min(1, max / W); v.style.transform = `scale(${k})`; v.style.transformOrigin = 'top left'; host.style.width = W * k + 'px'; host.style.height = H * k + 'px'; };
+  const fit = () => { const max = Math.min(host.parentElement.clientWidth - 10, innerWidth - 30), top = host.getBoundingClientRect().top + scrollY, room = innerHeight - Math.min(top, innerHeight * .45) - 16; const k = Math.max(Math.min(.55, max / W), Math.min(1, max / W, room / H)); v.style.transform = `scale(${k})`; v.style.transformOrigin = 'top left'; host.style.width = W * k + 'px'; host.style.height = H * k + 'px'; };
   fit(); addEventListener('resize', fit);
   return { els, cells, kill: () => removeEventListener('resize', fit) };
 }
@@ -436,28 +449,28 @@ const sqn = (f, r) => (8 - r) * 8 + 'abcdefgh'.indexOf(f);
 function c960() { const r = Array(8).fill(''); const dark = [0, 2, 4, 6], light = [1, 3, 5, 7]; r[pick(dark)] = 'b'; r[pick(light)] = 'b'; let e = r.map((v, i) => v ? -1 : i).filter(i => i >= 0); const q = pick(e); r[q] = 'q'; e = e.filter(i => i !== q); const n1 = pick(e); r[n1] = 'n'; e = e.filter(i => i !== n1); const n2 = pick(e); r[n2] = 'n'; e = e.filter(i => i !== n2); r[e[0]] = 'r'; r[e[1]] = 'k'; r[e[2]] = 'r'; const s = r.join(''); return `${s}/pppppppp/8/8/8/8/PPPPPPPP/${s.toUpperCase()}`; }
 const DOORS = [
   null,
-  { t: 'Pawn Race', ic: '♟', pal: ['#efe4c8', '#b08a5a'], eng: 'A', V: { fen: '8/pppppppp/8/8/8/8/PPPPPPPP/8', pawnRace: true }, rules: ['Only pawns: no kings, no pieces.', 'The first pawn to reach the far side wins.', 'If you can\'t move on your turn, you lose.'] },
+  { t: 'Pawn Race', ic: '♟', pal: ['#efe4c8', '#b08a5a'], eng: 'A', V: { fen: '8/pppppppp/8/8/8/8/PPPPPPPP/8', pawnRace: true, ep: true }, rules: ['Only pawns: no kings, no pieces.', 'The first pawn to reach the far side wins.', 'If you can\'t move on your turn, you lose.', 'En passant works: a pawn that jumps two squares past an enemy pawn can be taken as if it had moved one.'] },
   { t: 'Minesweeper Chess', ic: '💣', pal: ['#d4d4d4', '#9a9a9a'], eng: 'A', V: { fen: STD, kingCapture: true, mines: 10 }, rules: ['There are 10 hidden mines in the middle four rows. Any piece that lands on one explodes, and that includes the computer\'s pieces.', 'A square a piece has landed on shows how many mines touch it, like Minesweeper.', 'Capture the enemy king to win, or watch it step on a mine.'] },
   { t: 'King of the Hill', ic: '⛰️', pal: ['#e6f0d8', '#6f9a4a'], eng: 'A', V: { fen: STD, kingCapture: true, hill: true }, rules: ['Walk your king onto one of the four ⛳ centre squares to win.', 'Capturing the enemy king also wins.'] },
   { t: 'Slippery Chess', ic: '💨', pal: ['#e8f6ff', '#7fb6d9'], eng: 'A', V: { fen: STD, kingCapture: true, ice: true }, rules: ['Rooks, bishops and queens can\'t brake. They slide until they hit something.', 'They can capture whatever they slide into.', 'Kings, knights and pawns move normally. Capture the king to win.'] },
   { t: 'Three-Check', ic: '③', pal: ['#f6e7f0', '#b0608a'], eng: 'A', V: { fen: STD, kingCapture: true, three: true }, rules: ['Give check three times to win.', 'Capturing the king also wins.'] },
   { t: 'Duck Chess', ic: '🦆', pal: ['#fdf5d0', '#5aa0a0'], eng: 'A', V: { fen: STD, kingCapture: true, blocker: true }, rules: ['After every move, the player who just moved must put the 🦆 duck on a different empty square.', 'Nothing can pass through the duck or capture it.', 'There is no check here, so guard your king. Capture the enemy king to win.'] },
-  { t: 'Racing Kings', ic: '🏁', pal: ['#f4f4f4', '#3a3a3a'], eng: 'A', V: { fen: '8/8/8/8/8/8/krbnNBRK/qrbnNBRQ', racing: true }, rules: ['Race your king to the top row. Whoever gets there first wins.', 'Nobody may ever give check, and you may never move into check.', 'Both kings race in the same direction.'] },
+  { t: 'Racing Kings', ic: '🏁', pal: ['#f4f4f4', '#3a3a3a'], eng: 'A', V: { fen: '8/8/8/8/8/8/krbnNBRK/qrbnNBRQ', racing: true }, rules: ['Race your king to the top row. Whoever gets there first wins.', 'Nobody may ever give check, and you may never move into check.', 'You move first, so if your king gets there, the computer gets one last move. If its king reaches the top too, it\'s a draw.'] },
   { t: 'Cylinder Chess', ic: '🔁', pal: ['#e9e1ff', '#7a66c2'], eng: 'A', V: { fen: STD, kingCapture: true, wrap: true }, rules: ['The board is rolled into a tube, so the left edge joins the right edge.', 'Pieces can leave one side and come back on the other.', 'Capture the king to win.'] },
-  { t: 'Fog of War', ic: '🌫️', pal: ['#d9dde2', '#6b7785'], eng: 'A', V: { fen: STD, kingCapture: true, fog: true }, rules: ['You only see squares your own pieces can move to.', 'Everything else is hidden in fog.', 'Capture the king to win.'] },
-  { t: 'Atomic Chess', ic: '💥', pal: ['#ffe2c2', '#d2562a'], eng: 'A', V: { fen: STD, kingCapture: true, atomic: true }, rules: ['Every capture is an explosion. Both pieces go, and so does every non-pawn piece next to the square.', 'Blow up the enemy king to win. Don\'t blow up your own!'] },
+  { t: 'Fog of War', ic: '🌫️', pal: ['#d9dde2', '#6b7785'], eng: 'A', V: { fen: STD, kingCapture: true, fog: true }, rules: ['You only see your own pieces and the squares they can move to or attack.', 'Everything else is hidden in fog.', 'Capture the king to win.'] },
+  { t: 'Atomic Chess', ic: '💥', pal: ['#ffe2c2', '#d2562a'], eng: 'A', V: { fen: STD, kingCapture: true, atomic: true }, rules: ['Every capture is an explosion. Both pieces go, and so does every non-pawn piece next to the square.', 'Blow up the enemy king to win. You can never make a capture that would blow up your own king, so kings can\'t capture.'] },
   { t: 'Knight Riders', ic: '♞', pal: ['#f1e3cf', '#7b5a3a'], eng: 'A', V: { fen: STD, kingCapture: true, knights: true }, rules: ['Every rook, bishop and queen moves like a knight.', 'Kings and pawns move normally.', 'Capture the king to win.'] },
   { t: 'Antichess', ic: '🙃', pal: ['#fff0f0', '#e07a7a'], eng: 'A', V: { fen: STD, anti: true }, rules: ['Upside-down goal: lose all your pieces to win!', 'If you can capture, you must.', 'The king is just a normal piece here.'] },
   { t: 'Tiny Chess 6×6', ic: '6×6', pal: ['#e0ecf4', '#3f6f94'], eng: 'A', V: { fen: 'rnqknr/pppppp/6/6/PPPPPP/RNQKNR', w: 6, h: 6, kingCapture: true, double: false }, rules: ['A 6×6 board based on Los Alamos chess (1956), the first chess a computer ever played.', 'There are no bishops, no double pawn steps and no castling.', 'Capture the king to win.'] },
   { t: 'Turncoat Chess', ic: '🔄', pal: ['#f5f0e0', '#4e7d5b'], eng: 'A', V: { fen: STD, kingCapture: true, andernach: true }, rules: ['Whenever a piece captures, it switches sides and joins the other team!', 'Kings never switch.', 'Capture the king to win.'] },
-  { t: 'Crazyhouse', ic: '✋', pal: ['#fff3d6', '#c79a2c'], eng: 'A', V: { fen: STD, kingCapture: true, drops: true }, rules: ['Pieces you capture go into your hand.', 'On your turn you can drop a piece from your hand onto any empty square instead of moving.', 'Capture the king to win.'] },
+  { t: 'Crazyhouse', ic: '✋', pal: ['#fff3d6', '#c79a2c'], eng: 'A', V: { fen: STD, kingCapture: true, drops: true }, rules: ['Pieces you capture go into your hand. A captured promoted pawn goes back into your hand as a pawn.', 'On your turn you can drop a piece from your hand onto any empty square instead of moving. Pawns can\'t be dropped on the first or last row.', 'Capture the king to win.'] },
   { t: 'Dice Chess', ic: '🎲', pal: ['#ffffff', '#c0392b'], eng: 'A', V: { fen: STD, kingCapture: true, dice: true }, rules: ['A die is rolled every turn: 1 pawn, 2 knight, 3 bishop, 4 rook, 5 queen, 6 king.', 'You must move a piece of that type. If none can move, the die rolls again.', 'Capture the king to win.'] },
   { t: 'Rifle Chess', ic: '🎯', pal: ['#e5e0cf', '#5c6b3c'], eng: 'A', V: { fen: STD, kingCapture: true, rifle: true }, rules: ['Pieces shoot instead of walking in to capture.', 'The target is removed, and the shooter stays where it was.', 'Capture (shoot) the king to win.'] },
   { t: '3D Chess', ic: '3D', pal: ['#dfe9f5', '#4a6fa5'], eng: 'B', geo: '3d', rules: ['Three 5×5 boards are stacked into a tower, and pieces move between levels too.', 'Rooks move in one direction, including up and down. Bishops change two directions at once. Queens move either way.', 'Knights jump 2 and 1 in any two directions. Capture the king to win.'] },
   { t: 'Portal Chess', ic: '🌀', pal: ['#efe6ff', '#3a2d6b'], eng: 'A', V: { fen: STD, kingCapture: true, portals: [[sqn('c', 4), sqn('f', 5)], [sqn('f', 4), sqn('c', 5)]] }, rules: ['There are two pairs of portals. Land on one and you pop out of its twin, if the twin is empty.', 'Portals with matching colours are linked.', 'Capture the king to win.'] },
   { t: 'Monster Chess', ic: '👾', pal: ['#e3f5e3', '#3c7a3c'], eng: 'A', V: { fen: 'rnbqkbnr/pppppppp/8/8/8/8/2PPPP2/4K3', kingCapture: true, monster: true }, rules: ['You are the monster: just a king and four pawns.', 'But you move TWICE every turn!', 'The computer has a whole army. Capture its king.'] },
   { t: 'Hexagon Chess', ic: '⬢', pal: ['#f3e6c8', '#c9a86b', '#8b6b3a'], eng: 'B', geo: 'hex', rules: ['Chess on a board of 91 hexagons, based on Gliński\'s hexagonal chess (1936).', 'Rooks slide through hex edges. Bishops slide through hex corners, and there are three of them, one per colour.', 'Pawns move straight up and capture up-left and up-right. Capture the king.'] },
-  { t: 'Horde', ic: '🐜', pal: ['#f6efe0', '#9a7b4f'], eng: 'A', V: { fen: 'rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPPPPPP', kingCapture: true, horde: true }, rules: ['You command a horde of 36 pawns, and no king!', 'Capture the computer\'s king to win.', 'If you lose every pawn, you lose.'] },
+  { t: 'Horde', ic: '🐜', pal: ['#f6efe0', '#9a7b4f'], eng: 'A', V: { fen: 'rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPPPPPP', kingCapture: true, horde: true }, rules: ['You command a horde of 36 pawns, and no king!', 'Capture the computer\'s king to win.', 'If you lose every piece, you lose. If the horde is stuck with no moves, it\'s a draw.'] },
   { t: '4D Chess', ic: '4D', pal: ['#e6f7f5', '#2f8f8a'], eng: 'B', geo: '4d', rules: ['Four 4×6 boards make one 4D board. z goes left and right between boards, and w goes up and down between boards.', 'Rooks change one coordinate, bishops change two equally, and queens do either. Knights jump 2 and 1 in any two directions.', 'Pawns move up their own board and can capture into neighbouring boards. Capture the king.'] },
   { t: 'Four-Player Chess', ic: '👥', pal: ['#eeeeee', '#9aa3ad'], eng: '4', geo: '4p', rules: ['Four-player chess! You are red, and blue, yellow and green are three bots who attack everyone.', 'Capture a king to knock that player out.', 'Be the last king standing to win. Pawns promote halfway across.'] },
   { t: 'Classic Chess', ic: '♚', pal: ['#f0d9b5', '#b58863'], eng: 'A', V: { fen: STD, legal: true, castle: true, ep: true }, ms: 1500, rules: ['The final door is the original, with real rules: check, checkmate, castling, en passant and stalemate.', 'The computer plays black at full strength.', 'Checkmate it to win. Pawns promote to queens. Repeating a position three times is a draw.'] },
@@ -472,7 +485,7 @@ const unlocked = n => n <= today();
 function drawCal() {
   const cal = $('#cal'); cal.innerHTML = ''; const td = today();
   ORDER.forEach((n, k) => {
-    const D = DOORS[n], d = h('div', 'door' + (unlocked(n) ? '' : ' locked') + (save.done[n] ? ' done open' : '') + (n === 25 ? ' big' : ''));
+    const D = DOORS[n], d = h('div', 'door' + (unlocked(n) ? '' : ' locked') + (save.done[n] ? ' done open' : '') + (n === 25 ? ' big' : '') + (n === td ? ' today' : ''));
     const inn = h('div', 'in'); inn.append(h('div', 'ic', D.ic), h('div', null, D.t)); d.append(inn);
     const lid = h('div', 'lid', n); lid.style.background = n === 25 ? '#c9a227' : LIDCOL[(n * 3) % 7]; d.append(lid);
     if (save.done[n]) d.append(h('span', 'star', '⭐'));
@@ -509,7 +522,7 @@ function openDoor(n) {
   $('#bRestart').onclick = () => openDoor(n);
   scrollTo({ top: 0, behavior: 'smooth' });
 }
-function backToCal() { stopGame(); $('#play').classList.remove('on'); $('#cal').classList.remove('off'); $('#calhead').classList.remove('off'); drawCal(); }
+function backToCal() { stopGame(); $('#over').classList.remove('on'); $('#play').classList.remove('on'); $('#cal').classList.remove('off'); $('#calhead').classList.remove('off'); drawCal(); }
 $('#bBack').onclick = backToCal;
 function finish(n, res) {
   if (res === 'win') { const first = !save.done[n]; save.done[n] = 1; persist(); SND.win(); msg(first ? `⭐ Door ${n} won!` : 'You won again!', n === 25 ? 'You beat the computer at real chess. Free play is unlocked on the calendar.' : pick(['The computer is impressed.', 'A gold star for you.', 'Well played!', 'Nicely done. Come back tomorrow for a new door.']), [['Calendar', backToCal, 'gold'], ['Play again', () => openDoor(n)]]); }
@@ -528,8 +541,8 @@ function playA(n, D) {
   G.view = makeView($('#gBoard'), cells, V.w * S, V.h * S, [], click);
   const side = $('#gSide'), capBox = h('div', 'box'), extra = h('div', 'box'); side.append(capBox, extra);
   const portalCol = ['#ff4fd8', '#33d6ff'];
-  function visible() { if (!V.fog) return null; const vis = new Set(); st.b.forEach((p, i) => { if (p && colr(p) === 'w') vis.add(i); }); aGen(V, Object.assign({}, st, { turn: 'w' }), 'w').forEach(m => vis.add(m.to)); return vis; }
-  function kingInDanger(c) { const k = st.b.indexOf(c === 'w' ? 'K' : 'k'); if (k < 0) return -1; return aGen(V, st, other(c)).some(m => m.to === k) ? k : -1; }
+  function visible() { if (!V.fog) return null; const vis = new Set(); st.b.forEach((p, i) => { if (p && colr(p) === 'w') vis.add(i); }); aGen(V, Object.assign({}, st, { turn: 'w' }), 'w').forEach(m => vis.add(m.to)); st.b.forEach((p, i) => { if (p === 'P') { const x = i % V.w; if (x > 0 && i > V.w) vis.add(i - V.w - 1); if (x < V.w - 1 && i >= V.w) vis.add(i - V.w + 1); } }); return vis; }
+  function kingInDanger(c) { const K = c === 'w' ? 'K' : 'k', k = st.b.indexOf(K); if (k < 0) return -1; const s2 = Object.assign({}, st, { turn: other(c), sub: 0, roll: null }); return aGen(V, s2, other(c)).some(m => m.to === k || (m.cap && !aMake(V, s2, m, false).b.includes(K))) ? k : -1; }
   function render() {
     const vis = visible(), legal = (sel >= 0 || selDrop) && st.turn === 'w' && phase === 'move' ? aMoves(V, st).filter(m => selDrop ? m.drop === selDrop : m.from === sel) : [];
     const tg = new Map(legal.map(m => [m.to, m])); const chk = st.turn === 'w' && !V.anti ? kingInDanger('w') : -1;
@@ -539,7 +552,7 @@ function playA(n, D) {
       if (vis && !vis.has(i)) { o.cls = 'fog'; } else if (p === '*') o.ov = '🦆';
       else if (p) { o.piece = hide ? '●' : glyph(p.toUpperCase()); o.col = isW(p) ? 'w' : 'b'; o.small = hide; }
       if (V.hill && [27, 28, 35, 36].includes(i) && !(p && p !== '*')) o.ov = '⛳';
-      if (V.portals) V.portals.forEach((pr, k) => { if (pr.includes(i)) { G.view.els[i].style.boxShadow = `inset 0 0 0 4px ${portalCol[k]}`; if (!p) o.ov = '🌀'; } });
+      if (V.portals) V.portals.forEach((pr, k) => { if (pr.includes(i)) { G.view.els[i].style.boxShadow = `inset 0 0 0 4px ${portalCol[k]}` + (i === sel ? ', inset 0 0 0 9px #ffcc33' : ''); if (!p) o.ov = '🌀'; } });
       if (V.mines) { if (st.booms.has(i) && !p) o.ov = '💥'; if (st.seen.has(i)) { let c = 0; const x = i % 8, y = i / 8 | 0; for (const [dx, dy] of KG) { const xx = x + dx, yy = y + dy; if (xx >= 0 && xx < 8 && yy >= 0 && yy < 8 && st.mines.has(yy * 8 + xx)) c++; } o.num = c; } }
       if (last && (i === last.to || i === last.from) && !(vis && !vis.has(i))) o.cls += ' last';
       if (i === sel) o.cls += ' sel'; if (i === chk) o.cls += ' chk';
@@ -552,6 +565,7 @@ function playA(n, D) {
     extra.innerHTML = '';
     if (V.three) extra.append(h('div', null, `✔ Your checks: ${st.checks.w}/3 · Computer's checks: ${st.checks.b}/3`));
     if (V.mines) extra.append(h('div', null, `💣 Mines left: ${st.mines.size}`));
+    if (V.racing && st.raceW) extra.append(h('div', null, '🏁 Your king made it! The computer gets one last move to tie.'));
     if (V.monster) extra.append(h('div', null, st.turn === 'w' ? `Your move ${st.sub + 1} of 2` : ''));
     if (V.dice && st.roll) { const d = h('div'); d.style.fontSize = '20px'; d.innerHTML = ''; const f = h('span', null, '⚀⚁⚂⚃⚄⚅'[st.face - 1]); f.style.fontSize = '46px'; f.style.verticalAlign = 'middle'; d.append(f, document.createTextNode(` ${st.turn === 'w' ? 'You' : 'The computer'} must move a ${({ P: 'pawn', N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' })[st.roll]} `)); const g = h('span', 'pc ' + st.turn, glyph(st.roll)); g.style.fontSize = '30px'; d.append(g); extra.append(d); }
     if (V.hidden) { const b = h('button', 'btn', `👀 Peek (${peeks} left)`); b.disabled = !peeks; b.onclick = () => { if (!peeks) return; peeks--; peekUntil = performance.now() + 2500; render(); G.timer = setTimeout(render, 2600); }; extra.append(b); }
