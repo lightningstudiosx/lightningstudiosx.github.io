@@ -58,7 +58,7 @@ button.big{height:30px;font-size:14px;min-width:170px;text-align:left;padding-le
 #curcol{width:30px;height:32px;position:relative;flex:none}
 #curcol .fg{position:absolute;left:3px;top:3px;width:15px;height:15px;border:1px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 1px 1px #000}
 #curcol .bg{position:absolute;left:12px;top:13px;width:15px;height:15px;background:#fff;border:1px solid;border-color:#808080 #fff #fff #808080}
-#swatches{display:grid;grid-template-columns:repeat(14,16px);grid-template-rows:16px 16px;gap:0;overflow:hidden}
+#swatches{display:grid;grid-template-columns:repeat(14,16px) 6px repeat(7,16px);grid-template-rows:16px 16px;gap:0;overflow:hidden;flex:none}
 .sw{width:16px;height:16px;border:1px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 1px 1px #000;cursor:pointer;position:relative}
 .sw.no{background:repeating-linear-gradient(45deg,#fff 0 2px,#c0c0c0 2px 3px)!important;cursor:default}
 .sw.new{animation:pop .6s 4}
@@ -125,15 +125,21 @@ body.touch #pad{display:block}
 'use strict';
 // a simple platformer: engine. Shared by the game and tools/solve.js (no DOM here).
 // World: voxel cells. x right, y up, z depth (0 = far back, D-1 = nearest the camera).
-// The cube's real size is N. Modes: 0 = 2D (a slice), 1 = 3D, 2 = bird's eye.
+// The cube's real size is N. Modes: 0 = 2D (a slice), 1 = 3D, 2 = bird's eye, 3 = 1D (a line),
+// 4 = 4D (slide between versions of the level), 5 = upside down (2D with gravity flipped).
+// A level can have Wn versions ("slices" along w, the 4th direction); L.cell always points at the current one.
 var SP = (typeof self !== 'undefined' ? self : this).SP || {};
 (function (SP) {
 const N = 1.8;
 const SIZES = [0.5, 1, 2];
 const T = { E: 0, S: 1, K: 2, C: 3, X: 4 };   // empty, solid, cracked, cloud, spikes
-const M2 = 0, M3 = 1, MT = 2;
-const MBIT = [1, 2, 4];
-const MODE_NAMES = ['2D', '3D', "bird's eye"];
+const M2 = 0, M3 = 1, MT = 2, M1 = 3, M4 = 4, MF = 5;
+const MBIT = [1, 2, 4, 8, 16, 32];
+const MODES = 6;
+const NEW_MODES = 8 | 16 | 32;   // levels must ask for these with def.dims
+const MODE_NAMES = ['2D', '3D', "bird's eye", '1D', '4D', 'upside down'];
+const HANG = 31;   // material id for spikes hanging from a ceiling
+const isFlat = m => m === M2 || m === MF;
 const G2 = 60, JV = Math.sqrt(2 * G2 * 2.6), RUN = 9, TV = 26;
 const G3 = 50, WALK = 6;
 const EPS = 1e-4;
@@ -143,24 +149,30 @@ function banBits(s) {
   let b = 0;
   for (const w of s.split(/[ ,]+/)) {
     if (w === '2d') b |= 1; else if (w === '3d') b |= 2; else if (w === 'top' || w === 'bird') b |= 4;
+    else if (w === '1d') b |= 8; else if (w === '4d') b |= 16; else if (w === 'flip' || w === 'upside') b |= 32;
   }
   return b;
 }
 
 // ---------- level builder ----------
-function Builder(W, H, D) {
+function Builder(W, H, D, Wn) {
   const n = W * H * D;
+  Wn = Wn || 1;
   const b = {
-    W, H, D, cell: new Uint8Array(n), mat: new Uint8Array(n),
-    goal: null, swatch: null, zones: [], trigs: [], cps: [], signs: [], deco: [],
+    W, H, D, Wn, cell: new Uint8Array(n * Wn), mat: new Uint8Array(n * Wn),
+    goal: null, swatch: null, zones: [], trigs: [], cps: [], signs: [], deco: [], wa: 0, wb: Wn - 1,
     idx(x, y, z) { return x + W * (y + H * z); },
+    // 4D: build only in one version of the level (only(w)), or in all of them again (every())
+    only(w) { b.wa = b.wb = w; return b; },
+    every() { b.wa = 0; b.wb = Wn - 1; return b; },
     box(x0, y0, z0, x1, y1, z1, t, m) {
       if (t === undefined) t = T.S;
       if (m === undefined) m = t === T.K ? 3 : t === T.C ? 9 : t === T.X ? 10 : 1;
+      for (let w = b.wa; w <= b.wb; w++)
       for (let z = Math.max(0, Math.min(z0, z1)); z <= Math.min(D - 1, Math.max(z0, z1)); z++)
         for (let y = Math.max(0, Math.min(y0, y1)); y <= Math.min(H - 1, Math.max(y0, y1)); y++)
           for (let x = Math.max(0, Math.min(x0, x1)); x <= Math.min(W - 1, Math.max(x0, x1)); x++) {
-            const i = x + W * (y + H * z);
+            const i = x + W * (y + H * z) + n * w;
             b.cell[i] = t; b.mat[i] = t === T.E ? 0 : m;
           }
       return b;
@@ -169,10 +181,14 @@ function Builder(W, H, D) {
     // a column of ground from y=0 up to height h (top surface at y=h)
     col(x0, x1, h, z0, z1, m) { if (z0 === undefined) { z0 = 0; z1 = D - 1; } if (h > 0) b.box(x0, 0, z0, x1, h - 1, z1, T.S, m); return b; },
     spikes(x0, x1, y, z0, z1) { if (z0 === undefined) { z0 = 0; z1 = D - 1; } return b.box(x0, y, z0, x1, y, z1, T.X); },
+    // spikes hanging from the ceiling above row y (they point down)
+    hang(x0, x1, y, z0, z1) { if (z0 === undefined) { z0 = 0; z1 = D - 1; } return b.box(x0, y, z0, x1, y, z1, T.X, HANG); },
+    // a solid roof from row y up to the top of the picture
+    roof(x0, x1, y, z0, z1, m) { if (z0 === undefined) { z0 = 0; z1 = D - 1; } return b.box(x0, y, z0, x1, H - 1, z1, T.S, m); },
     crack(x0, y0, z0, x1, y1, z1) { return b.box(x0, y0, z0, x1, y1, z1, T.K); },
     cloud(x0, y0, z0, x1, y1, z1) { return b.box(x0, y0, z0, x1, y1, z1, T.C); },
-    setGoal(x, y, z) { b.goal = { x, y, z }; return b; },
-    setSwatch(x, y, z) { b.swatch = { x, y, z }; return b; },
+    setGoal(x, y, z, w) { b.goal = { x, y, z, w }; return b; },
+    setSwatch(x, y, z, w) { b.swatch = { x, y, z, w }; return b; },
     zone(x0, y0, z0, x1, y1, z1, bans) {
       b.zones.push({ x0: Math.min(x0, x1), y0: Math.min(y0, y1), z0: Math.min(z0, z1), x1: Math.max(x0, x1) + 1, y1: Math.max(y0, y1) + 1, z1: Math.max(z0, z1) + 1, ban: banBits(bans) });
       return b;
@@ -181,44 +197,58 @@ function Builder(W, H, D) {
       b.trigs.push({ x0: Math.min(x0, x1), y0: Math.min(y0, y1), z0: Math.min(z0, z1), x1: Math.max(x0, x1) + 1, y1: Math.max(y0, y1) + 1, z1: Math.max(z0, z1) + 1, unban: banBits(unban), say });
       return b;
     },
-    cp(x, y, z, m) { b.cps.push({ x, y, z, m: m || 0 }); return b; },
+    cp(x, y, z, m, w) { b.cps.push({ x, y, z, m: m || 0, w }); return b; },
     sign(x, y, z, text) { b.signs.push({ x, y, z, text }); return b; },
   };
   return b;
 }
 
 function compile(def) {
-  const b = Builder(def.W, def.H, def.D);
+  const Wn = def.Wn || 1;
+  const b = Builder(def.W, def.H, def.D, Wn);
   def.build(b, def);
+  const n = def.W * def.H * def.D;
+  const slices = [], mats = [];
+  for (let w = 0; w < Wn; w++) { slices.push(b.cell.subarray(n * w, n * (w + 1))); mats.push(b.mat.subarray(n * w, n * (w + 1))); }
   const L = {
-    id: def.id, name: def.name, say: def.say || [], W: def.W, H: def.H, D: def.D,
-    cell: b.cell, mat: b.mat, goal: b.goal, swatch: b.swatch, zones: b.zones, trigs: b.trigs,
-    cps: b.cps, signs: b.signs, ban: banBits(def.ban), maxShifts: def.shifts || 0,
+    id: def.id, name: def.name, say: def.say || [], W: def.W, H: def.H, D: def.D, Wn, slices, mats, cw: 0,
+    cell: slices[0], mat: mats[0], goal: b.goal, swatch: b.swatch, zones: b.zones, trigs: b.trigs,
+    cps: b.cps, signs: b.signs, ban: banBits(def.ban) | (NEW_MODES & ~banBits(def.dims)), maxShifts: def.shifts || 0,
     smallMax: def.sizes ? def.sizes[0] : -1, bigMin: def.sizes ? def.sizes[1] : 99,
     start: def.start, theme: def.theme !== undefined ? def.theme : (def.w || 0), def,
   };
-  // crack groups (connected cracked cells share one id)
-  const n = L.W * L.H * L.D;
-  L.crackId = new Int8Array(n).fill(-1);
+  // crack groups (connected cracked cells share one id; ids are shared by all versions so st.br works everywhere)
+  L.crackIds = [];
   let g = 0;
-  for (let i = 0; i < n; i++) {
-    if (L.cell[i] !== T.K || L.crackId[i] >= 0) continue;
-    const stack = [i]; L.crackId[i] = g;
-    while (stack.length) {
-      const j = stack.pop();
-      const x = j % L.W, y = ((j / L.W) | 0) % L.H, z = (j / (L.W * L.H)) | 0;
-      const nb = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
-      for (const [dx, dy, dz] of nb) {
-        const X = x + dx, Y = y + dy, Z = z + dz;
-        if (X < 0 || Y < 0 || Z < 0 || X >= L.W || Y >= L.H || Z >= L.D) continue;
-        const k = X + L.W * (Y + L.H * Z);
-        if (L.cell[k] === T.K && L.crackId[k] < 0) { L.crackId[k] = g; stack.push(k); }
+  for (let w = 0; w < Wn; w++) {
+    const cell = slices[w], cid = new Int8Array(n).fill(-1);
+    for (let i = 0; i < n; i++) {
+      if (cell[i] !== T.K || cid[i] >= 0) continue;
+      const stack = [i]; cid[i] = g;
+      while (stack.length) {
+        const j = stack.pop();
+        const x = j % L.W, y = ((j / L.W) | 0) % L.H, z = (j / (L.W * L.H)) | 0;
+        const nb = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+        for (const [dx, dy, dz] of nb) {
+          const X = x + dx, Y = y + dy, Z = z + dz;
+          if (X < 0 || Y < 0 || Z < 0 || X >= L.W || Y >= L.H || Z >= L.D) continue;
+          const k = X + L.W * (Y + L.H * Z);
+          if (cell[k] === T.K && cid[k] < 0) { cid[k] = g; stack.push(k); }
+        }
       }
+      g++;
     }
-    g++;
+    L.crackIds.push(cid);
   }
+  L.crackId = L.crackIds[0];
   L.ncrack = g;
   return L;
+}
+// point L at the version of the level this state is in
+function useW(L, st) {
+  const w = st.w || 0;
+  if (L.cw === w) return;
+  L.cw = w; L.cell = L.slices[w]; L.mat = L.mats[w]; L.crackId = L.crackIds[w];
 }
 
 // ---------- queries ----------
@@ -255,6 +285,16 @@ function hit2D(L, st, x0, y0, x1, y1, zl) {
         if (solidCell(L, st, x, y, z)) return true;
   return zoneHits(L, M2, x0, y0, zl, x1, y1, zl + N);
 }
+function hit2Dm(L, st, x0, y0, x1, y1, zl, m) {
+  if (m === M2) return hit2D(L, st, x0, y0, x1, y1, zl);
+  const cx0 = Math.floor(x0 + EPS), cx1 = Math.floor(x1 - EPS);
+  const cy0 = Math.floor(y0 + EPS), cy1 = Math.floor(y1 - EPS);
+  for (let z = zl; z <= zl + 1; z++)
+    for (let y = cy0; y <= cy1; y++)
+      for (let x = cx0; x <= cx1; x++)
+        if (solidCell(L, st, x, y, z)) return true;
+  return zoneHits(L, m, x0, y0, zl, x1, y1, zl + N);
+}
 function hit3D(L, st, x0, y0, z0, x1, y1, z1) {
   const cx0 = Math.floor(x0 + EPS), cx1 = Math.floor(x1 - EPS);
   const cy0 = Math.floor(y0 + EPS), cy1 = Math.floor(y1 - EPS);
@@ -266,6 +306,17 @@ function hit3D(L, st, x0, y0, z0, x1, y1, z1) {
   return zoneHits(L, M3, x0, y0, z0, x1, y1, z1);
 }
 // bird's eye: the top surface of a column (clouds are see-through), or -1 for nothing at all
+// 1D: does a segment x0..x1 on row y of layer z hit anything?
+function hit1D(L, st, x0, x1, y, z) {
+  const cx0 = Math.floor(x0 + EPS), cx1 = Math.floor(x1 - EPS);
+  for (let x = cx0; x <= cx1; x++) if (solidCell(L, st, x, y, z)) return true;
+  return zoneHits(L, M1, x0, y, z, x1, y + 1, z + 1);
+}
+// the dangerous part of a spike cell (hanging spikes point down)
+function spikeHits(L, bx, x, y, z) {
+  const hang = L.mat[x + L.W * (y + L.H * z)] === HANG;
+  return overlapBox(bx, x + 0.12, hang ? y + 0.45 : y, z, x + 0.88, hang ? y + 1 : y + 0.55, z + 1);
+}
 function topAt(L, st, x, z) {
   if (x < 0 || x >= L.W || z < 0 || z >= L.D) return -1;
   for (let y = L.H - 1; y >= 0; y--) {
@@ -294,26 +345,29 @@ function footTop(L, st, x, z) {
 function sizeFor(L, z) { return z <= L.smallMax ? 0 : z >= L.bigMin ? 2 : 1; }
 // the size the cube would have in 2D if it flattened now (z snapped)
 function previewSize(L, st) {
-  if (st.m === M2) return st.k;
+  if (isFlat(st.m)) return st.k;
   return sizeFor(L, Math.max(0, Math.min(L.D - 2, Math.round(st.z))));
 }
 function boxOf(st) {   // the cube's box in world space [x0,y0,z0,x1,y1,z1]
-  const s = st.m === M2 ? N * SIZES[st.k] : N;
+  if (st.m === M1) return [st.x - N / 2, st.y, st.z, st.x + N / 2, st.y + 1, st.z + 1];
+  const s = isFlat(st.m) ? N * SIZES[st.k] : N;
   return [st.x - s / 2, st.y, st.z, st.x + s / 2, st.y + s, st.z + N];
 }
+function wOk(o, st) { return o.w === undefined || o.w === (st.w || 0); }
 function overlapBox(a, x0, y0, z0, x1, y1, z1) {
   return a[3] > x0 + EPS && a[0] < x1 - EPS && a[4] > y0 + EPS && a[1] < y1 - EPS && a[5] > z0 + EPS && a[2] < z1 - EPS;
 }
 
 // ---------- state ----------
 function newState(L, cpSnap) {
-  if (cpSnap) { const s = Object.assign({}, cpSnap); s.dead = 0; s.won = 0; s.ev = []; return s; }
+  if (cpSnap) { const s = Object.assign({}, cpSnap); s.dead = 0; s.won = 0; s.ev = []; useW(L, s); return s; }
   const s0 = L.start;
   const st = {
     m: s0.m || 0, x: s0.x + 0.5, y: s0.y, z: s0.z, vx: 0, vy: 0, vz: 0, k: 1, g: 1, co: 0, jb: 0, jh: 1,
-    br: 0, ub: 0, tr: 0, sh: 0, dead: 0, won: 0, got: 0, cp: -1, t: 0, ev: [], face: 1,
+    br: 0, ub: 0, tr: 0, sh: 0, dead: 0, won: 0, got: 0, cp: -1, t: 0, ev: [], face: 1, w: s0.w || 0, wh: 0,
   };
-  if (st.m === M2) st.k = sizeFor(L, st.z);
+  useW(L, st);
+  if (isFlat(st.m)) st.k = sizeFor(L, st.z);
   if (st.m === MT) { const f = footTop(L, st, st.x, st.z); if (f) st.y = f.h; }
   return st;
 }
@@ -324,13 +378,28 @@ function approach(v, t, a) { return v < t ? Math.min(t, v + a) : Math.max(t, v -
 // ---------- mode switching ----------
 // returns null on success (st changed) or a reason string
 function trySwitch(L, st, m) {
+  useW(L, st);
   if (st.m === m) return 'same';
   if (bannedMode(L, st, m)) return 'banned';
   if (L.maxShifts && st.sh >= L.maxShifts) return 'noshifts';
   if (!st.g) return 'air';
   const from = st.m;
-  const kOld = from === M2 ? SIZES[st.k] : 1;
-  if (m === M2) {
+  const kOld = isFlat(from) ? SIZES[st.k] : 1;
+  if (m === M1) {
+    // the line through your feet: the row they are in, and the layer through your middle
+    const s = isFlat(from) ? N * SIZES[st.k] : N;
+    const Y = from === MF ? Math.floor(st.y + s - 1 + EPS) : Math.floor(st.y + EPS);
+    const Z = Math.max(0, Math.min(L.D - 1, Math.floor(st.z + (isFlat(from) ? 0 : N / 2) + EPS)));
+    if (Y < 0 || Y >= L.H) return 'noroom';
+    for (const off of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9]) {
+      const x = st.x + off;
+      if (hit1D(L, st, x - N / 2, x + N / 2, Y, Z)) continue;
+      st.m = M1; st.x = x; st.y = Y; st.z = Z; st.k = 1; st.vx *= 1 / kOld; st.vy = 0; st.vz = 0; st.g = 1; st.sh++;
+      return null;
+    }
+    return zoneHits(L, M1, st.x - 0.9, Y, Z, st.x + 0.9, Y + 1, Z + 1) ? 'zone' : 'noroom';
+  }
+  if (m === M2 || m === MF) {
     if (L.D < 2) return 'noroom';
     const zr = Math.max(0, Math.min(L.D - 2, Math.round(st.z)));
     const zs = [zr];
@@ -338,33 +407,37 @@ function trySwitch(L, st, m) {
     if (alt >= 0 && alt <= L.D - 2) zs.push(alt);
     for (const z of zs) {
       const k = sizeFor(L, z), s = N * SIZES[k];
+      // a cube standing on a ceiling keeps its head (feet) there when it gets a new size
+      const ys = from === MF && m === MF ? [st.y] : from === MF ? [st.y + N * kOld - s, st.y] : [st.y];
+      for (const y of ys)
       for (const off of [0, 0.15, -0.15, 0.3, -0.3, 0.45, -0.45, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.5, -1.5, 1.8, -1.8]) {
         if (Math.abs(off) > s / 2 + 0.01) continue;
         const x = st.x + off;
-        if (zoneHits(L, M2, x - s / 2, st.y, z, x + s / 2, st.y + s, z + N)) continue;
-        if (!hit2D(L, st, x - s / 2, st.y, x + s / 2, st.y + s, z)) {
-          st.m = M2; st.z = z; st.k = k; st.x = x;
+        if (zoneHits(L, m, x - s / 2, y, z, x + s / 2, y + s, z + N)) continue;
+        if (!hit2Dm(L, st, x - s / 2, y, x + s / 2, y + s, z, m)) {
+          st.m = m; st.z = z; st.k = k; st.x = x; st.y = y;
           const r = SIZES[k] / kOld; st.vx *= r; st.vy *= r; st.vz = 0;
           st.co = 0; st.jb = 0; st.sh++;
-          if (from === MT) st.vy = 0;
+          if (!isFlat(from) || from !== m) st.vy = 0;
           return null;
         }
       }
     }
-    return zoneHits(L, M2, st.x - 0.9, st.y, zr, st.x + 0.9, st.y + 1.8, zr + N) ? 'zone' : 'noroom';
+    return zoneHits(L, m, st.x - 0.9, st.y, zr, st.x + 0.9, st.y + 1.8, zr + N) ? 'zone' : 'noroom';
   }
-  if (m === M3) {
-    for (const [ox, oz] of [[0, 0], [0.3, 0], [-0.3, 0], [0.6, 0], [-0.6, 0], [0.9, 0], [-0.9, 0], [0, 0.3], [0, -0.3], [0.3, 0.3], [-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3]]) {
+  if (m === M3 || m === M4) {
+    for (const [ox, oz] of [[0, 0], [0.3, 0], [-0.3, 0], [0.6, 0], [-0.6, 0], [0.9, 0], [-0.9, 0], [0, 0.3], [0, -0.3], [0.3, 0.3], [-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0, -0.6], [0, -0.9], [0, 0.6]]) {
       const x = st.x + ox, z = st.z + oz;
-      if (z < 0 || z > L.D - N) continue;
-      if (!hit3D(L, st, x - N / 2, st.y, z, x + N / 2, st.y + N, z + N)) {
+      if (z < 0 || z > L.D - N + EPS) continue;
+      if (!hit3D(L, st, x - N / 2, st.y, z, x + N / 2, st.y + N, z + N) && !zoneHits(L, m, x - N / 2, st.y, z, x + N / 2, st.y + N, z + N)) {
         const r = 1 / kOld;
-        st.m = M3; st.x = x; st.z = z; st.k = 1; st.vx *= r; st.vy *= r; st.vz = 0; st.sh++;
-        if (from === MT) st.vy = 0;
+        st.m = m; st.x = x; st.z = z; st.k = 1; st.vx *= r; st.vy *= r; st.vz = 0; st.sh++;
+        if (from === MT || from === MF || m === M4) { st.vy = 0; }
+        if (m === M4) { st.vx = 0; st.g = 1; st.wh = 1; }
         return null;
       }
     }
-    return zoneHits(L, M3, st.x - 0.9, st.y, st.z, st.x + 0.9, st.y + 1.8, st.z + N) ? 'zone' : 'noroom';
+    return zoneHits(L, m, st.x - 0.9, st.y, st.z, st.x + 0.9, st.y + 1.8, st.z + N) ? 'zone' : 'noroom';
   }
   // bird's eye
   if (zoneHits(L, MT, st.x - N / 2, -99, st.z, st.x + N / 2, 999, st.z + N)) return 'zone';
@@ -379,11 +452,14 @@ function trySwitch(L, st, m) {
 const DT = 1 / 60;
 function step(L, st, inp) {
   if (st.dead || st.won) return;
+  useW(L, st);
   st.t++;
   const hx = (inp.r ? 1 : 0) - (inp.l ? 1 : 0);
   if (hx) st.face = hx;
-  if (st.m === M2) step2D(L, st, inp, hx);
+  if (isFlat(st.m)) step2D(L, st, inp, hx);
   else if (st.m === M3) step3D(L, st, inp, hx);
+  else if (st.m === M1) step1D(L, st, inp, hx);
+  else if (st.m === M4) step4D(L, st, inp);
   else stepTop(L, st, inp, hx);
   if (st.dead) return;
   // hazards and pickups
@@ -393,41 +469,44 @@ function step(L, st, inp) {
   const cz0 = Math.floor(bx[2] + EPS), cz1 = Math.floor(bx[5] - EPS);
   if (st.m !== MT) {
     for (let z = cz0; z <= cz1 && !st.dead; z++) for (let y = cy0; y <= cy1 && !st.dead; y++) for (let x = cx0; x <= cx1; x++)
-      if (cellAt(L, x, y, z) === T.X && overlapBox(bx, x + 0.12, y, z, x + 0.88, y + 0.55, z + 1)) { st.dead = 1; st.ev.push('spike'); break; }
+      if (cellAt(L, x, y, z) === T.X && spikeHits(L, bx, x, y, z)) { st.dead = 1; st.ev.push('spike'); break; }
   }
   if (st.dead) return;
   // triggers
   for (let i = 0; i < L.trigs.length; i++) {
     const t = L.trigs[i];
-    if (st.tr & (1 << i)) continue;
+    if ((st.tr & (1 << i)) || !wOk(t, st)) continue;
     if (overlapBox(bx, t.x0, t.y0, t.z0, t.x1, t.y1, t.z1)) { st.tr |= 1 << i; st.ub |= t.unban; st.ev.push('trig' + i); }
   }
   // checkpoints
   for (let i = 0; i < L.cps.length; i++) {
     const c = L.cps[i];
-    if (i <= st.cp) continue;
+    if (i <= st.cp || !wOk(c, st)) continue;
     if (overlapBox(bx, c.x, c.y, c.z, c.x + 1, c.y + 2, c.z + 1)) { st.cp = i; st.ev.push('cp'); }
   }
   // swatch
   const sw = L.swatch;
-  if (sw && !st.got && overlapBox(bx, sw.x + 0.1, sw.y, sw.z, sw.x + 0.9, sw.y + 1, sw.z + 1)) { st.got = 1; st.ev.push('swatch'); }
+  if (sw && !st.got && wOk(sw, st) && overlapBox(bx, sw.x + 0.1, sw.y, sw.z, sw.x + 0.9, sw.y + 1, sw.z + 1)) { st.got = 1; st.ev.push('swatch'); }
   // goal
   const g = L.goal;
-  if (g && overlapBox(bx, g.x, g.y, g.z, g.x + 1, g.y + 2, g.z + 1)) { st.won = 1; st.ev.push('win'); }
+  if (g && wOk(g, st) && overlapBox(bx, g.x, g.y, g.z, g.x + 1, g.y + 2, g.z + 1)) { st.won = 1; st.ev.push('win'); }
 }
 
 function step2D(L, st, inp, hx) {
   const k = SIZES[st.k], s = N * k, half = s / 2;
+  const gs = st.m === MF ? -1 : 1;   // upside down: gravity points up the picture
+  const m = st.m;
+  const hit = (x0, y0, x1, y1) => hit2Dm(L, st, x0, y0, x1, y1, st.z, m);
   const grounded = st.g;
   st.vx = approach(st.vx, hx * RUN * k, (grounded ? 70 : 45) * k * DT);
   const jp = inp.j && !st.jh; st.jh = inp.j ? 1 : 0;
   if (jp) st.jb = 7;
   if (grounded) st.co = 6; else if (st.co > 0) st.co--;
-  if (st.jb > 0 && st.co > 0) { st.vy = JV * k; st.jb = 0; st.co = 0; st.g = 0; st.ev.push('jump'); }
+  if (st.jb > 0 && st.co > 0) { st.vy = gs * JV * k; st.jb = 0; st.co = 0; st.g = 0; st.ev.push('jump'); }
   if (st.jb > 0) st.jb--;
-  if (!inp.j && st.vy > JV * k * 0.45) st.vy = JV * k * 0.45;
-  st.vy -= G2 * k * DT;
-  if (st.vy < -TV * k) st.vy = -TV * k;
+  if (!inp.j && gs * st.vy > JV * k * 0.45) st.vy = gs * JV * k * 0.45;
+  st.vy -= gs * G2 * k * DT;
+  if (gs * st.vy < -TV * k) st.vy = -gs * TV * k;
   // move with substeps
   const dx = st.vx * DT, dy = st.vy * DT;
   const nsub = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 0.3));
@@ -436,26 +515,27 @@ function step2D(L, st, inp, hx) {
     // x
     const ox = st.x;
     st.x += dx / nsub;
-    if (hit2D(L, st, st.x - half, st.y, st.x + half, st.y + s, st.z)) {
+    if (hit(st.x - half, st.y, st.x + half, st.y + s)) {
       if (dx > 0) st.x = Math.floor(st.x + half - EPS) - half; else st.x = Math.floor(st.x - half + EPS) + 1 + half;
-      if (hit2D(L, st, st.x - half, st.y, st.x + half, st.y + s, st.z)) st.x = ox;
+      if (hit(st.x - half, st.y, st.x + half, st.y + s)) st.x = ox;
       st.vx = 0;
     }
     // y
     const oy = st.y;
     st.y += dy / nsub;
-    if (hit2D(L, st, st.x - half, st.y, st.x + half, st.y + s, st.z)) {
-      if (dy < 0) { st.y = Math.floor(st.y + EPS) + 1; landed = true; } else st.y = Math.floor(st.y + s - EPS) - s;
-      if (hit2D(L, st, st.x - half, st.y, st.x + half, st.y + s, st.z)) st.y = oy;
-      if (dy > 0) st.vy = Math.min(st.vy, 0);
+    if (hit(st.x - half, st.y, st.x + half, st.y + s)) {
+      if (dy < 0) st.y = Math.floor(st.y + EPS) + 1; else st.y = Math.floor(st.y + s - EPS) - s;
+      if (dy * gs < 0) landed = true;
+      if (hit(st.x - half, st.y, st.x + half, st.y + s)) st.y = oy;
+      if (dy * gs > 0) st.vy = gs > 0 ? Math.min(st.vy, 0) : Math.max(st.vy, 0);
     }
   }
   const wasG = st.g;
-  st.g = hit2D(L, st, st.x - half, st.y - 0.03, st.x + half, st.y, st.z) ? 1 : 0;
-  if (st.g) { if (st.vy < 0) st.vy = 0; if (!wasG && landed) st.ev.push(st.k === 2 ? 'thud' : 'land'); }
-  // BIG cubes break cracked blocks they stand on
+  st.g = (gs > 0 ? hit(st.x - half, st.y - 0.03, st.x + half, st.y) : hit(st.x - half, st.y + s, st.x + half, st.y + s + 0.03)) ? 1 : 0;
+  if (st.g) { if (st.vy * gs < 0) st.vy = 0; if (!wasG && landed) st.ev.push(st.k === 2 ? 'thud' : 'land'); }
+  // BIG cubes break cracked blocks they stand on (or hang from, upside down)
   if (st.g && st.k === 2) {
-    const y = Math.floor(st.y - 0.03);
+    const y = gs > 0 ? Math.floor(st.y - 0.03) : Math.floor(st.y + s + 0.03);
     let bits = 0;
     for (let z = st.z; z <= st.z + 1; z++) for (let x = Math.floor(st.x - half + EPS); x <= Math.floor(st.x + half - EPS); x++) {
       if (x < 0 || x >= L.W || y < 0) continue;
@@ -464,7 +544,40 @@ function step2D(L, st, inp, hx) {
     }
     if (bits) { st.br |= bits; st.g = 0; st.ev.push('crack'); }
   }
-  if (st.y < -4) { st.dead = 1; st.ev.push('fall'); }
+  if (st.y < -4 || st.y > L.H + 4) { st.dead = 1; st.ev.push('fall'); }
+}
+
+// 1D: only the line exists. No up, no down, so no falling either.
+const LINE = 7;
+function step1D(L, st, inp, hx) {
+  st.jh = inp.j ? 1 : 0;
+  st.vx = approach(st.vx, hx * LINE, 60 * DT);
+  st.vy = 0; st.vz = 0; st.g = 1;
+  const h = N / 2;
+  let nx = st.x + st.vx * DT;
+  if (hit1D(L, st, nx - h, nx + h, st.y, st.z)) {
+    nx = st.vx > 0 ? Math.floor(nx + h - EPS) - h : Math.floor(nx - h + EPS) + 1 + h;
+    if (hit1D(L, st, nx - h, nx + h, st.y, st.z)) nx = st.x;
+    st.vx = 0;
+  }
+  st.x = nx;
+}
+
+// 4D: up/down slide you to the next version of the level (if your cube fits there)
+function step4D(L, st, inp) {
+  const dir = (inp.d ? 1 : 0) - (inp.u ? 1 : 0);
+  st.jh = inp.j ? 1 : 0;
+  st.vx = 0; st.vy = 0; st.vz = 0; st.g = 1;
+  if (dir && !st.wh) {
+    const nw = st.w + dir;
+    if (nw < 0 || nw >= L.Wn) st.ev.push('wedge');
+    else {
+      const old = st.w; st.w = nw; useW(L, st);
+      if (hit3D(L, st, st.x - N / 2, st.y, st.z, st.x + N / 2, st.y + N, st.z + N)) { st.w = old; useW(L, st); st.ev.push('wblock'); }
+      else st.ev.push('wmove');
+    }
+  }
+  st.wh = dir ? 1 : 0;
 }
 
 function step3D(L, st, inp, hx) {
@@ -552,8 +665,8 @@ function stepTop(L, st, inp, hx) {
 }
 
 Object.assign(SP, {
-  N, SIZES, T, M2, M3, MT, MBIT, MODE_NAMES, banBits, compile, cellAt, solidCell, bannedMode, zoneHits,
-  hit2D, hit3D, topAt, footTop, sizeFor, previewSize, boxOf, overlapBox, newState, cloneState, trySwitch, step, DT, JV, G2,
+  N, SIZES, T, M2, M3, MT, M1, M4, MF, MODES, MBIT, MODE_NAMES, HANG, isFlat, banBits, compile, useW, cellAt, solidCell, bannedMode, zoneHits,
+  hit1D, hit2D, hit2Dm, hit3D, topAt, footTop, sizeFor, previewSize, boxOf, overlapBox, wOk, newState, cloneState, trySwitch, step, DT, JV, G2,
 });
 })(SP);
 if (typeof self !== 'undefined') self.SP = SP;
@@ -569,6 +682,9 @@ const WORLDS = [
   { id: 'above', file: 'above.bmp', name: 'above', blurb: "from up here, height doesn't exist.", theme: 2 },
   { id: 'banned', file: 'banned.bmp', name: 'banned', blurb: 'some things are not allowed.', theme: 3 },
   { id: 'everything', file: 'everything.bmp', name: 'everything', blurb: 'still a simple platformer.', theme: 4 },
+  { id: 'line', file: 'line.bmp', name: 'line', blurb: 'a line has no up and no down.', theme: 5 },
+  { id: 'flipped', file: 'flipped.bmp', name: 'flipped', blurb: 'Image > Flip vertical.', theme: 6 },
+  { id: 'fourth', file: 'fourth.bmp', name: 'fourth', blurb: 'there is one more direction. it is not up.', theme: 7 },
 ];
 
 const LEVELS = [
@@ -869,6 +985,144 @@ const LEVELS = [
       b.cloud(73, 11, 0, 79, 11, 7);
       b.setSwatch(32, 2, 0); b.setGoal(76, 6, 3);
     } },
+  // ===================== line.bmp (1D) =====================
+  { id: '6-1', w: 5, name: 'a line', W: 44, H: 12, D: 2, ban: '3d top', dims: '1d', noGhost: 1,
+    start: { x: 2, y: 2, z: 0, m: 0 },
+    say: ['press 1 for 1D. in 1D there is only the line you are standing on.', 'a line has no up and no down. so nothing can fall. walk across, then press 2.'],
+    build(b) {
+      b.col(0, 11, 2); b.col(7, 9, 4);
+      b.col(28, 43, 2);
+      b.setSwatch(20, 4, 0); b.setGoal(40, 2, 0);
+    } },
+  { id: '6-2', w: 5, name: 'dotted line', W: 60, H: 14, D: 2, ban: '3d top', dims: '1d', noGhost: 1,
+    start: { x: 2, y: 2, z: 0, m: 0 },
+    say: ['anything on your line still gets in the way.', 'so pick a better line.'],
+    build(b) {
+      b.col(0, 9, 2); b.col(6, 9, 4);
+      b.col(18, 21, 4); b.col(22, 23, 2);
+      b.box(29, 3, 0, 30, 13, 1, 1, 4);
+      b.col(36, 59, 2); b.spikes(39, 40, 2);
+      b.setSwatch(27, 4, 0); b.setGoal(53, 2, 0);
+    } },
+  { id: '6-3', w: 5, name: 'line of sight', W: 52, H: 12, D: 6, ban: 'top', dims: '1d',
+    start: { x: 2, y: 2, z: 2, m: 0 },
+    say: ['a line only goes through one layer.', 'walk in 3D to choose which one.'],
+    build(b) {
+      b.col(0, 13, 2);
+      b.box(20, 0, 0, 21, 11, 3, 1, 4);
+      b.col(23, 25, 2);
+      b.box(29, 0, 2, 30, 11, 5, 1, 4);
+      b.col(35, 51, 2);
+      b.setSwatch(32, 2, 5); b.setGoal(47, 2, 2);
+    } },
+  { id: '6-4', w: 5, name: 'connect the dots', W: 60, H: 16, D: 6, dims: '1d',
+    start: { x: 2, y: 2, z: 2, m: 0 },
+    say: ['the higher you stand, the higher your line.', 'simple.'],
+    build(b) {
+      b.col(0, 5, 2);
+      b.col(6, 9, 10);
+      b.box(24, 9, 0, 25, 11, 2, 1, 4);
+      b.col(30, 31, 6, 0, 1, 5);
+      b.col(41, 42, 6); b.col(43, 44, 10, 0, 2); b.col(43, 44, 6, 3, 5);
+      b.col(45, 59, 2);
+      b.setSwatch(35, 6, 0); b.setGoal(55, 2, 2);
+    } },
+  // ===================== flipped.bmp (upside down) =====================
+  { id: '7-1', w: 6, name: 'upside down', W: 44, H: 12, D: 2, ban: '3d top 1d', dims: 'flip', noGhost: 1,
+    start: { x: 2, y: 2, z: 0, m: 0 },
+    say: ['press F to flip the picture upside down.', 'down flips with it.'],
+    build(b) {
+      b.col(0, 43, 2); b.roof(0, 43, 10);
+      b.col(20, 21, 8);
+      b.clear(30, 10, 0, 31, 10, 1);
+      b.setSwatch(30, 10, 0); b.setGoal(38, 2, 0);
+    } },
+  { id: '7-2', w: 6, name: 'the sky is down', W: 60, H: 14, D: 2, ban: '3d top 1d', dims: 'flip', noGhost: 1,
+    start: { x: 2, y: 2, z: 0, m: 0 },
+    say: ['careful. when the sky is down, you can fall into it.', 'spikes on the ceiling are spikes on the floor now.'],
+    build(b) {
+      b.col(0, 13, 2); b.col(26, 39, 2); b.col(50, 59, 2);
+      b.roof(8, 31, 11); b.roof(36, 59, 11);
+      b.box(32, 13, 0, 35, 13, 1, 1, 4);
+      b.hang(44, 45, 10);
+      b.setSwatch(33, 12, 0); b.setGoal(56, 2, 0);
+    } },
+  { id: '7-3', w: 6, name: 'flip side', W: 56, H: 14, D: 6, ban: 'top 1d', dims: 'flip',
+    start: { x: 2, y: 2, z: 1, m: 0 },
+    say: ['every layer has its own ceiling.', 'or it does not.'],
+    build(b) {
+      b.col(0, 11, 2);
+      b.roof(6, 25, 11, 0, 2); b.roof(26, 43, 11, 3, 5);
+      b.col(24, 27, 6);
+      b.col(42, 55, 2);
+      b.setSwatch(40, 10, 3); b.setGoal(52, 2, 2);
+    } },
+  { id: '7-4', w: 6, name: 'heavy ceiling', W: 50, H: 22, D: 6, ban: 'top 1d', dims: 'flip', sizes: [-1, 4],
+    start: { x: 3, y: 2, z: 2, m: 0 },
+    say: ['BIG squares break cracked blocks they stand on.', 'even upside down.'],
+    build(b) {
+      b.col(0, 49, 2); b.roof(0, 49, 20);
+      b.box(0, 10, 0, 9, 11, 5, 1, 4);
+      b.crack(10, 10, 0, 25, 11, 5);
+      b.box(26, 10, 0, 49, 11, 5, 1, 4);
+      b.setSwatch(4, 12, 2); b.setGoal(45, 12, 2);
+    } },
+  // ===================== fourth.bmp (4D) =====================
+  { id: '8-1', w: 7, name: 'the fourth direction', W: 48, H: 12, D: 2, Wn: 2, ban: '3d top 1d flip', dims: '4d', noGhost: 1,
+    start: { x: 2, y: 2, z: 0, m: 0 },
+    say: ['press 4 for 4D. then ↑ or ↓ to slide into another version of this picture.', 'press 2 to come back out.'],
+    build(b) {
+      b.col(0, 47, 2);
+      b.only(0); b.col(16, 17, 11);
+      b.only(1); b.clear(28, 0, 0, 37, 1, 1); b.col(6, 9, 4);
+      b.every();
+      b.setSwatch(8, 6, 0, 1); b.setGoal(44, 2, 0);
+    } },
+  { id: '8-2', w: 7, name: 'phasing', W: 56, H: 14, D: 2, Wn: 2, ban: '3d top 1d flip', dims: '4d', noGhost: 1,
+    start: { x: 2, y: 2, z: 0, m: 0 },
+    say: ['you can only slide where your cube fits.', 'look for the gaps.'],
+    build(b) {
+      b.col(0, 55, 2);
+      b.only(0); b.col(14, 15, 13); b.col(26, 27, 5); b.clear(36, 0, 0, 45, 1, 1);
+      b.only(1); b.col(6, 9, 4); b.box(10, 4, 0, 25, 13, 1, 1, 4); b.col(30, 31, 13); b.spikes(48, 55, 2);
+      b.every();
+      b.setSwatch(7, 4, 0, 1); b.setGoal(52, 2, 0, 0);
+    } },
+  { id: '8-3', w: 7, name: 'three of them', W: 60, H: 14, D: 6, Wn: 3, ban: 'top 1d flip', dims: '4d',
+    start: { x: 2, y: 2, z: 2, m: 0 },
+    say: ['three versions now. the third one is a bit... rotated.', 'there is always a version where the way is open.'],
+    build(b) {
+      b.col(0, 59, 2);
+      b.only(0); b.box(12, 2, 0, 13, 13, 5, 1, 4); b.box(36, 2, 0, 37, 13, 5, 1, 4);
+      b.only(1); b.box(24, 2, 0, 25, 13, 5, 1, 4); b.box(36, 2, 0, 37, 13, 5, 1, 4); b.col(28, 31, 4, 4, 5);
+      b.only(2); b.clear(3, 0, 0, 11, 1, 5); b.box(24, 2, 0, 25, 13, 5, 1, 4); b.box(36, 2, 2, 37, 13, 5, 1, 4);
+      b.every();
+      b.setSwatch(30, 4, 5, 1); b.setGoal(55, 2, 0);
+    } },
+  { id: '8-4', w: 7, name: 'tesseract', W: 64, H: 18, D: 2, Wn: 2, ban: '3d top 1d', dims: '4d flip', noGhost: 1,
+    start: { x: 2, y: 2, z: 0, m: 0 },
+    say: ['in 4D nothing falls. there is no down in the fourth direction.', 'use that.'],
+    build(b) {
+      b.col(0, 9, 2); b.col(51, 63, 2);
+      b.only(1); b.roof(8, 30, 12);
+      b.only(0); b.roof(27, 50, 12);
+      b.every();
+      b.setSwatch(40, 11, 0, 1); b.setGoal(58, 2, 0);
+    } },
+  { id: '8-5', w: 7, name: 'every view', W: 82, H: 18, D: 6, Wn: 2, dims: '1d 4d flip', sizes: [-1, 4],
+    start: { x: 2, y: 2, z: 2, m: 0 },
+    say: ['the last level. it uses every view.', 'it is a simple platformer.'],
+    build(b) {
+      b.col(0, 9, 2); b.col(5, 9, 10);
+      b.box(18, 9, 0, 19, 11, 2, 1, 4);
+      b.col(30, 35, 8); b.cp(32, 8, 3, 0);
+      b.only(0); b.col(36, 37, 17); b.col(38, 55, 8);
+      b.only(1); b.roof(30, 58, 14); b.hang(46, 47, 13);
+      b.every();
+      b.col(56, 81, 2); b.cp(58, 2, 2, 0);
+      b.col(66, 67, 6); b.zone(62, 0, 0, 70, 17, 5, 'top');
+      b.setSwatch(66, 6, 0); b.setGoal(77, 2, 2);
+    } },
 ];
 
 SP.WORLDS = WORLDS;
@@ -947,29 +1201,39 @@ SP.genLevel = function (seed, n) {
 // then copied to the canvas. Lines wobble a little, like they were drawn with a mouse.
 (function (SP) {
 const PAL = ['#000000', '#808080', '#800000', '#808000', '#008000', '#008080', '#000080', '#800080', '#808040', '#004040', '#0080ff', '#004080', '#8000ff', '#804000',
-  '#ffffff', '#c0c0c0', '#ff0000', '#ffff00', '#00ff00', '#00ffff', '#0000ff', '#ff00ff', '#ffff80', '#00ff80', '#80ffff', '#8080ff', '#ff0080', '#ff8040'];
+  '#ffffff', '#c0c0c0', '#ff0000', '#ffff00', '#00ff00', '#00ffff', '#0000ff', '#ff00ff', '#ffff80', '#00ff80', '#80ffff', '#8080ff', '#ff0080', '#ff8040',
+  // custom colours (Colors > Edit Colors > Define Custom Colors), found in the new worlds
+  '#ff8080', '#80ff80', '#c0a0ff', '#ffc080', '#ffa0c0', '#00a080', '#a04080', '#c04000', '#e0d090', '#4060a0', '#c0a000', '#80e0c0', '#604030', '#708090'];
+const NPAL = PAL.length, NCLASSIC = 28;
 const PAL_NAMES = ['black', 'gray', 'maroon', 'olive', 'green', 'teal', 'navy', 'purple', 'khaki', 'pine', 'sky', 'steel', 'violet', 'brown',
-  'white', 'silver', 'red', 'yellow', 'lime', 'aqua', 'blue', 'magenta', 'cream', 'mint', 'ice', 'periwinkle', 'hot pink', 'orange'];
-const LIGHT = [1, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 21, 27, 14, 14, 27, 22, 23, 24, 25, 26, 14, 14, 14, 24, 21, 22];
-const DARK = [0, 0, 0, 9, 9, 9, 0, 0, 3, 0, 11, 6, 7, 2, 15, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+  'white', 'silver', 'red', 'yellow', 'lime', 'aqua', 'blue', 'magenta', 'cream', 'mint', 'ice', 'periwinkle', 'hot pink', 'orange',
+  'coral', 'pea', 'lavender', 'peach', 'rose', 'jade', 'plum', 'rust', 'sand', 'denim', 'mustard', 'seafoam', 'cocoa', 'slate'];
+const LIGHT = [1, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 21, 27, 14, 14, 27, 22, 23, 24, 25, 26, 14, 14, 14, 24, 21, 22,
+  14, 14, 14, 22, 14, 23, 32, 27, 22, 25, 17, 24, 13, 15];
+const DARK = [0, 0, 0, 9, 9, 9, 0, 0, 3, 0, 11, 6, 7, 2, 15, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
+  16, 18, 25, 27, 26, 9, 7, 13, 8, 6, 3, 33, 0, 1];
 // materials: [top, front, side]
 const MATS = {
   2: [14, 15, 1], 3: [15, 1, 0], 4: [27, 16, 2], 5: [22, 27, 13], 6: [24, 10, 11], 7: [21, 12, 7], 8: [22, 17, 3],
   9: [14, 14, 15], 10: [27, 16, 2], 11: [1, 0, 0], 12: [19, 5, 9], 13: [18, 4, 9], 14: [21, 26, 7],
 };
-const THEME_GROUND = [[14, 15, 1], [18, 4, 9], [23, 4, 9], [22, 17, 3], [21, 12, 7]];
+const THEME_GROUND = [[14, 15, 1], [18, 4, 9], [23, 4, 9], [22, 17, 3], [21, 12, 7], [24, 10, 11], [32, 26, 34], [30, 25, 37]];
+const HANG = 31;
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
-let cv, ctx, iw = 480, ih = 300, buf, img, img32, PAL32, bwMask = 0;
+let cv, ctx, iw = 480, ih = 300, buf, img, img32, PAL32, PALF, bwMask = 0;
 let jitterSeed = 0, wob = 0.6;
 function setup(canvas) {
   cv = canvas; ctx = cv.getContext('2d');
-  PAL32 = new Uint32Array(28);
   const le = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
-  for (let i = 0; i < 28; i++) {
+  const pack = (r, g, b) => le ? (255 << 24) | (b << 16) | (g << 8) | r : (r << 24) | (g << 16) | (b << 8) | 255;
+  // three looks for the versions of a 4D level: normal, Image > Invert Colors, and the colours rotated
+  PALF = [new Uint32Array(NPAL), new Uint32Array(NPAL), new Uint32Array(NPAL)];
+  for (let i = 0; i < NPAL; i++) {
     const h = PAL[i]; const r = parseInt(h.slice(1, 3), 16), g = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16);
-    PAL32[i] = le ? (255 << 24) | (b << 16) | (g << 8) | r : (r << 24) | (g << 16) | (b << 8) | 255;
+    PALF[0][i] = pack(r, g, b); PALF[1][i] = pack(255 - r, 255 - g, 255 - b); PALF[2][i] = pack(b, r, g);
   }
+  PAL32 = PALF[0];
 }
 function resize(w, h) {
   iw = w; ih = h; cv.width = w; cv.height = h;
@@ -977,9 +1241,19 @@ function resize(w, h) {
 }
 // black & white mode (world 1): every colour but black and white becomes a dither of its brightness
 const LUM = PAL.map(h => { const r = parseInt(h.slice(1, 3), 16), g = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16); return (0.3 * r + 0.59 * g + 0.11 * b) / 255; });
-function present(bw) {
+// wf: {a, b, t} = going from look a to look b, wiping left to right (t 0..1)
+function present(bw, wf) {
   const n = iw * ih;
-  if (!bw) { for (let i = 0; i < n; i++) img32[i] = PAL32[buf[i]]; }
+  if (!bw && wf && (wf.a || wf.b)) {
+    const A = PALF[wf.a], B = PALF[wf.b];
+    for (let y = 0, i = 0; y < ih; y++) {
+      const edge = wf.t >= 1 ? iw : wf.t * (iw + 24) - 12 + Math.sin(y * 0.15) * 6;
+      for (let x = 0; x < iw; x++, i++) img32[i] = (x < edge ? B : A)[buf[i]];
+    }
+    const ex = wf.t * (iw + 24) - 12;
+    if (wf.t > 0 && wf.t < 1) for (let y = 0; y < ih; y++) { const x = Math.round(ex + Math.sin(y * 0.15) * 6); if (x >= 0 && x < iw) img32[y * iw + x] = PALF[0][0]; }
+  }
+  else if (!bw) { for (let i = 0; i < n; i++) img32[i] = PAL32[buf[i]]; }
   else {
     const W32 = PAL32[14], B32 = PAL32[0];
     for (let y = 0, i = 0; y < ih; y++) for (let x = 0; x < iw; x++, i++) {
@@ -1112,7 +1386,7 @@ function useCam(cam, shx, shy) {
   const rl = Math.hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl;
   // up = r x f
   ux = ry * fz - rz * fy; uy = rz * fx - rx * fz; uz = rx * fy - ry * fx;
-  C = { ex: e[0], ey: e[1], ez: e[2], fx, fy, fz, rx, ry, rz, ux, uy, uz, dist, p: cam.p, s: cam.s, cx: iw / 2 + (shx || 0), cy: ih / 2 + (shy || 0) };
+  C = { ex: e[0], ey: e[1], ez: e[2], fx, fy, fz, rx, ry, rz, ux, uy, uz, dist, p: cam.p, s: cam.s, cx: iw / 2 + (shx || 0), cy: ih / 2 + (shy || 0), my: cam.fy === undefined ? 1 : cam.fy };
 }
 const P = { x: 0, y: 0, d: 0, k: 1 };
 function proj(x, y, z) {
@@ -1122,7 +1396,7 @@ function proj(x, y, z) {
   const cz = dx * C.fx + dy * C.fy + dz * C.fz;
   const pk = C.p > 0 ? (cz > 0.3 ? C.dist / cz : 1e3) : 1;
   const k = C.s * (1 + (pk - 1) * C.p);
-  P.x = C.cx + cx * k; P.y = C.cy - cy * k; P.d = cz; P.k = k;
+  P.x = C.cx + cx * k; P.y = C.cy - cy * k * C.my; P.d = cz; P.k = k;
   return P;
 }
 
@@ -1248,12 +1522,15 @@ function drawWorld(L, st, view, fx) {
   frameNo++;
   lattice(L);
   const W = L.W, H = L.H, D = L.D;
-  const slab = view.slab, flat = view.flat, topness = view.top;
+  const slab = view.slab, flat = view.flat, topness = view.top, lineness = view.line || 0, ly = view.ly, lz = view.lz;
   // visible x range
   const span = (iw / C.s) * (C.p > 0.5 ? 1.4 : 0.62) + 6;
   const cxw = view.cx;
   const xa = Math.max(0, Math.floor(cxw - span)), xb = Math.min(W - 1, Math.ceil(cxw + span));
   const inSlab = z => z === slab || z === slab + 1;
+  const onLine = (y, z) => y === ly && z === lz;
+  // which cells still exist in this view (2D: the slice; 1D: the line)
+  const keep = (x, y, z) => lineness >= 0.999 ? onLine(y, z) : flat >= 0.999 ? inSlab(z) : true;
   const opaque = (x, y, z) => {
     if (x < 0 || x >= W || y < 0 || y >= H || z < 0 || z >= D) return false;
     const i = x + W * (y + H * z), t = L.cell[i];
@@ -1263,14 +1540,19 @@ function drawWorld(L, st, view, fx) {
   };
   const visibleCell = (x, y, z) => flat >= 0.999 ? inSlab(z) : true;
   // ghost slices (2D only)
-  if (view.ghost > 0.01) drawGhosts(L, st, xa, xb, slab, view.ghost, opaque);
+  if (lineness >= 0.999) drawGhosts(L, st, xa, xb, lz, 1, opaque, (x, y, z) => onLine(y, z));
+  else if (view.ghost > 0.01) drawGhosts(L, st, xa, xb, slab + 1, view.ghost, opaque, (x, y, z) => inSlab(z));
+  // the line itself: ruled across the page
+  if (lineness > 0.5) {
+    for (const yy of [ly, ly + 1]) { proj(xa - 2, yy, lz + 1); const x0 = P.x, y0 = P.y; proj(xb + 3, yy, lz + 1); line(x0, y0, P.x, P.y, 0); }
+  }
   // collect cells
   const list = [];
   for (let z = 0; z < D; z++) for (let y = 0; y < H; y++) for (let x = xa; x <= xb; x++) {
     const i = x + W * (y + H * z), t = L.cell[i];
     if (!t) continue;
     if (t === 2 && (st.br & (1 << L.crackId[i]))) continue;
-    if (flat >= 0.999 && !inSlab(z)) continue;
+    if (!keep(x, y, z)) continue;
     const ddx = x + 0.5 - C.ex, ddy = y + 0.5 - C.ey, ddz = z + 0.5 - C.ez;
     list.push({ k: 0, x, y, z, t, m: L.mat[i], d: ddx * ddx + ddy * ddy + ddz * ddz });
   }
@@ -1280,25 +1562,25 @@ function drawWorld(L, st, view, fx) {
   list.sort((a, b) => b.d - a.d);
   const hideFlat = (nx, ny, nz) => {
     if (!opaque(nx, ny, nz)) return false;
-    if (flat >= 0.999 && !inSlab(nz)) return false;
-    return true;
+    return keep(nx, ny, nz);
   };
   const edgeFn = (x, y, z, ax, ay, az, n, m) => {
     // stroke unless the neighbour continues this face with the same material
     if (!opaque(ax, ay, az)) return true;
-    if (flat >= 0.999 && !inSlab(az)) return true;
+    if (!keep(ax, ay, az)) return true;
     const i = ax + W * (ay + H * az);
     if (L.mat[i] !== m) return true;
     const bx = ax + n[0], by = ay + n[1], bz = az + n[2];
-    if (opaque(bx, by, bz) && !(flat >= 0.999 && !inSlab(bz))) return true;
+    if (opaque(bx, by, bz) && keep(bx, by, bz)) return true;
     return false;
   };
   const optsSolid = { hide: hideFlat, edge: edgeFn, alpha: 1 };
   for (const e of list) {
     if (e.k) { e.draw(e); continue; }
-    if (e.t === 4) { drawSpike(L, e.x, e.y, e.z, flat < 0.999 || inSlab(e.z) ? 1 : 0); continue; }
+    if (e.t === 4) { drawSpike(L, e.x, e.y, e.z, keep(e.x, e.y, e.z) ? 1 : 0, e.m === HANG); continue; }
     let alpha = 1;
     if (flat > 0.001 && flat < 0.999 && !inSlab(e.z)) alpha = 1 - flat;
+    if (lineness > 0.001 && lineness < 0.999 && !onLine(e.y, e.z)) alpha = Math.min(alpha, 1 - lineness);
     if (e.t === 3) {
       // clouds: see-through from above
       const a = topness > 0.01 ? 1 - topness * 0.7 : alpha;
@@ -1308,21 +1590,45 @@ function drawWorld(L, st, view, fx) {
     optsSolid.alpha = alpha;
     drawCell(L, e.x, e.y, e.z, e.m, optsSolid);
   }
+  // 4D view: what the other versions have here, as dotted outlines
+  if (view.four > 0.5 && L.Wn > 1) drawOtherVersions(L, st, xa, xb);
   // zones on top
   for (const Z of L.zones) drawZone(Z, view);
 }
+function drawOtherVersions(L, st, xa, xb) {
+  const W = L.W, H = L.H, D = L.D, cur = L.cell;
+  const col = [20, 21, 18];
+  for (let w = 0; w < L.Wn; w++) {
+    if (w === (st.w || 0)) continue;
+    const other = L.slices[w];
+    const there = (x, y, z) => x >= xa && x <= xb && y >= 0 && y < H && z >= 0 && z < D && other[x + W * (y + H * z)] === 1 && cur[x + W * (y + H * z)] !== 1;
+    for (let z = 0; z < D; z++) for (let y = 0; y < H; y++) for (let x = xa; x <= xb; x++) {
+      if (!there(x, y, z)) continue;
+      for (const f of drawBoxFaces({ x0: x, y0: y, z0: z, x1: x + 1, y1: y + 1, z1: z + 1 })) {
+        const n = FACES[f.fi].n;
+        if (there(x + n[0], y + n[1], z + n[2])) continue;
+        if (f.fi === 2 || f.fi === 4) poly(f.xs, f.ys, 4, col[w % 3], 3);
+        for (let k = 0; k < 4; k++) {
+          const o = FACES[f.fi].out[k];
+          if (there(x + o[0], y + o[1], z + o[2])) continue;
+          line(f.xs[k], f.ys[k], f.xs[(k + 1) & 3], f.ys[(k + 1) & 3], col[w % 3], 2);
+        }
+      }
+    }
+  }
+}
 function cellIs(L, x, y, z, t) { return x >= 0 && y >= 0 && z >= 0 && x < L.W && y < L.H && z < L.D && L.cell[x + L.W * (y + L.H * z)] === t; }
 
-function drawGhosts(L, st, xa, xb, slab, a, opaque) {
-  // union of the other slices, drawn as dotted outlines
+function drawGhosts(L, st, xa, xb, plane, a, opaque, mineFn) {
+  // everything that is not in this view any more, drawn as dotted outlines
   const W = L.W, H = L.H, D = L.D;
   const g = (x, y) => {
     if (x < 0 || x >= W || y < 0 || y >= H) return false;
     let other = false, mine = false;
-    for (let z = 0; z < D; z++) { const s = opaque(x, y, z) || L.cell[x + W * (y + H * z)] === 3; if (!s) continue; if (z === slab || z === slab + 1) mine = true; else other = true; }
+    for (let z = 0; z < D; z++) { const s = opaque(x, y, z) || L.cell[x + W * (y + H * z)] === 3; if (!s) continue; if (mineFn(x, y, z)) mine = true; else other = true; }
     return other && !mine;
   };
-  const z = slab + 1;
+  const z = plane;
   for (let y = 0; y < H; y++) for (let x = xa; x <= xb; x++) {
     if (!g(x, y)) continue;
     const p00 = lp(x, y, z + 1), p10 = lp(x + 1, y, z + 1), p11 = lp(x + 1, y + 1, z + 1), p01 = lp(x, y + 1, z + 1);
@@ -1335,17 +1641,18 @@ function drawGhosts(L, st, xa, xb, slab, a, opaque) {
   }
 }
 
-function drawSpike(L, x, y, z, alpha) {
+function drawSpike(L, x, y, z, alpha, hang) {
   if (alpha <= 0) return;
-  // two little pyramids along x, two along z
+  // two little pyramids along x, two along z (pointing down when they hang from a ceiling)
+  const by = hang ? y + 1 : y;
   for (const [ox, oz] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
     const cx = x + ox, cz = z + oz, b = 0.24;
-    const apex = [cx, y + 0.62, cz];
-    const base = [[cx - b, y, cz + b], [cx + b, y, cz + b], [cx + b, y, cz - b], [cx - b, y, cz - b]];
+    const apex = [cx, hang ? y + 0.38 : y + 0.62, cz];
+    const base = [[cx - b, by, cz + b], [cx + b, by, cz + b], [cx + b, by, cz - b], [cx - b, by, cz - b]];
     const tris = [];
     for (let i = 0; i < 4; i++) {
       const a0 = base[i], a1 = base[(i + 1) & 3];
-      const n = [(a0[0] + a1[0]) / 2 - cx, 0.35, (a0[2] + a1[2]) / 2 - cz];
+      const n = [(a0[0] + a1[0]) / 2 - cx, hang ? -0.35 : 0.35, (a0[2] + a1[2]) / 2 - cz];
       const fcx = (a0[0] + a1[0] + apex[0]) / 3, fcy = (a0[1] + a1[1] + apex[1]) / 3, fcz = (a0[2] + a1[2] + apex[2]) / 3;
       const vx = C.ex - fcx, vy = C.ey - fcy, vz = C.ez - fcz;
       const facing = C.p > 0.01 ? vx * n[0] + vy * n[1] + vz * n[2] : -(C.fx * n[0] + C.fy * n[1] + C.fz * n[2]);
@@ -1389,7 +1696,7 @@ function setWobble(w) { wob = w; }
 
 Object.assign(SP, {
   R: {
-    PAL, PAL_NAMES, LIGHT, DARK, MATS, setup, resize, present, clear, px, hspan, poly, line, thick, rect, rectOut, disc, ring, spray, text, textMask,
+    PAL, PAL_NAMES, LIGHT, DARK, MATS, NPAL, NCLASSIC, setup, resize, present, clear, px, hspan, poly, line, thick, rect, rectOut, disc, ring, spray, text, textMask,
     useCam, proj, P, drawWorld, drawBox, drawBoxFaces, boil, setWobble, hash, get iw() { return iw; }, get ih() { return ih; }, get C() { return C; }, get buf() { return buf; },
   },
 });
@@ -1488,17 +1795,19 @@ SP.A = { init, resume, play, music, setMuted, setMusic, get muted() { return mut
 // a simple platformer: playing one level (camera, shifting between views, effects)
 (function (SP) {
 const R = SP.R, A = SP.A;
-const N = SP.N, SIZES = SP.SIZES;
+const N = SP.N, SIZES = SP.SIZES, isFlat = SP.isFlat;
+const LOOK = w => w % 3;   // version w of a 4D level is drawn normal, inverted, or rotated
 const G = {
   L: null, st: null, cpSnap: null, mode: 0, tr: null, follow: null, parts: [], shake: 0, flash: 0, stamp: null,
   toast: null, dieT: 0, winT: 0, time: 0, acc: 0, colour: 20, hooks: {}, paused: false, sq: 0, frozen: false,
-  infinite: null, hint: null, bw: false, ghostOk: true, sayQ: [],
+  infinite: null, hint: null, bw: false, ghostOk: true, sayQ: [], wf: null, curW: 0, isKnown: () => true,
 };
 const REASON = {
   banned: 'that view is not allowed in this level.', zone: 'that view is not allowed in the red zone.',
   noroom: 'no room to do that here.', nothing: "there's nothing down there to stand on.", air: 'feet on the ground first.',
   noshifts: 'no shifts left. press R to try again.', same: '',
 };
+const STAMP = ['2D', '3D', "bird's eye", '1D', '4D', 'upside down'];
 
 function start(def, opts) {
   opts = opts || {};
@@ -1514,10 +1823,12 @@ function start(def, opts) {
   G.levelTime = 0; G.deaths = 0;
   G.frozen = false;
   G.acc = 0;
+  G.curW = G.st.w; G.wf = null;
 }
 function restartFromCp() {
   G.st = SP.newState(G.L, G.cpSnap);
   G.mode = G.st.m; G.tr = null; G.dieT = 0; G.follow = null;
+  G.curW = G.st.w; G.wf = null;
 }
 
 // ---------- camera ----------
@@ -1528,19 +1839,21 @@ function scales() {
 function camFor(m, st, f) {
   const L = G.L, S = scales();
   const clampX = (x, half) => L.W < half * 2 - 2 ? L.W / 2 : Math.max(half - 1, Math.min(L.W - half + 1, x));
-  if (m === 0) {
+  if (m === 0 || m === 5 || m === 3) {
     const vis = R.ih / S.s2;
-    let ty = f.y + 1.6;
-    ty = Math.max(ty, vis / 2 - 1.2);
+    let ty = m === 3 ? f.y + 0.5 : m === 5 ? f.y + 0.2 : f.y + 1.6;
+    if (m !== 3) ty = m === 5 ? Math.min(ty, L.H - vis / 2 + 1.2) : Math.max(ty, vis / 2 - 1.2);
     const tx = clampX(f.x, R.iw / S.s2 / 2);
-    return { eye: [tx, ty, st.z + 1 + 60], tgt: [tx, ty, st.z + 1], up: [0, 1, 0], p: 0, s: S.s2 };
+    const zc = m === 3 ? st.z + 0.5 : st.z + 1;
+    return { eye: [tx, ty, zc + 60], tgt: [tx, ty, zc], up: [0, 1, 0], p: 0, s: S.s2, fy: m === 5 ? -1 : 1 };
   }
-  if (m === 1) {
+  if (m === 1 || m === 4) {
     const tgt = [clampX(f.x, R.iw / S.s3 / 2 - 2), f.y + 0.9, L.D / 2 + 0.5];
-    return { eye: [tgt[0], tgt[1] + 6.5, tgt[2] + 12.5], tgt, up: [0, 1, 0], p: 1, s: S.s3 };
+    if (m === 4) return { eye: [tgt[0] + 3.5, tgt[1] + 8.5, tgt[2] + 11], tgt, up: [0, 1, 0], p: 1, s: S.s3 * 0.92, fy: 1 };
+    return { eye: [tgt[0], tgt[1] + 6.5, tgt[2] + 12.5], tgt, up: [0, 1, 0], p: 1, s: S.s3, fy: 1 };
   }
   const tgt = [clampX(f.x, R.iw / S.st / 2), f.y, L.D / 2];
-  return { eye: [tgt[0], tgt[1] + 60, tgt[2] + 0.0001], tgt, up: [0, 0, -1], p: 0, s: S.st };
+  return { eye: [tgt[0], tgt[1] + 60, tgt[2] + 0.0001], tgt, up: [0, 0, -1], p: 0, s: S.st, fy: 1 };
 }
 function v3(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
 function norm(a) { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
@@ -1560,7 +1873,8 @@ function blendCam(a, b, t) {
   const dir = slerp(norm(da), norm(db), t);
   const dist = Math.exp(Math.log(la) + (Math.log(lb) - Math.log(la)) * t);
   const tgt = v3(a.tgt, b.tgt, t);
-  return { eye: [tgt[0] + dir[0] * dist, tgt[1] + dir[1] * dist, tgt[2] + dir[2] * dist], tgt, up: norm(v3(a.up, b.up, t)), p: a.p + (b.p - a.p) * t, s: a.s + (b.s - a.s) * t };
+  const fa = a.fy === undefined ? 1 : a.fy, fb = b.fy === undefined ? 1 : b.fy;
+  return { eye: [tgt[0] + dir[0] * dist, tgt[1] + dir[1] * dist, tgt[2] + dir[2] * dist], tgt, up: norm(v3(a.up, b.up, t)), p: a.p + (b.p - a.p) * t, s: a.s + (b.s - a.s) * t, fy: fa + (fb - fa) * t };
 }
 const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
@@ -1577,7 +1891,9 @@ function shift(m) {
     let msg = REASON[why] || why;
     if (why === 'noroom' && m === 0 && SP.previewSize(G.L, G.st) === 2) msg = 'not enough room to be BIG here.';
     if (why === 'noroom' && m === 1) msg = 'no room to be a cube here.';
-    if (why === 'banned') msg = SP.MODE_NAMES[m] + ' is not allowed in this level.';
+    if (why === 'banned') msg = G.isKnown(m) ? SP.MODE_NAMES[m] + ' is not allowed in this level.' : 'nothing happens. (yet.)';
+    if (why === 'noroom' && m === 3) msg = 'something is in the way on that line.';
+    if (why === 'noroom' && m === 4) msg = 'no room for a cube here.';
     if (why === 'zone') msg = SP.MODE_NAMES[m] + ' is not allowed in the red zone.';
     say(msg, 2.2);
     if (G.hooks.nope) G.hooks.nope(why, m);
@@ -1586,13 +1902,15 @@ function shift(m) {
   A.play('shift', m);
   G.tr = { a: camA, from: before.m, to: m, t: 0, dur: 0.42, fromSt: before };
   G.flash = 0.1;
-  G.stamp = { text: m === 0 ? (G.st.k === 0 ? '2D (small)' : G.st.k === 2 ? '2D (BIG!)' : '2D') : m === 1 ? '3D' : "bird's eye", t: 0.9 };
+  const sz = G.st.k === 0 ? ' (small)' : G.st.k === 2 ? ' (BIG!)' : '';
+  G.stamp = { text: isFlat(m) ? STAMP[m] + sz : m === 4 ? '4D  (↑ ↓ to slide)' : STAMP[m], t: 0.9 };
   if (G.hooks.shift) G.hooks.shift(m, G.st);
 }
 function cycle(dir) {
   const st = G.st; if (!st) return;
-  for (let i = 1; i <= 3; i++) {
-    const m = (st.m + dir * i + 9) % 3;
+  const n = SP.MODES;
+  for (let i = 1; i <= n; i++) {
+    const m = (st.m + dir * i + n * 3) % n;
     if (!SP.bannedMode(G.L, st, m)) { shift(m); return; }
   }
 }
@@ -1605,6 +1923,7 @@ function update(dt, inp) {
   if (G.flash > 0) G.flash -= dt;
   if (G.stamp) { G.stamp.t -= dt; if (G.stamp.t <= 0) G.stamp = null; }
   if (G.toast) { G.toast.t -= dt; if (G.toast.t <= 0) G.toast = null; }
+  if (G.wf) { G.wf.t += dt / 0.45; if (G.wf.t >= 1) G.wf = null; }
   updateParts(dt);
   if (!G.st || G.paused) return;
   if (G.tr) {
@@ -1623,7 +1942,7 @@ function update(dt, inp) {
   G.levelTime += dt;
   G.acc += Math.min(dt, 0.1);
   const L = G.L, st = G.st;
-  const ein = { l: inp.l, r: inp.r, u: inp.u, d: inp.d, j: inp.j || (st.m === 0 && inp.u) };
+  const ein = { l: inp.l, r: inp.r, u: inp.u, d: inp.d, j: inp.j || (isFlat(st.m) && inp.u) };
   while (G.acc >= SP.DT) {
     G.acc -= SP.DT;
     const wasG = st.g;
@@ -1636,7 +1955,16 @@ function update(dt, inp) {
   followUpdate(dt);
 }
 function onEvent(e, st) {
-  const k = st.m === 0 ? SIZES[st.k] : 1;
+  const k = isFlat(st.m) ? SIZES[st.k] : 1;
+  if (e === 'wmove') {
+    A.play('shift', 4); A.play('pour');
+    G.wf = { a: LOOK(G.curW), b: LOOK(st.w), t: 0 }; G.curW = st.w;
+    G.stamp = { text: 'w = ' + st.w, t: 0.8 };
+    if (G.hooks.wmove) G.hooks.wmove(st.w);
+    return;
+  }
+  if (e === 'wblock') { A.play('nope'); G.shake = 0.15; say('something is in the way in that version.', 1.8); return; }
+  if (e === 'wedge') { A.play('nope'); say('there are only ' + G.L.Wn + ' versions of this picture.', 1.6); return; }
   if (e === 'jump') { A.play('jump', st.k); G.sq = -0.25; dust(st, 4, k); }
   else if (e === 'land') { A.play('land'); G.sq = 0.22; dust(st, 5, k); }
   else if (e === 'thud') { A.play('thud'); G.sq = 0.35; G.shake = 0.2; dust(st, 9, k); }
@@ -1652,10 +1980,10 @@ function onEvent(e, st) {
 }
 function followUpdate(dt, snap) {
   const st = G.st;
-  const s = st.m === 0 ? N * SIZES[st.k] : N;
-  const want = { x: st.x, y: st.y + (st.m === 0 ? s * 0.3 : 0) };
+  const s = isFlat(st.m) ? N * SIZES[st.k] : N;
+  const want = { x: st.x, y: st.y + (st.m === 0 ? s * 0.3 : st.m === 5 ? s * 0.7 : 0) };
   if (!G.follow) { G.follow = { x: want.x, y: want.y }; return; }
-  const kx = 1 - Math.exp(-dt * 7), ky = 1 - Math.exp(-dt * (st.m === 0 ? 4 : 6));
+  const kx = 1 - Math.exp(-dt * 7), ky = 1 - Math.exp(-dt * (isFlat(st.m) ? 4 : 6));
   G.follow.x += (want.x - G.follow.x) * kx;
   G.follow.y += (want.y - G.follow.y) * ky;
 }
@@ -1697,15 +2025,19 @@ function updateParts(dt) {
 // ---------- drawing ----------
 function viewParams() {
   const st = G.st, L = G.L;
-  let flat = st.m === 0 ? 1 : 0, top = st.m === 2 ? 1 : 0;
+  const fl = m => isFlat(m) || m === 3 ? 1 : 0;
+  let flat = fl(st.m), top = st.m === 2 ? 1 : 0, line = st.m === 3 ? 1 : 0, four = st.m === 4 ? 1 : 0;
   if (G.tr) {
     const t = ease(Math.min(1, G.tr.t));
-    const f0 = G.tr.from === 0 ? 1 : 0, f1 = G.tr.to === 0 ? 1 : 0;
+    const f0 = fl(G.tr.from), f1 = fl(G.tr.to);
     const t0 = G.tr.from === 2 ? 1 : 0, t1 = G.tr.to === 2 ? 1 : 0;
-    flat = f0 + (f1 - f0) * t; top = t0 + (t1 - t0) * t;
+    const l0 = G.tr.from === 3 ? 1 : 0, l1 = G.tr.to === 3 ? 1 : 0;
+    flat = f0 + (f1 - f0) * t; top = t0 + (t1 - t0) * t; line = l0 + (l1 - l0) * t;
+    four = G.tr.to === 4 ? t : G.tr.from === 4 ? 1 - t : 0;
   }
-  const slab = st.m === 0 ? st.z : (G.tr && G.tr.from === 0 ? G.tr.fromSt.z : Math.max(0, Math.min(L.D - 2, Math.round(st.z))));
-  return { flat, top, slab, ghost: G.ghostOk ? Math.max(0, flat * 2 - 1) : 0, cx: G.follow ? G.follow.x : st.x };
+  const ls = st.m === 3 ? st : G.tr && G.tr.from === 3 ? G.tr.fromSt : null;
+  const zs = st.m === 3 ? Math.min(L.D - 2, st.z) : isFlat(st.m) ? st.z : (G.tr && isFlat(G.tr.from) ? G.tr.fromSt.z : Math.max(0, Math.min(L.D - 2, Math.round(st.z))));
+  return { flat, top, line, four, ly: ls ? ls.y : -99, lz: ls ? ls.z : -99, slab: zs, ghost: G.ghostOk && line < 0.5 ? Math.max(0, flat * 2 - 1) : 0, cx: G.follow ? G.follow.x : st.x };
 }
 function draw() {
   const L = G.L, st = G.st;
@@ -1719,15 +2051,19 @@ function draw() {
   drawBackdrop(view);
   // in-world things
   const extras = [];
-  const inSlab = z => view.flat < 0.5 || z === view.slab || z === view.slab + 1;
+  const inSlab = (z, o, h) => {
+    if (o && !SP.wOk(o, st)) return false;
+    if (view.line > 0.5) return z === view.lz && view.ly >= o.y - 0.5 && view.ly < o.y + (h || 1);
+    return view.flat < 0.5 || z === view.slab || z === view.slab + 1;
+  };
   const g = L.goal;
-  if (g) extras.push({ k: 1, x: g.x + 0.5, y: g.y + 1, z: g.z + 0.5, draw: () => drawFlag(g, inSlab(g.z) ? 1 : 0.35, view) });
+  if (g) extras.push({ k: 1, x: g.x + 0.5, y: g.y + 1, z: g.z + 0.5, draw: () => drawFlag(g, inSlab(g.z, g, 2) ? 1 : 0.35, view) });
   const sw = L.swatch;
-  if (sw && !st.got) extras.push({ k: 1, x: sw.x + 0.5, y: sw.y + 0.5, z: sw.z + 0.5, draw: () => drawSwatch(sw, inSlab(sw.z) ? 1 : 0.35) });
-  L.cps.forEach((c, i) => extras.push({ k: 1, x: c.x + 0.5, y: c.y + 1, z: c.z + 0.5, draw: () => drawCp(c, i <= st.cp, inSlab(c.z) ? 1 : 0.35) }));
+  if (sw && !st.got) extras.push({ k: 1, x: sw.x + 0.5, y: sw.y + 0.5, z: sw.z + 0.5, draw: () => drawSwatch(sw, inSlab(sw.z, sw) ? 1 : 0.35) });
+  L.cps.forEach((c, i) => extras.push({ k: 1, x: c.x + 0.5, y: c.y + 1, z: c.z + 0.5, draw: () => drawCp(c, i <= st.cp, inSlab(c.z, c, 2) ? 1 : 0.35) }));
   for (const sgn of L.signs) extras.push({ k: 1, x: sgn.x + 0.5, y: sgn.y + 1, z: sgn.z + 0.5, draw: () => drawSign(sgn) });
   if (!st.dead) {
-    const s = st.m === 0 ? N * SIZES[st.k] : N;
+    const s = isFlat(st.m) ? N * SIZES[st.k] : N;
     extras.push({ k: 1, x: st.x, y: st.y + s / 2, z: st.z + 0.9, bias: view.flat > 0.5 ? 1e6 : 0.5, draw: () => drawPlayer(view) });
   }
   R.drawWorld(L, st, view, { extras });
@@ -1741,12 +2077,14 @@ function draw() {
   }
   drawOverlay(view);
   if (G.hooks.hud) G.hooks.hud();
-  R.present(G.bw);
+  const lk = LOOK(st.w || 0);
+  R.present(G.bw, G.wf ? G.wf : lk ? { a: lk, b: lk, t: 1 } : null);
 }
 function drawBackdrop(view) {
   const iw = R.iw, ih = R.ih;
-  // sun scribble, top right
-  const sx = iw - 34, sy = 30;
+  const my = R.C ? R.C.my : 1, Y = y => ih / 2 + (y - ih / 2) * my;
+  // sun scribble, top right (bottom right when the picture is upside down)
+  const sx = iw - 34, sy = Y(30);
   R.disc(sx, sy, 13, 17);
   R.ring(sx, sy, 13, 0);
   for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + G.time * 0.3; R.line(sx + Math.cos(a) * 17, sy + Math.sin(a) * 17, sx + Math.cos(a) * 23, sy + Math.sin(a) * 23, 0); }
@@ -1754,8 +2092,8 @@ function drawBackdrop(view) {
   const par = G.follow ? G.follow.x * 4 * (view.flat > 0.5 ? 1 : 0.3) : 0;
   for (let i = 0; i < 4; i++) {
     let x = ((i * 157 - par * (0.3 + i * 0.1)) % (iw + 120) + iw + 120) % (iw + 120) - 60;
-    const y = 22 + (i * 37) % 60;
-    cloudDoodle(x, y, 16 + (i % 2) * 6);
+    const y = Y(22 + (i * 37) % 60);
+    if (Math.abs(my) > 0.25) cloudDoodle(x, y, 16 + (i % 2) * 6);
   }
   // a doodled bird in bird's eye: none. birds in 3D/2D
 }
@@ -1767,12 +2105,19 @@ function cloudDoodle(x, y, r) {
 function shadesOf(c) { return [R.LIGHT[c], c, R.DARK[c]]; }
 function drawPlayer(view) {
   const st = G.st;
-  const s = st.m === 0 ? N * SIZES[st.k] : N;
+  const s = isFlat(st.m) ? N * SIZES[st.k] : N;
   let sq = G.sq || 0;
   const sxw = s * (1 + sq * 0.5), syh = s * (1 - sq);
-  const x0 = st.x - sxw / 2, x1 = st.x + sxw / 2, y0 = st.y, y1 = st.y + syh;
+  let x0 = st.x - sxw / 2, x1 = st.x + sxw / 2, y0 = st.y, y1 = st.y + syh;
+  // upside down: squash towards the ceiling it stands on
+  if (st.m === 5) { y1 = st.y + s; y0 = y1 - syh; }
   // in 2D the depth stays the real 1.8 so it looks right while turning
-  const z0 = st.z, z1 = st.z + N;
+  let z0 = st.z, z1 = st.z + N;
+  // 1D: the cube is squashed into a thick line
+  const lin = view.line || 0;
+  if (lin > 0) { const h = 1.8 - 1.35 * lin; y0 = st.y + 0.5 - h / 2; y1 = st.y + 0.5 + h / 2; if (st.m === 3) { z0 = st.z; z1 = st.z + 1; } }
+  // the face is drawn upside down when the picture is (so it looks right way up on screen)
+  const fv = v => (R.C && R.C.my < 0) ? 1 - v : v;
   const mt = G.bw ? [14, 14, 14] : shadesOf(G.colour);
   const faces = R.drawBox(x0, y0, z0, x1, y1, z1, mt, { jit: 0.8 });
   // the face goes on the front, or on top when looking down
@@ -1794,12 +2139,12 @@ function drawPlayer(view) {
   const fw = Math.abs(face.xs[2] - face.xs[0]) + 1;
   const ew = Math.max(1, fw * 0.1), eh = blink ? 1 : Math.max(2, fw * 0.2);
   for (const u of [0.32 + look, 0.66 + look]) {
-    const [ex, ey] = bil(u, 0.62);
+    const [ex, ey] = bil(u, fv(0.62));
     R.rect(ex - ew / 2, ey - eh / 2, Math.max(1, ew), eh, 0);
   }
   if (st.dead) return;
-  const [m0x, m0y] = bil(0.38 + look, 0.32), [m1x, m1y] = bil(0.62 + look, 0.32);
-  const [mcx, mcy] = bil(0.5 + look, 0.27);
+  const [m0x, m0y] = bil(0.38 + look, fv(0.32)), [m1x, m1y] = bil(0.62 + look, fv(0.32));
+  const [mcx, mcy] = bil(0.5 + look, fv(0.27));
   R.line(m0x, m0y, mcx, mcy, 0); R.line(mcx, mcy, m1x, m1y, 0);
 }
 function area(f) { const xs = f.xs, ys = f.ys; return (xs[0] * ys[1] - xs[1] * ys[0]) + (xs[1] * ys[2] - xs[2] * ys[1]) + (xs[2] * ys[3] - xs[3] * ys[2]) + (xs[3] * ys[0] - xs[0] * ys[3]); }
@@ -1871,10 +2216,22 @@ function drawOverlay(view) {
   }
   // depth/size hint in 3D and bird's eye: which size you'd be in 2D
   const st = G.st;
-  if (st.m !== 0 && !st.dead && !G.tr && (G.L.smallMax >= 0 || G.L.bigMin < 99)) {
+  if (!isFlat(st.m) && !st.dead && !G.tr && (G.L.smallMax >= 0 || G.L.bigMin < 99)) {
     const k = SP.previewSize(G.L, st);
     const label = k === 0 ? 'in 2D you will be: small' : k === 2 ? 'in 2D you will be: BIG' : 'in 2D you will be: normal';
     R.text(label, 8, ih - 22, 0, 12, { outline: 14 });
+  }
+  // 4D: which version you are in, as a little ladder of pictures
+  if (G.L.Wn > 1) {
+    const n = G.L.Wn, bw = 22, bh = 15, x = iw - bw - 10, y0 = Math.round(ih / 2 - n * (bh + 5) / 2);
+    const big = st.m === 4 || (G.tr && G.tr.to === 4);
+    for (let w = 0; w < n; w++) {
+      const y = y0 + w * (bh + 5);
+      R.rect(x, y, bw, bh, w === st.w ? 17 : 14);
+      R.rectOut(x, y, bw, bh, 0, w === st.w ? 0 : 2);
+      R.text('w' + w, x + bw / 2, y + 2, 0, 10, { align: 'center' });
+    }
+    R.text(big ? '↑↓' : '4D', x + bw / 2, y0 - 16, 0, 11, { align: 'center', outline: 14 });
   }
   if (G.L.maxShifts) {
     const left = G.L.maxShifts - st.sh;
@@ -1902,10 +2259,15 @@ const COLOR_OF = {
   '3-1': 19, '3-2': 5, '3-3': 24, '3-4': 6, '3-5': 25,
   '4-1': 21, '4-2': 7, '4-3': 12, '4-4': 26, '4-5': 3,
   '5-1': 22, '5-2': 23, '5-3': 8, '5-4': 10,
+  // custom colours
+  '6-1': 28, '6-2': 29, '6-3': 30, '6-4': 31,
+  '7-1': 32, '7-2': 33, '7-3': 34, '7-4': 35,
+  '8-1': 36, '8-2': 37, '8-3': 38, '8-4': 39, '8-5': 40,
 };
-const INF_COLS = [[10, 9], [25, 11]];   // canvases painted in one Infinite run -> colour
+const INF_COLS = [[10, 9], [15, 41], [25, 11]];   // canvases painted in one Infinite run -> colour
+const NCOL = R.NPAL;
 const SAVE_KEY = 'simpleplat_v1';
-let save = { done: {}, sw: {}, col: 20, seen3d: 0, seenTop: 0, inf: { best: 0, runs: 0 }, infCols: {}, mute: 0, music: 1, intro: {} };
+let save = { done: {}, sw: {}, col: 20, seen3d: 0, seenTop: 0, seen1d: 0, seen4d: 0, seenFlip: 0, inf: { best: 0, runs: 0 }, infCols: {}, mute: 0, music: 1, intro: {} };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s) save = Object.assign(save, s); } catch (e) { }
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { } }
 function unlockedCols() {
@@ -1915,8 +2277,8 @@ function unlockedCols() {
   return set;
 }
 function levelIndex(id) { return LEVELS.findIndex(l => l.id === id); }
-function isUnlocked(i) { return i === 0 || !!save.done[LEVELS[i - 1].id] || !!save.done[LEVELS[i].id]; }
-function infUnlocked() { const w3 = LEVELS.filter(l => l.w === 2); return w3.length > 0 && w3.every(l => save.done[l.id]); }
+function isUnlocked(i) { return i === 0 || !!save.all || !!save.done[LEVELS[i - 1].id] || !!save.done[LEVELS[i].id]; }
+function infUnlocked() { const w3 = LEVELS.filter(l => l.w === 2); return !!save.all || (w3.length > 0 && w3.every(l => save.done[l.id])); }
 
 const ui = { screen: 'title', lvl: 0, keys: { l: 0, r: 0, u: 0, d: 0, j: 0 }, caption: null, dialog: null, wipe: null, titleT: 0, inf: null };
 SP.ui = ui;
@@ -1948,6 +2310,9 @@ function icon(kind) {
   else if (kind === 'top') { P('#fff', 2, 6, 12, 5); line('#000', 1, 8, 4, 5); line('#000', 4, 5, 11, 5); line('#000', 11, 5, 14, 8); line('#000', 1, 8, 4, 11); line('#000', 4, 11, 11, 11); line('#000', 11, 11, 14, 8); P('#0080ff', 6, 6, 4, 5); P('#000', 7, 7, 2, 3); line('#000', 5, 2, 7, 3); line('#000', 7, 3, 9, 2); line('#000', 9, 2, 11, 3); }
   else if (kind === 'redo') { line('#000', 4, 4, 11, 4); line('#000', 12, 5, 12, 10); line('#000', 11, 11, 4, 11); line('#000', 3, 10, 3, 7); P('#000', 1, 7, 5, 1, 2, 8, 3, 1, 3, 9, 1, 1); }
   else if (kind === 'pause') { P('#000', 4, 3, 3, 10, 9, 3, 3, 10); }
+  else if (kind === '1d') { P('#000', 0, 7, 16, 2); P('#0000ff', 5, 5, 6, 6); P('#000', 5, 4, 6, 1, 5, 11, 6, 1, 4, 5, 1, 6, 11, 5, 1, 6, 7, 6, 1, 1, 9, 6, 1, 1); }
+  else if (kind === '4d') { P('#ff80ff', 5, 5, 6, 6); line('#000', 1, 1, 14, 1); line('#000', 14, 1, 14, 14); line('#000', 14, 14, 1, 14); line('#000', 1, 14, 1, 1); line('#800080', 5, 5, 10, 5); line('#800080', 10, 5, 10, 10); line('#800080', 10, 10, 5, 10); line('#800080', 5, 10, 5, 5); line('#000', 1, 1, 5, 5); line('#000', 14, 1, 10, 5); line('#000', 14, 14, 10, 10); line('#000', 1, 14, 5, 10); }
+  else if (kind === 'flip') { P('#808080', 0, 1, 16, 2); P('#0000ff', 4, 3, 8, 8); P('#000', 3, 3, 1, 8, 12, 3, 1, 8, 3, 11, 10, 1, 6, 7, 1, 2, 9, 7, 1, 2, 6, 5, 4, 1); line('#000', 2, 13, 2, 15); line('#000', 13, 13, 13, 15); P('#000', 1, 14, 3, 1, 12, 14, 3, 1); }
   else if (kind === 'help') { x.fillStyle = '#000'; x.font = 'bold 13px Tahoma'; x.fillText('?', 4, 13); }
   else if (kind === 'title') { P('#0000ff', 3, 3, 10, 10); P('#000', 2, 2, 12, 1, 2, 13, 12, 1, 2, 2, 1, 12, 13, 2, 1, 12, 5, 6, 1, 2, 9, 6, 1, 2); }
   return c;
@@ -1957,6 +2322,9 @@ const TOOLS = [
   { id: 'm0', icon: '2d', tip: '2D  (key 2)', act: () => G.shift(0) },
   { id: 'm1', icon: '3d', tip: '3D  (key 3)', act: () => G.shift(1) },
   { id: 'm2', icon: 'top', tip: "bird's eye  (key B)", act: () => G.shift(2) },
+  { id: 'm3', icon: '1d', tip: '1D  (key 1)', act: () => G.shift(3) },
+  { id: 'm4', icon: '4d', tip: '4D  (key 4, then ↑ ↓)', act: () => G.shift(4) },
+  { id: 'm5', icon: 'flip', tip: 'upside down  (key F)', act: () => G.shift(5) },
   { id: 'rs', icon: 'redo', tip: 'start the level again  (R)', act: () => restart() },
   { id: 'ps', icon: 'pause', tip: 'pause  (Esc)', act: () => togglePause() },
   { id: 'hp', icon: 'help', tip: 'help  (H)', act: () => showHelp() },
@@ -1967,20 +2335,29 @@ for (const t of TOOLS) {
   b.addEventListener('pointerdown', e => { e.preventDefault(); A.resume(); if (ui.screen !== 'title') t.act(); });
   $('toolgrid').appendChild(b); toolEls[t.id] = b;
 }
+// has the player met this view yet? (unknown views stay hidden in the toolbox)
+const SEEN = [null, 'seen3d', 'seenTop', 'seen1d', 'seen4d', 'seenFlip'];
+function knownMode(m) {
+  if (m === 0) return true;
+  const play = ui.screen === 'play' || ui.screen === 'inf';
+  const st = G.st, L = G.L;
+  return !!(save[SEEN[m]] || (play && L && !(L.ban & SP.MBIT[m])) || (play && st && (st.ub & SP.MBIT[m])));
+}
+G.isKnown = knownMode;
 function refreshTools() {
   const play = ui.screen === 'play' || ui.screen === 'inf';
   const st = G.st, L = G.L;
-  for (let m = 0; m < 3; m++) {
+  for (let m = 0; m < SP.MODES; m++) {
     const el = toolEls['m' + m];
-    const known = m === 0 || (m === 1 && (save.seen3d || (play && L && !(L.ban & 2)) || (play && st && (st.ub & 2)))) || (m === 2 && (save.seenTop || (play && L && !(L.ban & 4))));
+    const known = knownMode(m);
     el.classList.toggle('hidden', !known && !(play && L && L.def.w > 0 && m === 1));
     el.classList.toggle('on', play && st && st.m === m);
     el.classList.toggle('ban', play && st && L && SP.bannedMode(L, st, m) && known);
   }
-  $('toollabel').textContent = play && st ? (st.m === 0 ? '2D' : st.m === 1 ? '3D' : "bird's eye") : '';
+  $('toollabel').textContent = play && st ? SP.MODE_NAMES[st.m] + (st.m === 4 ? ' w' + st.w : '') : '';
   let sb = '';
   if (play && st && L) {
-    if (st.m === 0) sb = ['small', 'normal', 'BIG'][st.k];
+    if (SP.isFlat(st.m)) sb = ['small', 'normal', 'BIG'][st.k];
     else if (L.smallMax >= 0 || L.bigMin < 99) sb = '2D size: ' + ['small', 'normal', 'BIG'][SP.previewSize(L, st)];
     if (L.maxShifts) sb += '<br>shifts: ' + (L.maxShifts - st.sh);
   }
@@ -1991,7 +2368,14 @@ function refreshTools() {
 function refreshPalette(flashCol) {
   const box = $('swatches'); box.innerHTML = '';
   const un = unlockedCols();
-  for (let i = 0; i < 28; i++) {
+  // classic 28 in two rows, then a gap, then the custom colours in two rows
+  const order = [];
+  for (let i = 0; i < 14; i++) order.push(i);
+  order.push(-1); for (let i = 28; i < 35; i++) order.push(i);
+  for (let i = 14; i < 28; i++) order.push(i);
+  order.push(-1); for (let i = 35; i < 42; i++) order.push(i);
+  for (const i of order) {
+    if (i < 0) { box.appendChild(document.createElement('span')); continue; }
     const s = document.createElement('div'); s.className = 'sw' + (un.has(i) ? '' : ' no') + (flashCol === i ? ' new' : '');
     s.style.background = R.PAL[i]; s.title = un.has(i) ? R.PAL_NAMES[i] + (i === 0 || i === 14 ? '' : ' (click: paint your square)') : 'not found yet';
     s.addEventListener('click', () => {
@@ -2002,7 +2386,7 @@ function refreshPalette(flashCol) {
     box.appendChild(s);
   }
   $('fgcol').style.background = R.PAL[save.col];
-  $('palinfo').textContent = un.size + '/28 colours';
+  $('palinfo').textContent = un.size + '/' + NCOL + ' colours';
 }
 
 // ---------- captions (the artist talks in the text tool) ----------
@@ -2079,6 +2463,9 @@ const MENUS = {
     ['2D', '2', () => G.shift(0), ui.screen === 'title'],
     ['3D', '3', () => G.shift(1), ui.screen === 'title'],
     ["Bird's eye", 'B', () => G.shift(2), ui.screen === 'title'],
+    ...(knownMode(3) ? [['1D', '1', () => G.shift(3), ui.screen === 'title']] : []),
+    ...(knownMode(5) ? [['Upside down', 'F', () => G.shift(5), ui.screen === 'title']] : []),
+    ...(knownMode(4) ? [['4D', '4', () => G.shift(4), ui.screen === 'title']] : []),
     null,
     ['Wobbly lines: ' + (save.noWob ? 'off' : 'on'), '', () => { save.noWob = !save.noWob; R.setWobble(save.noWob ? 0 : 0.6); persist(); }],
   ],
@@ -2128,7 +2515,7 @@ function buildTitleMenu() {
   const first = add(next < 0 ? '▶  Play again' : next === 0 ? '▶  Play' : '▶  Continue (' + LEVELS[next].id + ')', () => startLevel(next < 0 ? 0 : next));
   add('📂  Open… (levels)', () => showOpen());
   add(infUnlocked() ? '∞  Infinite Canvas' : '∞  Infinite Canvas (locked)', () => infUnlocked() ? startInfinite() : toast('finish above.bmp to unlock the Infinite Canvas.'));
-  add('🎨  Palette (' + unlockedCols().size + '/28)', () => showPalette());
+  add('🎨  Palette (' + unlockedCols().size + '/' + NCOL + ')', () => showPalette());
   add('?  Help', () => showHelp());
   setTimeout(() => first.focus(), 50);
 }
@@ -2151,6 +2538,7 @@ function startLevel(i, opts) {
   if (!save.intro[def.w] && def.id.endsWith('-1') && def.w > 0) { lines.unshift('opened ' + w.file + ': ' + w.blurb); save.intro[def.w] = 1; persist(); }
   if (def.w === 2 && !save.seenTop) { save.seenTop = 1; persist(); }
   if (def.w >= 1 && !save.seen3d) { save.seen3d = 1; persist(); }
+  for (const m of [3, 4, 5]) if (!(G.L.ban & SP.MBIT[m]) && !save[SEEN[m]]) { save[SEEN[m]] = 1; persist(); }
   if (lines.length && !(opts && opts.quiet)) caption(lines); else { ui.caption = null; capEl.style.display = 'none'; }
   refreshTools();
   cv.focus();
@@ -2206,13 +2594,16 @@ function worldEndText(w) {
     "next: bird's eye view. from above, nothing is tall.",
     'next: rules. some views are not allowed in some places.',
     'next: everything at once. it is still a simple platformer.',
+    'ok. that was not the end. there are more views. next: 1D.',
+    'next: upside down. down is wherever the picture says it is.',
+    'next: the fourth dimension. it is still a simple platformer. probably.',
     ''][w] || '';
 }
 function theEnd() {
   ui.screen = 'end';
   const n = unlockedCols().size;
   caption(['...', 'ok. i admit it.', 'it was not a simple platformer.', 'thank you for playing it anyway.'], () => {
-    dialog('the end.bmp', `<div style="font:bold 20px 'Comic Neue',cursive;margin-bottom:6px">you finished a simple platformer.</div>colours found: ${n}/28${n < 28 ? ' (the rest are hidden in levels, and two are in the Infinite Canvas).' : ' — the picture on the title screen is finished!'}`, [
+    dialog('the end.bmp', `<div style="font:bold 20px 'Comic Neue',cursive;margin-bottom:6px">you finished a simple platformer.</div>colours found: ${n}/${NCOL}${n < NCOL ? ' (the rest are hidden in levels, and three are in the Infinite Canvas).' : ' — every colour. the picture on the title screen is a masterpiece!'}`, [
       { label: 'Title', act: () => toTitle() },
       { label: 'Infinite Canvas', act: () => startInfinite() },
     ]);
@@ -2268,12 +2659,13 @@ function showPalette() {
   for (const id in COLOR_OF) from[COLOR_OF[id]] = id;
   for (const [n, c] of INF_COLS) from[c] = 'infinite ×' + n;
   let h = '<div class="pal-big">';
-  for (let i = 0; i < 28; i++) {
+  for (let i = 0; i < NCOL; i++) {
+    if (i === 28) h += '</div><div style="margin:10px 0 6px"><b>Custom colors</b></div><div class="pal-big">';
     const has = un.has(i);
     h += `<div class="pc${has ? '' : ' no'}"><i style="background:${R.PAL[i]}"></i>${has ? R.PAL_NAMES[i] : '?'}<span style="color:#808080">${i === 0 || i === 14 ? 'free' : (from[i] || '')}</span></div>`;
   }
   h += '</div><p style="margin:8px 0 0">every level hides one colour. found colours fill in the picture on the title screen, and you can click one in the palette bar to paint your square.</p>';
-  dialog('Edit Colors (' + un.size + '/28)', h, [{ label: 'OK', act: () => { G.paused = false; closeDialog(); } }], { width: 'min(460px,calc(100% - 16px))', onClose: () => { G.paused = false; closeDialog(); } });
+  dialog('Edit Colors (' + un.size + '/' + NCOL + ')', h, [{ label: 'OK', act: () => { G.paused = false; closeDialog(); } }], { width: 'min(460px,calc(100% - 16px))', onClose: () => { G.paused = false; closeDialog(); } });
 }
 function showHelp() {
   if (ui.screen === 'play' || ui.screen === 'inf') G.paused = true;
@@ -2282,17 +2674,21 @@ function showHelp() {
 <tr><td><kbd>space</kbd> <kbd>↑</kbd></td><td>jump (2D only)</td></tr>
 <tr><td><kbd>↑</kbd><kbd>↓</kbd> <kbd>W</kbd><kbd>S</kbd></td><td>walk into / out of the picture (3D and bird's eye)</td></tr>
 <tr><td><kbd>2</kbd> <kbd>3</kbd> <kbd>B</kbd></td><td>shift to 2D, 3D, bird's eye (or <kbd>Q</kbd>/<kbd>E</kbd>, or the toolbox)</td></tr>
+${knownMode(3) || knownMode(4) || knownMode(5) ? `<tr><td>${knownMode(3) ? '<kbd>1</kbd> ' : ''}${knownMode(5) ? '<kbd>F</kbd> ' : ''}${knownMode(4) ? '<kbd>4</kbd>' : ''}</td><td>${[knownMode(3) && '1D', knownMode(5) && 'upside down', knownMode(4) && '4D (then <kbd>↑</kbd><kbd>↓</kbd> to slide between versions)'].filter(Boolean).join(', ')}</td></tr>` : ''}
 <tr><td><kbd>R</kbd> <kbd>Esc</kbd> <kbd>M</kbd></td><td>start again, pause, sound</td></tr></table>
 <p style="margin:8px 0 2px"><b>2D</b> — you can jump, but you only see the slice you are in. Other slices are dotted lines.</p>
 <p style="margin:2px 0"><b>3D</b> — walk to the side, into or out of the picture. No jumping (you can step up one block).</p>
 <p style="margin:2px 0"><b>bird's eye</b> — from above, height doesn't exist: you stand on top of whatever is under you. You can't walk over holes. Clouds are see-through.</p>
 <p style="margin:2px 0"><b>sizes</b> — in 3D, things at the back look small and things at the front look BIG. Go 2D and you stay that size.</p>
 <p style="margin:2px 0"><b>red zones</b> — a view with a red line through it is not allowed there.</p>
+${knownMode(3) ? `<p style="margin:2px 0"><b>1D</b> — only the line you are on exists. Nothing falls, because a line has no down. Walls on your line still block you.</p>` : ''}
+${knownMode(5) ? `<p style="margin:2px 0"><b>upside down</b> — the picture flips and so does gravity. You fall up and stand on ceilings.</p>` : ''}
+${knownMode(4) ? `<p style="margin:2px 0"><b>4D</b> — some pictures come in more than one version. In 4D, <kbd>↑</kbd> and <kbd>↓</kbd> slide you between them (if your cube fits). Nothing falls in 4D. Coloured outlines show what the other versions have.</p>` : ''}
 <p style="margin:2px 0">you can only shift with your feet on the ground.</p>`;
   dialog('Help Topics', h, [{ label: 'OK', act: () => { G.paused = false; closeDialog(); } }], { width: 'min(520px,calc(100% - 16px))', onClose: () => { G.paused = false; closeDialog(); } });
 }
 function showAbout() {
-  dialog('About a simple platformer', `<div style="font:bold 18px 'Comic Neue',cursive">a simple platformer</div><p>a Kai.fun game. drawn in a paint program, one wobbly pixel at a time.<br>24 levels, 28 colours, one infinite canvas.</p><p>it is very simple.</p>`, [{ label: 'OK', act: () => closeDialog() }]);
+  dialog('About a simple platformer', `<div style="font:bold 18px 'Comic Neue',cursive">a simple platformer</div><p>a Kai.fun game. drawn in a paint program, one wobbly pixel at a time.<br>${LEVELS.length} levels, ${NCOL} colours, 6 views, one infinite canvas.</p><p>it is very simple.</p>`, [{ label: 'OK', act: () => closeDialog() }]);
 }
 function toggleMute() { save.mute = save.mute ? 0 : 1; A.setMuted(!!save.mute); persist(); toast(save.mute ? 'sound off' : 'sound on', 1.2); }
 
@@ -2382,7 +2778,7 @@ function drawTitle(t) {
   R.text('a simple platformer', X(18), Y(118), 0, sz, { outline: 14 });
   R.line(X(22), Y(118) + sz * 1.3, X(18) + R.textMask('a simple platformer', sz).w - 6, Y(118) + sz * 1.3 + 3, 0);
   R.text('(it is simple)', X(24), Y(118) + sz * 1.5, 0, Math.round(13 * k), { outline: 14 });
-  if (un.size >= 28) R.text('★ masterpiece ★', X(240), Y(14), 16, Math.round(16 * k), { align: 'center', outline: 14 });
+  if (un.size >= NCOL) R.text('★ masterpiece ★', X(240), Y(14), 16, Math.round(16 * k), { align: 'center', outline: 14 });
   R.present(false);
 }
 
@@ -2433,8 +2829,23 @@ G.hooks.die = () => { if (ui.inf && !ui.inf.over) ui.inf.time -= 3; };
 
 // ---------- input ----------
 const KEYMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', Space: 'j', KeyZ: 'j', KeyK: 'j' };
+// a secret typed code opens every level (only its hash lives here)
+let typed = '';
+function fnv(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 0x01000193) >>> 0; return h; }
+function checkCode(e) {
+  if (e.key.length !== 1) return;
+  typed = (typed + e.key.toLowerCase()).slice(-10);
+  if (typed.length === 10 && fnv(typed) === 1615003373) {
+    typed = '';
+    save.all = 1; persist(); A.play('unlock');
+    toast('every level is open now. (cheater.)', 3);
+    if (ui.dialog && ui.dialog.querySelector('#fl')) showOpen();
+    if (ui.screen === 'title') buildTitleMenu();
+  }
+}
 window.addEventListener('keydown', e => {
   A.resume();
+  checkCode(e);
   if (e.ctrlKey && e.code === 'KeyO') { e.preventDefault(); showOpen(); return; }
   if (e.ctrlKey && e.code === 'KeyZ') { e.preventDefault(); if (G.st && !G.st.won && (ui.screen === 'play' || ui.screen === 'inf')) { G.st.dead = 1; G.st.ev.push('fall'); } return; }
   const k = KEYMAP[e.code];
@@ -2445,7 +2856,10 @@ window.addEventListener('keydown', e => {
   if (ui.screen === 'play' || ui.screen === 'inf') {
     if (e.code === 'Digit2' || e.code === 'Numpad2') G.shift(0);
     else if (e.code === 'Digit3' || e.code === 'Numpad3') G.shift(1);
-    else if (e.code === 'KeyB' || e.code === 'Digit4' || e.code === 'Digit1') G.shift(2);
+    else if (e.code === 'KeyB') G.shift(2);
+    else if (e.code === 'Digit1' || e.code === 'Numpad1') G.shift(3);
+    else if (e.code === 'Digit4' || e.code === 'Numpad4') G.shift(4);
+    else if (e.code === 'KeyF') G.shift(5);
     else if (e.code === 'KeyQ') G.cycle(-1);
     else if (e.code === 'KeyE' || e.code === 'Tab') { e.preventDefault(); G.cycle(1); }
     else if (e.code === 'KeyR') restart();
