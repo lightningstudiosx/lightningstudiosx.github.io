@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chances</title>
+<meta name="description" content="Let's look at some chances. A coin, a die, cards, the Powerball and a Rubik's Cube in 3D pixel art, all the way up to guessing every card in a deck: 1 in 52 to the power of 52.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="bdp.js" defer></script>
+<style>
+:root{--room:#0f1328;--room2:#171d3b;--ink:#1d2340;--paper:#fff6e0;--paper2:#f6e8c6;--line:#e2cf9f;--gold:#ffc93c;--gold2:#d99a1e;--red:#e0443c;--green:#2f8a4f;--teal:#2fb5b5;--soft:#6b6478;--px:'Press Start 2P',monospace;--body:'Nunito',system-ui,sans-serif;--panel:min(540px,42vw)}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--room);color:var(--ink);font:17px/1.5 var(--body);overflow:hidden}
+b,strong{font-weight:800}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+/* ---------- stage ---------- */
+#stage{position:fixed;left:0;top:0;bottom:0;right:var(--panel);background:radial-gradient(120% 90% at 50% 30%,#232a52,#0f1328 70%);overflow:hidden;touch-action:none}
+#gl{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;display:block;cursor:grab}
+#gl:active{cursor:grabbing}
+#hud{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:12px 14px;pointer-events:none;z-index:3}
+#hud>*{pointer-events:auto}
+.home{font:12px var(--px);color:#fff6e0;text-decoration:none;background:rgba(15,19,40,.7);border:2px solid #fff6e0;padding:8px 10px;box-shadow:3px 3px 0 #000}
+.home:hover{background:#2a3266}
+#pills{display:flex;gap:5px;flex-wrap:wrap;margin-left:auto;margin-right:auto}
+#pills button{font:10px var(--px);min-width:28px;height:28px;padding:0 6px;background:rgba(15,19,40,.75);color:#fff6e0;border:2px solid #4b548f;box-shadow:2px 2px 0 #000}
+#pills button.on{background:var(--gold);color:var(--ink);border-color:#fff6e0}
+#pills button.seen{border-color:#9aa3d8}
+#snd{font:14px var(--px);width:38px;height:36px;background:rgba(15,19,40,.75);color:#fff6e0;border:2px solid #fff6e0;box-shadow:3px 3px 0 #000}
+#pop{position:absolute;left:50%;top:17%;width:92%;line-height:1.5;transform:translate(-50%,-50%) scale(.6);font:clamp(14px,2.3vw,30px) var(--px);color:var(--gold);text-shadow:3px 3px 0 #000,-2px -2px 0 #000,2px -2px 0 #000,-2px 2px 0 #000;opacity:0;pointer-events:none;transition:transform .25s,opacity .25s;z-index:2;text-align:center}
+.suit{font-family:'Segoe UI Symbol','Apple Symbols','Noto Sans Symbols 2',sans-serif;font-size:1.15em}
+#pop.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#pop.bad{color:#ff7a6b}#pop.good{color:#7dff9a}
+#drag{position:absolute;right:14px;bottom:12px;font:9px var(--px);color:#9aa3d8;opacity:.8;pointer-events:none}
+#nogl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff6e0;font:12px var(--px);text-align:center;padding:30px;line-height:2}
+/* ---------- panel ---------- */
+#panel{position:fixed;right:0;top:0;bottom:0;width:var(--panel);overflow:auto;background:var(--paper);border-left:4px solid var(--ink);padding:26px 28px 60px;scrollbar-color:var(--line) var(--paper)}
+.kick{font:10px var(--px);letter-spacing:1px;color:var(--soft);text-transform:uppercase;margin-bottom:10px}
+h1{font:clamp(30px,4vw,52px)/1.15 var(--px);margin:6px 0 14px;color:var(--ink);text-shadow:4px 4px 0 var(--gold)}
+h2{font:22px/1.35 var(--px);margin:0 0 12px}
+h3{font:12px/1.5 var(--px);margin:20px 0 8px}
+p{margin:0 0 12px}
+.lead{font-size:20px}
+.big{font-size:24px;font-weight:600}
+.odds{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;background:var(--ink);color:#fff6e0;padding:14px 16px;margin:14px 0;box-shadow:5px 5px 0 var(--gold2)}
+.odds b{font:clamp(16px,2.1vw,26px)/1.35 var(--px);color:var(--gold);overflow-wrap:anywhere}
+.odds span{font-size:18px;color:#d8dcf5}
+.odds .split{display:flex;gap:16px;width:100%}
+.odds .split div{flex:1}
+.odds .split b{display:block}
+.why{background:#fff;border:3px solid var(--ink);padding:12px 14px;box-shadow:4px 4px 0 var(--line)}
+.why p:last-child{margin:0}
+.tryrow{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 10px}
+.go,.btn{font:12px/1.2 var(--px);padding:12px 14px;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);background:#fff;transition:transform .06s,box-shadow .06s}
+.go{background:var(--gold)}
+.go:hover,.btn:hover{transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink)}
+.go:active,.btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+.go:disabled,.btn:disabled{opacity:.45;cursor:default;transform:none;box-shadow:4px 4px 0 var(--ink)}
+.go.bigb{font-size:15px;padding:16px 20px}
+.res{min-height:30px;font-size:19px;padding:6px 0;line-height:1.4}
+.res b{font-weight:700}
+.res .note{display:block;font-size:16px;color:var(--soft);margin-top:4px}
+.tal{background:var(--paper2);border:2px dashed var(--line);padding:10px 12px;font-size:16px}
+.tal .row{display:flex;justify-content:space-between;gap:10px}
+.bars{display:flex;align-items:flex-end;gap:4px;height:70px;margin-top:8px}
+.bars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font:9px var(--px);color:var(--soft)}
+.bars i{display:block;width:100%;background:var(--teal);border:2px solid var(--ink);border-bottom:0;min-height:2px}
+.bars div.hi i{background:var(--gold)}
+.splitbar{display:flex;height:16px;border:2px solid var(--ink);margin-top:8px}
+.splitbar i{display:block;background:var(--gold)}.splitbar u{display:block;flex:1;background:#9aa3bd}
+.math{margin-top:18px;background:#fff;border-left:6px solid var(--teal);padding:10px 14px;font-size:17px}
+.math b,.fact b{display:block;font:10px var(--px);margin-bottom:6px;letter-spacing:.5px}
+.fact{margin-top:14px;background:#fff3c9;border-left:6px solid var(--gold2);padding:10px 14px;font-size:17px}
+.wait{margin-top:14px;font-size:17px;padding:10px 14px;background:#e9f6f2;border-left:6px solid var(--green)}
+.num{font:12px/1.9 var(--px);word-break:break-all;background:var(--ink);color:#9dffb5;padding:12px;margin:8px 0;letter-spacing:.5px}
+.ladder{margin-top:20px}
+.ladder .lt{font:9px var(--px);color:var(--soft);margin-bottom:8px}
+.track{position:relative;height:30px;background:repeating-linear-gradient(90deg,#fff 0 9px,#f4ead1 9px 10px);border:3px solid var(--ink)}
+.track i{position:absolute;top:4px;width:10px;height:16px;margin-left:-5px;background:var(--teal);border:2px solid var(--ink)}
+.track i.later{background:#fff;opacity:.5}
+.track i.on{background:var(--red);height:22px;top:1px;z-index:2}
+.track .lab{position:absolute;top:31px;font:9px var(--px);white-space:nowrap;color:var(--red)}
+.ends{display:flex;justify-content:space-between;font:9px var(--px);color:var(--soft);margin-top:20px}
+.tiny{font-size:15px;color:var(--soft);margin-top:6px}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:26px;flex-wrap:wrap}
+.toc{list-style:none;padding:0;margin:18px 0;counter-reset:t}
+.toc li{counter-increment:t}
+.toc button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;background:#fff;border:3px solid var(--ink);box-shadow:3px 3px 0 var(--line);padding:9px 12px;margin-bottom:8px;font-size:17px}
+.toc button::before{content:counter(t);font:10px var(--px);background:var(--ink);color:#fff6e0;padding:6px 7px;margin-right:4px}
+.toc button span{flex:1}
+.toc button em{font:9px var(--px);font-style:normal;color:var(--soft);white-space:nowrap}
+.toc button:hover{background:#fffbe9}
+.pb{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;border:3px solid var(--ink);background:#fff;font:10px var(--px);margin:2px}
+.pb.red{background:#d8283a;color:#fff}
+.pb.hit{box-shadow:0 0 0 3px var(--gold)}
+.pbline{display:flex;align-items:center;flex-wrap:wrap;gap:2px;margin:3px 0}
+.pbline small{width:70px;font-size:15px;color:var(--soft)}
+.picker{margin-top:14px;background:#fff;border:3px solid var(--ink);padding:12px;box-shadow:4px 4px 0 var(--line)}
+.picker .pk{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+.picker .pk button{font:10px var(--px);min-width:34px;height:34px;background:#fff;border:2px solid var(--ink)}
+.picker .pk button.on{background:var(--gold)}
+.picker .pk button.rs{color:#d22b3b}
+.cmp{list-style:none;padding:0;margin:8px 0}
+.cmp li{display:flex;gap:8px;font-size:16px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.cmp li b{width:18px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.seg button{font:10px var(--px);padding:10px 10px;border:3px solid var(--ink);background:#fff}
+.seg button.on{background:var(--gold)}
+input[type=range]{width:100%;accent-color:var(--gold2);margin:10px 0}
+.cnt{font:14px var(--px)}
+sup{font-size:.62em;line-height:0}
+/* ---------- phone ---------- */
+@media (max-width:860px){
+ body{overflow:auto}
+ #stage{position:sticky;top:0;right:auto;width:100%;height:46vh;z-index:5;border-bottom:4px solid var(--ink)}
+ #panel{position:static;width:auto;border-left:0;padding:20px 16px 50px}
+ #pills{display:none}
+ #drag{display:none}
+ h2{font-size:18px}
+ .go,.btn{font-size:11px;padding:11px 12px}
+}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl"></canvas>
+  <div id="hud"><a class="home" href="index.html">← Kai.fun</a><div id="pills"></div><button id="snd" title="Sound on/off" aria-label="Sound on or off">♪</button></div>
+  <div id="pop"></div>
+  <div id="drag">drag to look around</div>
+  <div id="nogl" hidden>Your browser couldn't start the 3D view.<br>The chances still work on the right.</div>
+</div>
+<div id="panel" aria-live="polite"></div>
+<script>
+'use strict';
+/* =========================================================
+   CHANCES: an educational walk through probability, from a
+   coin flip to guessing every card in a deck (1 in 52^52).
+   3D pixel art: voxel models rendered at low resolution.
+   ========================================================= */
+const $=s=>document.querySelector(s);
+const rnd=n=>Math.floor(Math.random()*n);
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const fmtB=b=>b.toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');
+const pct=(a,b)=>b?(a/b*100).toFixed(2)+'%':'–';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const ease=t=>1-Math.pow(1-t,3);
+function log10B(b){const s=b.toString();if(s.length<16)return Math.log10(Number(b));return Math.log10(parseFloat(s.slice(0,16)))+s.length-16;}
+const NAMES=['','thousand','million','billion','trillion','quadrillion','quintillion','sextillion','septillion','octillion','nonillion','decillion','undecillion','duodecillion','tredecillion','quattuordecillion','quindecillion','sexdecillion','septendecillion','octodecillion','novemdecillion','vigintillion','unvigintillion','duovigintillion','trevigintillion','quattuorvigintillion','quinvigintillion','sexvigintillion','septenvigintillion','octovigintillion','novemvigintillion','trigintillion','untrigintillion','duotrigintillion'];
+function sci(l){const e=Math.floor(l);let m=Math.pow(10,l-e);if(m>=9.95){m=1;return `1 × 10<sup>${e+1}</sup>`;}return `${m.toFixed(1)} × 10<sup>${e}</sup>`;}
+function words(l){ // l = log10 of the value
+  if(l<6)return fmt(Math.pow(10,l));
+  const i=Math.floor(l/3);if(i>=NAMES.length)return sci(l);
+  const v=Math.pow(10,l-3*i);
+  return (v<10?(Math.round(v*10)/10).toString():Math.round(v).toString())+' '+NAMES[i];
+}
+const YEAR=365.25*86400, UNIVERSE=13.8e9;
+function dur(l){ // l = log10 of seconds
+  const s=Math.pow(10,l);
+  if(s<120)return `about ${fmt(s)} seconds`;
+  if(s<7200)return `about ${fmt(s/60)} minutes`;
+  if(s<172800)return `about ${fmt(s/3600)} hours`;
+  if(s<2*YEAR)return `about ${fmt(s/86400)} days`;
+  const ly=l-Math.log10(YEAR);
+  return `about ${words(ly)}${ly>=6?` (${sci(ly)})`:''} years`;
+}
+function waitLine(N){
+  const l=log10B(N);let h=`⏱ Trying once every second, you'd expect to wait <b>${dur(l)}</b> for it to happen.`;
+  const ly=l-Math.log10(YEAR);
+  if(ly>Math.log10(UNIVERSE))h+=` The universe is only 13.8 billion years old, so that's about <b>${words(ly-Math.log10(UNIVERSE))}</b> times the age of the universe.`;
+  return h;
+}
+function pctOf(N){const l=log10B(N);const p=100/Math.pow(10,l);
+  if(l<2.5)return p.toFixed(2)+'%';
+  if(l<10){const d=Math.max(2,Math.ceil(-Math.log10(p))+2);return p.toFixed(d).replace(/0+$/,'')+'%';}
+  return sci(2-l)+'%';}
+
+/* ---------- sound ---------- */
+let AC=null,muted=localStorage.getItem('chances_mute')==='1';
+function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC;}
+function beep(f,d,type,vol,slide,delay){if(muted)return;const a=ac();if(!a)return;const t=a.currentTime+(delay||0);const o=a.createOscillator(),g=a.createGain();o.type=type||'square';o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(40,f+slide),t+d);g.gain.setValueAtTime(vol||.06,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d+.03);}
+let NB=null;
+function noise(d,vol,hp,delay){if(muted)return;const a=ac();if(!a)return;if(!NB){NB=a.createBuffer(1,a.sampleRate,a.sampleRate);const c=NB.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1;}const t=a.currentTime+(delay||0);const s=a.createBufferSource();s.buffer=NB;const f=a.createBiquadFilter();f.type='highpass';f.frequency.value=hp||1000;const g=a.createGain();g.gain.setValueAtTime(vol||.1,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(f);f.connect(g);g.connect(a.destination);s.start(t,Math.random()*.5);s.stop(t+d+.02);}
+const SFX={
+  flip(){beep(420,.35,'square',.04,900);},
+  land(){noise(.07,.14,1800);beep(170,.09,'triangle',.08);},
+  ring(){beep(1568,.5,'triangle',.05,0,.02);beep(2093,.4,'triangle',.03,0,.05);},
+  clack(d){noise(.05,.16,2200,d);beep(240,.04,'square',.03,0,d);},
+  swish(){noise(.16,.07,3200);},
+  pop(d){beep(660,.1,'square',.05,-260,d);},
+  twist(){noise(.035,.1,2600);beep(900,.02,'square',.02);},
+  win(){[523,659,784,1047].forEach((f,i)=>beep(f,.2,'square',.05,0,i*.09));},
+  miss(){beep(230,.28,'triangle',.08,-90);},
+  tick(){beep(1250,.03,'square',.025);}
+};
+
+/* ---------- saved tallies ---------- */
+let ST={};try{ST=JSON.parse(localStorage.getItem('chances_v1')||'{}')||{};}catch(e){ST={};}
+function T(k,init){if(!ST[k])ST[k]=init();return ST[k];}
+function save(){try{localStorage.setItem('chances_v1',JSON.stringify(ST));}catch(e){}}
+
+/* =========================================================
+   3D: three.js voxel stage
+   ========================================================= */
+const GL=typeof THREE!=='undefined';
+const cv=$('#gl');
+let R3=null,scene,cam,G=null,PX=3;
+const VS=.3; // one voxel in world units
+const TW=[];
+function tween(d,fn){return new Promise(res=>{TW.push({t0:performance.now(),d,fn,res});});}
+const camS={tx:0,ty:1.5,tz:0,dist:24,elev:.55,yaw:0,wide:0},camG=Object.assign({},camS);let dragYaw=0,dragElev=0,autoYaw=0,spinIntro=false;
+if(GL){
+  try{R3=new THREE.WebGLRenderer({canvas:cv,antialias:false,powerPreference:'low-power'});}catch(e){R3=null;}
+}
+if(!R3)$('#nogl').hidden=false;
+let MAT=null;
+const FACES=[
+ {d:[1,0,0],q:[[1,0,0],[1,1,0],[1,1,1],[1,0,1]]},
+ {d:[-1,0,0],q:[[0,0,0],[0,0,1],[0,1,1],[0,1,0]]},
+ {d:[0,1,0],q:[[0,1,0],[0,1,1],[1,1,1],[1,1,0]]},
+ {d:[0,-1,0],q:[[0,0,0],[1,0,0],[1,0,1],[0,0,1]]},
+ {d:[0,0,1],q:[[0,0,1],[1,0,1],[1,1,1],[0,1,1]]},
+ {d:[0,0,-1],q:[[0,0,0],[0,1,0],[1,1,0],[1,0,0]]}];
+function hash3(x,y,z){let h=(x*374761393+y*668265263+z*1274126177)|0;h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;}
+function voxGeo(L,jit){
+  const m=new Set();const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
+  for(const v of L){m.add(v[0]+','+v[1]+','+v[2]);for(let a=0;a<3;a++){if(v[a]<mn[a])mn[a]=v[a];if(v[a]>mx[a])mx[a]=v[a];}}
+  const c=[(mn[0]+mx[0]+1)/2,(mn[1]+mx[1]+1)/2,(mn[2]+mx[2]+1)/2];
+  const P=[],N=[],C=[];const col=new THREE.Color();const J=jit==null?.07:jit;
+  for(const v of L){const x=v[0],y=v[1],z=v[2];col.setHex(v[3]);const k=1+(hash3(x,y,z)-.5)*J;
+    for(const f of FACES){if(m.has((x+f.d[0])+','+(y+f.d[1])+','+(z+f.d[2])))continue;
+      for(const qi of [0,1,2,0,2,3]){const p=f.q[qi];P.push((x+p[0]-c[0])*VS,(y+p[1]-c[1])*VS,(z+p[2]-c[2])*VS);N.push(f.d[0],f.d[1],f.d[2]);C.push(col.r*k,col.g*k,col.b*k);}}}
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
+  g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));
+  g.userData.shared=true;return g;
+}
+function mesh(geo){const me=new THREE.Mesh(geo,MAT);me.castShadow=true;me.receiveShadow=true;return me;}
+function pixTex(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');fn(g,w,h);const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;return t;}
+
+/* ---------- models ---------- */
+// pixel glyphs (3x5) for ranks and lottery numbers
+const GL3={'0':['###','#.#','#.#','#.#','###'],'1':['.#.','##.','.#.','.#.','###'],'2':['###','..#','###','#..','###'],'3':['###','..#','.##','..#','###'],'4':['#.#','#.#','###','..#','..#'],'5':['###','#..','###','..#','###'],'6':['###','#..','###','#.#','###'],'7':['###','..#','.#.','.#.','.#.'],'8':['###','#.#','###','#.#','###'],'9':['###','#.#','###','..#','###'],'A':['.#.','#.#','###','#.#','#.#'],'J':['..#','..#','..#','#.#','###'],'Q':['.#.','#.#','#.#','##.','.##'],'K':['#.#','##.','#..','##.','#.#'],'i':['#','#','#','#','#']};
+function glyphRows(str){const parts=[...str].map(ch=>GL3[ch]);const rows=[];for(let r=0;r<5;r++)rows.push(parts.map(p=>p[r]).join('.'));return rows;}
+const RANKS=['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+const SUITS=['♠','♥','♦','♣'],SUITN=['spades','hearts','diamonds','clubs'];
+const SUIT7=[
+ ['...#...','..###..','.#####.','#######','#######','.#.#.#.','..###..'],
+ ['.##.##.','#######','#######','#######','.#####.','..###..','...#...'],
+ ['...#...','..###..','.#####.','#######','.#####.','..###..','...#...'],
+ ['..###..','..###..','##.#.##','#######','##.#.##','...#...','..###..']];
+const SUIT3=[['.#.','###','#.#'],['#.#','###','.#.'],['.#.','###','.#.'],['###','.#.','###']];
+const cardName=id=>RANKS[id%13]+SUITS[(id/13)|0];
+const cardPop=id=>RANKS[id%13]+'<span class="suit">'+SUITS[(id/13)|0]+'</span>';
+const cardLong=id=>{const r=id%13;const n=['2','3','4','5','6','7','8','9','10','jack','queen','king','ace'][r];return `${r>=9?n:n} of ${SUITN[(id/13)|0]}`;};
+const isRed=id=>{const s=(id/13)|0;return s===1||s===2;};
+
+function coinVox(){const L=[],R=9;let h=0,t=0;
+  const inStar=(x,y,Ro,Ri)=>{const seg=Math.PI/5;let a=Math.atan2(x,-y);a=((a%(2*seg))+2*seg)%(2*seg);const tt=a>seg?2*seg-a:a;
+    const ox=Ro,oy=0,ix=Ri*Math.cos(seg),iy=Ri*Math.sin(seg),dx=ix-ox,dy=iy-oy;const s=(oy*Math.cos(tt)-ox*Math.sin(tt))/(dx*Math.sin(tt)-dy*Math.cos(tt));
+    return Math.hypot(x,y)<=Math.hypot(ox+s*dx,oy+s*dy)+.15;};
+  for(let x=-R;x<=R;x++)for(let z=-R;z<=R;z++){const d=Math.hypot(x,z);if(d>R+.35)continue;
+    const rim=d>R-1.1;
+    for(let y=-1;y<=1;y++)L.push([x,y,z,rim?(y===0?0x7f5212:0xa06a1c):0xc08326]);
+    const ring=d>=R-2.6&&d<=R-1.55;
+    const eye=(z===-3||z===-2)&&(x===-3||x===-2||x===2||x===3);
+    const smile=d>=3.1&&d<=4.35&&z>=1;
+    if(ring||eye||smile){L.push([x,2,z,0xffe68c]);h++;}
+    const st=inStar(x,-z,5.8,2.5);
+    if(ring||st){L.push([x,-2,z,0xffe68c]);t++;}
+  }
+  return {L,h,t};}
+function dieVox(){const S=15,E=S-1,L=[];
+  const PIPS={1:[[1,1]],2:[[0,0],[2,2]],3:[[0,0],[1,1],[2,2]],4:[[0,0],[0,2],[2,0],[2,2]],5:[[0,0],[0,2],[2,0],[2,2],[1,1]],6:[[0,0],[1,0],[2,0],[0,2],[1,2],[2,2]]};
+  const F=[[1,E,1],[1,0,6],[0,E,2],[0,0,5],[2,E,3],[2,0,4]];
+  const inPip=(val,u,v)=>PIPS[val].some(([i,j])=>Math.abs(u-(3+4*i))<=1&&Math.abs(v-(3+4*j))<=1);
+  for(let x=0;x<S;x++)for(let y=0;y<S;y++)for(let z=0;z<S;z++){const p=[x,y,z];let ext=0;for(const c of p)if(c===0||c===E)ext++;if(ext>=2)continue;
+    let col=0xf7f0e2,skip=false;
+    for(const [ax,side,val] of F){const o=[0,1,2].filter(a=>a!==ax);const u=p[o[0]],v=p[o[1]];
+      if(p[ax]===side&&inPip(val,u,v))skip=true;
+      else if(p[ax]===(side===0?1:E-1)&&inPip(val,u,v))col=val===1?0xd8303a:0x1d2340;}
+    if(!skip)L.push([x,y,z,col]);}
+  return L;}
+function cardVox(id){const W=15,H=21,L=[];const r=id%13,s=(id/13)|0,ink=isRed(id)?0xd22b3b:0x1d2340;
+  const face=new Map();const put=(x,z,c)=>face.set(x+','+z,c);
+  glyphRows(r===8?'i0':RANKS[r]).forEach((row,zz)=>[...row].forEach((ch,xx)=>{if(ch==='#'){put(1+xx,1+zz,ink);put(W-2-xx,H-2-zz,ink);}}));
+  SUIT3[s].forEach((row,zz)=>[...row].forEach((ch,xx)=>{if(ch==='#'){put(1+xx,7+zz,ink);put(W-2-xx,H-8-zz,ink);}}));
+  if(r>=9&&r<=11){ // J Q K: a big gold letter
+    GL3[RANKS[r]].forEach((row,zz)=>[...row].forEach((ch,xx)=>{if(ch==='#')for(let a=0;a<2;a++)for(let b=0;b<2;b++)put(4+xx*2+a,6+zz*2+b,0xc98a12);}));
+    for(let x=4;x<=9;x++){put(x,4,ink);put(x,16,ink);}
+  }else SUIT7[s].forEach((row,zz)=>[...row].forEach((ch,xx)=>{if(ch==='#')put(4+xx,7+zz,ink);}));
+  for(let x=0;x<W;x++)for(let z=0;z<H;z++){if((x===0||x===W-1)&&(z===0||z===H-1))continue;
+    L.push([x,1,z,face.get(x+','+z)||0xfbf8f0]);
+    const edge=x===0||x===W-1||z===0||z===H-1,lat=((x+z)%4===0)||((x-z+40)%4===0);
+    L.push([x,0,z,edge?0xfbf8f0:lat?0xe0566e:0xa8233c]);}
+  return L;}
+function deckVox(layers){const W=15,H=21,L=[];
+  for(let y=0;y<layers;y++)for(let x=0;x<W;x++)for(let z=0;z<H;z++){if((x===0||x===W-1)&&(z===0||z===H-1))continue;
+    let c=y%2?0xefe8d6:0xdcd3bf;
+    if(y===layers-1){const edge=x===0||x===W-1||z===0||z===H-1,lat=((x+z)%4===0)||((x-z+40)%4===0);c=edge?0xfbf8f0:lat?0xe0566e:0xa8233c;}
+    L.push([x,y,z,c]);}
+  return L;}
+function ballVox(num,red){const L=[],r=6,body=red?0xd8283a:0xf7f3ea,ink=red?0xffffff:0x1d2340;const zmax=new Map();
+  for(let x=-r;x<=r;x++)for(let y=-r;y<=r;y++)for(let z=-r;z<=r;z++)if(x*x+y*y+z*z<=r*r+.6){L.push([x,y,z,body]);const k=x+','+y;if(!zmax.has(k)||zmax.get(k)<z)zmax.set(k,z);}
+  const rows=glyphRows(String(num)),w=rows[0].length;const paint=new Set();
+  rows.forEach((row,py)=>[...row].forEach((ch,px)=>{if(ch==='#'){const x=px-Math.floor(w/2),y=2-py;paint.add(x+','+y+','+zmax.get(x+','+y));}}));
+  for(const v of L)if(paint.has(v[0]+','+v[1]+','+v[2]))v[3]=ink;
+  return L;}
+const RUBC={px:0xd8283a,nx:0xff8a1f,py:0xfbf8f0,ny:0xffd43a,pz:0x2fb35a,nz:0x2f6fd8};
+function cubieVox(i,j,k){const L=[];
+  for(let a=0;a<5;a++)for(let b=0;b<5;b++)for(let c=0;c<5;c++){let col=0x17171f;
+    const inner=(u,v)=>u>=1&&u<=3&&v>=1&&v<=3;
+    if(i===1&&a===4&&inner(b,c))col=RUBC.px;else if(i===-1&&a===0&&inner(b,c))col=RUBC.nx;
+    else if(j===1&&b===4&&inner(a,c))col=RUBC.py;else if(j===-1&&b===0&&inner(a,c))col=RUBC.ny;
+    else if(k===1&&c===4&&inner(a,b))col=RUBC.pz;else if(k===-1&&c===0&&inner(a,b))col=RUBC.nz;
+    L.push([a,b,c,col]);}
+  return L;}
+// geometry caches
+const GC={};
+function geo(key,fn,jit){if(!GC[key])GC[key]=voxGeo(fn(),jit);return GC[key];}
+let COIN=null;
+function coinInfo(){if(!COIN)COIN=coinVox();return COIN;}
+function coinObj(){const g=new THREE.Group();const m=mesh(geo('coin',()=>coinInfo().L,.05));m.scale.y=.6;g.add(m);g.userData.rest=2.5*VS*.6;return g;}
+function dieObj(){const g=new THREE.Group();g.add(mesh(geo('die',dieVox,.035)));g.rotation.order='YXZ';g.userData.rest=7.5*VS;return g;}
+function cardObj(id){const g=new THREE.Group();const m=mesh(geo('card'+id,()=>cardVox(id),.03));m.scale.y=.5;g.add(m);return g;}
+function deckObj(n){const g=new THREE.Group();const layers=Math.max(1,Math.round(n/52*8));const m=mesh(geo('deck'+layers,()=>deckVox(layers),.03));m.scale.y=.5;m.position.y=layers*VS*.25;g.add(m);g.userData.top=layers*VS*.5;return g;}
+function ballObj(n,red){const g=new THREE.Group();g.add(mesh(geo('ball'+n+(red?'r':'w'),()=>ballVox(n,red),.04)));g.userData.rest=6*VS+.02;return g;}
+const SP=5*VS+.03;
+function cubeObj(){const g=new THREE.Group();const cubies=[];
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++){if(!i&&!j&&!k)continue;const m=mesh(geo(`cb${i}${j}${k}`,()=>cubieVox(i,j,k),.03));m.position.set(i*SP,j*SP,k*SP);m.userData.home=new THREE.Vector3(i,j,k);m.userData.center=(Math.abs(i)+Math.abs(j)+Math.abs(k))===1;g.add(m);cubies.push(m);}
+  g.userData.cubies=cubies;g.userData.rest=1.5*SP;return g;}
+
+/* ---------- room + table ---------- */
+let TABLE=null,sun;
+function buildRoom(){
+  scene=new THREE.Scene();scene.background=new THREE.Color(0x141936);scene.fog=new THREE.Fog(0x141936,55,120);
+  cam=new THREE.PerspectiveCamera(32,1,.1,400);
+  MAT=new THREE.MeshLambertMaterial({vertexColors:true});
+  scene.add(new THREE.HemisphereLight(0xe2e6ff,0x3a2630,.78));
+  sun=new THREE.DirectionalLight(0xfff0d0,.9);sun.position.set(-16,34,20);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+  const sc=sun.shadow.camera;sc.left=-34;sc.right=34;sc.top=34;sc.bottom=-34;sc.near=1;sc.far=110;sun.shadow.bias=-.0008;scene.add(sun);
+  const lamp=new THREE.PointLight(0xffc27a,.45,60);lamp.position.set(0,18,0);scene.add(lamp);
+  const felt=pixTex(160,104,(g,w,h)=>{for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=Math.random();g.fillStyle=k<.55?'#2f7d4a':k<.82?'#2b7344':k<.96?'#358755':'#276a3f';g.fillRect(x,y,1,1);}
+    g.fillStyle='#e8c25a';for(let x=14;x<w-14;x+=3){g.fillRect(x,12,2,1);g.fillRect(x,h-13,2,1);}for(let y=12;y<h-12;y+=3){g.fillRect(14,y,1,2);g.fillRect(w-15,y,1,2);}});
+  const wood=pixTex(64,16,(g,w,h)=>{for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=Math.sin(x*.9+y*.3)*.5+Math.random()*.5;g.fillStyle=k<.3?'#6b3f20':k<.7?'#7d4a26':'#8e5830';g.fillRect(x,y,1,1);}});
+  TABLE=new THREE.Group();
+  const top=new THREE.Mesh(new THREE.BoxGeometry(80,1,52),new THREE.MeshLambertMaterial({map:felt}));top.position.y=-.5;top.receiveShadow=true;TABLE.add(top);
+  const wm=new THREE.MeshLambertMaterial({map:wood});
+  for(const [w,d,x,z] of [[84,2,0,-27],[84,2,0,27],[2,52,-41,0],[2,52,41,0]]){const b=new THREE.Mesh(new THREE.BoxGeometry(w,2.2,d),wm);b.position.set(x,.1,z);b.castShadow=true;b.receiveShadow=true;TABLE.add(b);}
+  scene.add(TABLE);
+  // back wall with pixel wallpaper
+  const wall=pixTex(64,32,(g,w,h)=>{for(let x=0;x<w;x++)for(let y=0;y<h;y++){g.fillStyle=((x>>2)%2)?'#1f2650':'#1b2148';g.fillRect(x,y,1,1);}g.fillStyle='#2b3468';for(let x=2;x<w;x+=8)for(let y=3;y<h;y+=8){g.fillRect(x,y,2,2);}});
+  wall.wrapS=wall.wrapT=THREE.RepeatWrapping;wall.repeat.set(6,2);
+  const wm2=new THREE.Mesh(new THREE.PlaneGeometry(240,80),new THREE.MeshLambertMaterial({map:wall}));wm2.position.set(0,30,-60);scene.add(wm2);
+}
+function newGroup(){if(G){scene.remove(G);G.traverse(o=>{if(o.geometry&&!o.geometry.userData.shared)o.geometry.dispose();});}G=new THREE.Group();scene.add(G);TW.length=0;return G;}
+function setCam(o){camG.wide=0;Object.assign(camG,o);dragYaw=0;dragElev=0;}
+function resize(){if(!R3)return;const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h)return;PX=Math.max(2,Math.min(4,Math.round(h/250)));R3.setPixelRatio(1);R3.setSize(Math.ceil(w/PX),Math.ceil(h/PX),false);cam.aspect=w/h;cam.updateProjectionMatrix();}
+let lastT=performance.now();
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
+  for(let i=TW.length-1;i>=0;i--){const w=TW[i];const t=Math.min(1,(now-w.t0)/w.d);w.fn(t);if(t>=1){TW.splice(i,1);w.res();}}
+  if(!R3)return;
+  if(spinIntro)autoYaw+=dt*.12;
+  if(G&&G.userData.idle)G.userData.idle(dt,now);
+  const k=1-Math.exp(-dt*3.5);for(const key in camG)camS[key]+=(camG[key]-camS[key])*k;
+  const yaw=camS.yaw+dragYaw+autoYaw,el=Math.max(.12,Math.min(1.35,camS.elev+dragElev)),D=Math.max(camS.dist,(camS.wide||0)/2/(.287*cam.aspect)*1.08);
+  cam.position.set(camS.tx+Math.sin(yaw)*Math.cos(el)*D,camS.ty+Math.sin(el)*D,camS.tz+Math.cos(yaw)*Math.cos(el)*D);
+  cam.lookAt(camS.tx,camS.ty,camS.tz);
+  R3.render(scene,cam);}
+if(R3){buildRoom();resize();addEventListener('resize',resize);requestAnimationFrame(frame);
+  let dragging=false,lx=0,ly=0;
+  cv.addEventListener('pointerdown',e=>{dragging=true;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(e.pointerId);});
+  cv.addEventListener('pointermove',e=>{if(!dragging)return;dragYaw=Math.max(-1.3,Math.min(1.3,dragYaw-(e.clientX-lx)*.006));dragElev=Math.max(-.4,Math.min(.6,dragElev+(e.clientY-ly)*.004));lx=e.clientX;ly=e.clientY;});
+  cv.addEventListener('pointerup',()=>{dragging=false;});cv.addEventListener('pointercancel',()=>{dragging=false;});
+}else{requestAnimationFrame(function f(now){requestAnimationFrame(f);for(let i=TW.length-1;i>=0;i--){const w=TW[i];const t=Math.min(1,(now-w.t0)/w.d);w.fn(t);if(t>=1){TW.splice(i,1);w.res();}}});}
+const V=(x,y,z)=>GL?new THREE.Vector3(x,y,z):null;
+
+/* ---------- animations ---------- */
+const DIEFACE={1:[0,0],6:[Math.PI,0],2:[0,Math.PI/2],5:[0,-Math.PI/2],3:[-Math.PI/2,0],4:[Math.PI/2,0]};
+function setDieFace(m,val,yaw){const t=DIEFACE[val];m.rotation.set(t[0],yaw||0,t[1]);}
+function rollDie(m,val,to,d){if(!m)return Promise.resolve();
+  const TAU=Math.PI*2,t=DIEFACE[val];const sx=m.rotation.x%TAU,sy=m.rotation.y%TAU,sz=m.rotation.z%TAU;m.rotation.set(sx,sy,sz);
+  const tx=t[0]+(2+rnd(2))*(Math.random()<.5?-1:1)*TAU,tz=t[1]+(1+rnd(2))*(Math.random()<.5?-1:1)*TAU,ty=Math.round(sy/(Math.PI/2))*(Math.PI/2)+(rnd(3)-1)*Math.PI/2+(Math.random()-.5)*.5;
+  const from=m.position.clone(),rest=m.userData.rest;
+  return tween(d||950,t=>{const e=ease(t);m.rotation.x=sx+(tx-sx)*e;m.rotation.y=sy+(ty-sy)*e;m.rotation.z=sz+(tz-sz)*e;
+    m.position.x=from.x+(to.x-from.x)*e;m.position.z=from.z+(to.z-from.z)*e;m.position.y=rest+Math.abs(Math.sin(t*Math.PI*3))*(1-t)*3.4+(1-e)*1.8;});}
+function flipCoinAnim(g,heads){if(!g)return Promise.resolve();
+  const TAU=Math.PI*2,sx=g.rotation.x%TAU;g.rotation.x=sx;const tx=(heads?0:Math.PI)+(4+rnd(3))*TAU;const rest=g.userData.rest;
+  return tween(1150,t=>{const e=1-Math.pow(1-t,2);g.rotation.x=sx+(tx-sx)*e;g.position.y=rest+Math.sin(Math.PI*Math.min(1,t*1.08))*5.2;})
+   .then(()=>tween(220,t=>{g.position.y=rest+Math.sin(Math.PI*t)*.35;}));}
+function dealCard(id,from,to,o){o=o||{};if(!GL||!G)return Promise.resolve(null);
+  const g=cardObj(id);g.position.copy(from);g.rotation.z=Math.PI;g.rotation.y=o.yaw0||0;G.add(g);const flip=o.flip!==false,ty=o.yaw||0,y0=g.rotation.y;
+  return tween(o.d||560,t=>{const e=ease(t);g.position.lerpVectors(from,to,e);g.position.y=from.y+(to.y-from.y)*e+Math.sin(Math.PI*t)*2.4;if(flip)g.rotation.z=Math.PI*(1-e);g.rotation.y=y0+(ty-y0)*e;}).then(()=>g);}
+function dropBall(n,red,x,z,d){if(!GL||!G)return Promise.resolve(null);const b=ballObj(n,red);const rest=b.userData.rest;b.position.set(x,16,z);G.add(b);
+  const face=()=>{b.lookAt(cam.position.x,b.position.y,cam.position.z);};face();
+  return tween(d||650,t=>{let y;if(t<.6){const u=t/.6;y=16-(16-rest)*u*u;}else{const u=(t-.6)/.4;y=rest+Math.sin(Math.PI*u)*1.4*(1-u*.5);}b.position.y=y;face();}).then(()=>b);}
+function pop(txt,cls,ms){const p=$('#pop');p.className='';p.innerHTML=txt;void p.offsetWidth;p.className='show'+(cls?' '+cls:'');clearTimeout(pop.t);pop.t=setTimeout(()=>{p.className=cls||'';},ms||1500);}
+
+/* =========================================================
+   The chances
+   ========================================================= */
+let cur=-1,busy=false;
+const P=$('#panel');
+function setRes(h){const r=$('#res');if(r)r.innerHTML=h;}
+function setTal(){const c=CH[cur];const t=$('#tal');if(t&&c&&c.tally)t.innerHTML=c.tally();}
+function setBusy(b){busy=b;document.querySelectorAll('.tryrow button,.picker button').forEach(x=>{x.disabled=b;});}
+async function bulk(label,fn){if(busy)return;setBusy(true);setRes(`<b>${label}…</b>`);await sleep(40);let out;try{out=fn();}finally{setBusy(false);}save();setTal();return out;}
+function bars(vals,labels,hiIdx){const mx=Math.max(1,...vals);return '<div class="bars">'+vals.map((v,i)=>`<div class="${i===hiIdx?'hi':''}"><i style="height:${Math.round(v/mx*100)}%"></i>${labels[i]}</div>`).join('')+'</div>';}
+
+/* --- shared scene state --- */
+let SC={};
+function stageIntro(){if(!GL||!R3)return;newGroup();SC={};
+  const coin=coinObj();const spin=new THREE.Group();coin.rotation.x=Math.PI/2;coin.position.y=0;spin.add(coin);spin.position.set(0,9.5*VS+.05,0);G.add(spin);
+  const d=dieObj();setDieFace(d,5,.5);d.position.set(-7,d.userData.rest,2.5);G.add(d);
+  const c=cardObj(12);c.position.set(7,.15,3);c.rotation.y=-.35;G.add(c);
+  const b=ballObj(26,true);b.position.set(-4.5,b.userData.rest,-5);b.rotation.y=.3;G.add(b);
+  const w=ballObj(7,false);w.position.set(-9.5,w.userData.rest,-3.5);w.rotation.y=.5;G.add(w);
+  const q=cubeObj();q.position.set(5.5,q.userData.rest,-5);q.rotation.y=.6;G.add(q);
+  const dk=deckObj(52);dk.position.set(11.5,0,-1);dk.rotation.y=.25;G.add(dk);
+  G.userData.idle=(dt)=>{spin.rotation.y+=dt*1.6;};
+  setCam({tx:0,ty:1.6,tz:-.5,dist:30,elev:.5,yaw:0,wide:24});spinIntro=true;}
+
+const CH=[];
+/* ---------- 1. coin ---------- */
+CH.push({id:'coin',short:'a coin',title:'A coin',N:2n,
+  lead:"First, a coin. You'd think it's exactly 50/50. It isn't quite. There's a <b>50.1%</b> chance of heads and a <b>49.9%</b> chance of tails.",
+  odds:`<div class="split"><div><b>50.1%</b><span>heads</span></div><div><b>49.9%</b><span>tails</span></div></div>`,
+  whyT:'Wanna know why?',
+  why(){const i=coinInfo();return `<p>One side has more metal than the other. The heads side has a face on it, and the tails side has a big star. Count the raised cubes of metal: <b>tails has ${i.t}</b>, <b>heads has ${i.h}</b>.</p><p>The heavier side likes to end up on the bottom, so heads lands facing up a tiny bit more often: 50.1% to 49.9%. So flip this coin and see.</p>`;},
+  buttons:[{label:'Flip this coin',fn:()=>coinFlip()},{label:'Flip 1,000',fn:()=>coinBulk(1000)},{label:'Flip 1,000,000',fn:()=>coinBulk(1e6)}],
+  extraBtns:`<button class="btn" id="look">Look at both sides</button>`,
+  tally(){const t=T('coin',()=>({n:0,h:0}));if(!t.n)return 'No flips yet.';return `<div class="row"><span>Flips: <b>${fmt(t.n)}</b></span><span>Heads <b>${pct(t.h,t.n)}</b></span><span>Tails <b>${pct(t.n-t.h,t.n)}</b></span></div><div class="splitbar"><i style="width:${t.h/t.n*100}%"></i><u></u></div>`;},
+  math:'A coin has 2 sides, so a perfect coin would be 1 in 2: 50%. Real coins are never perfect. The extra metal on tails shifts it to 50.1% heads, 49.9% tails.',
+  fact:"In 2023, scientists flipped real coins 350,757 times. A coin landed the same way up as it started 50.8% of the time, so how you hold it matters too. And if you <i>spin</i> a coin on a table instead of flipping it, the heavy side matters a lot more.",
+  scene(){if(!GL||!R3)return;newGroup();SC={};const c=coinObj();c.position.set(0,c.userData.rest,0);G.add(c);SC.coin=c;setCam({tx:0,ty:1.2,tz:0,dist:12,elev:.82,yaw:0,wide:10.5});},
+  after(){const b=$('#look');if(b)b.onclick=async()=>{if(busy||!SC.coin)return;setBusy(true);b.disabled=true;const g=SC.coin;const sx=g.rotation.x;
+    await tween(700,t=>{g.rotation.x=sx+Math.PI*ease(t);g.position.y=g.userData.rest+Math.sin(Math.PI*t)*2;});
+    pop(Math.round(g.rotation.x/Math.PI)%2?`TAILS: ${coinInfo().t} CUBES`:`HEADS: ${coinInfo().h} CUBES`,'',1800);setBusy(false);};}
+});
+async function coinFlip(){if(busy)return;setBusy(true);const heads=Math.random()<.501;SFX.flip();
+  await flipCoinAnim(SC.coin,heads);SFX.land();SFX.ring();pop(heads?'HEADS!':'TAILS!',heads?'good':'');
+  const t=T('coin',()=>({n:0,h:0}));t.n++;if(heads)t.h++;save();setTal();
+  setRes(`It landed on <b>${heads?'heads':'tails'}</b>.<span class="note">One flip can't show you a 0.1% difference. Try 1,000, then a million.</span>`);setBusy(false);}
+async function coinBulk(n){await bulk(`Flipping ${fmt(n)} coins`,()=>{let h=0;for(let i=0;i<n;i++)if(Math.random()<.501)h++;const t=T('coin',()=>({n:0,h:0}));t.n+=n;t.h+=h;
+  const wob=(100*Math.sqrt(.25/n)).toFixed(n<1e5?1:2);
+  setRes(`<b>${fmt(n)} flips:</b> ${fmt(h)} heads (${pct(h,n)}), ${fmt(n-h)} tails (${pct(n-h,n)}).<span class="note">${n<1e5?`Can you see the 0.1%? Probably not. With ${fmt(n)} flips, plain luck wobbles the result by about ±${wob}%, much more than 0.1%. You'd need around a million flips before the 0.1% shows up.`:`With a million flips, luck only wobbles things by about ±${wob}%, so the real 50.1% finally shows through.`}</span>`);});
+  SFX.ring();}
+/* ---------- 2. die ---------- */
+CH.push({id:'die',short:'a classic die',title:'A classic die',N:6n,
+  lead:"Then it's a die. A classic die with 6 sides. What's the chance you roll a six?",
+  odds:`<b>1 in 6</b><span>16.67%</span>`,
+  whyT:'Why 1 in 6?',
+  why:()=>`<p>There are 6 faces and each one is just as likely to end up on top. Only one of them is the six.</p><p>That doesn't mean you get a six every 6 rolls. Luck comes in clumps. Roll and watch the bars even out the more you roll.</p>`,
+  buttons:[{label:'Roll it',fn:()=>dieRoll()},{label:'Roll 1,000',fn:()=>dieBulk(1000)},{label:'Roll 1,000,000',fn:()=>dieBulk(1e6)}],
+  tally(){const t=T('die',()=>({n:0,c:[0,0,0,0,0,0]}));if(!t.n)return 'No rolls yet.';return `<div class="row"><span>Rolls: <b>${fmt(t.n)}</b></span><span>Sixes: <b>${fmt(t.c[5])}</b> (${pct(t.c[5],t.n)})</span></div>${bars(t.c,['1','2','3','4','5','6'],5)}`;},
+  math:'6 faces, 1 of them is a six: <b>1 in 6</b> = 16.67%. The chance of <i>no</i> six in 6 rolls is 5/6 × 5/6 × 5/6 × 5/6 × 5/6 × 5/6 = 33.5%. So a third of the time, six rolls aren\'t enough.',
+  fact:"Cheap dice are a little lopsided too, just like the coin. Their pips are drilled out, and the 6 face has the most plastic taken away, so it's a bit lighter. That's why casino dice fill their pips with paint that weighs the same as the plastic they removed.",
+  scene(){if(!GL||!R3)return;newGroup();SC={};const d=dieObj();setDieFace(d,6,.4);d.position.set(0,d.userData.rest,0);G.add(d);SC.die=d;setCam({tx:0,ty:1.6,tz:0,dist:15,elev:.72,yaw:.2,wide:11});}
+});
+async function dieRoll(){if(busy)return;setBusy(true);const v=1+rnd(6);SFX.clack();SFX.clack(.25);SFX.clack(.5);
+  await rollDie(SC.die,v,V((Math.random()-.5)*3,0,(Math.random()-.5)*2));SFX.clack();pop(v===6?'SIX!':String(v),v===6?'good':'');
+  const t=T('die',()=>({n:0,c:[0,0,0,0,0,0]}));t.n++;t.c[v-1]++;save();setTal();
+  setRes(v===6?`<b>A six!</b> That was a 1 in 6 chance.`:`You rolled a <b>${v}</b>. Not a six.`);setBusy(false);}
+async function dieBulk(n){await bulk(`Rolling ${fmt(n)} dice`,()=>{const c=[0,0,0,0,0,0];for(let i=0;i<n;i++)c[(Math.random()*6)|0]++;const t=T('die',()=>({n:0,c:[0,0,0,0,0,0]}));t.n+=n;c.forEach((v,i)=>t.c[i]+=v);
+  setRes(`<b>${fmt(n)} rolls:</b> ${fmt(c[5])} sixes (${pct(c[5],n)}). Expected about ${fmt(n/6)}.<span class="note">The more you roll, the flatter the bars get. That's called the law of large numbers.</span>`);});}
+/* ---------- 3. two dice ---------- */
+CH.push({id:'two',short:'two dice',title:'Two dice',N:36n,
+  lead:"It's getting trickier now. Roll two dice. What's the chance of a <b>double six</b>?",
+  odds:`<b>1 in 36</b><span>2.78%</span>`,
+  whyT:'Why 1 in 36?',
+  why:()=>`<p>Each die can land 6 ways, so two dice can land 6 × 6 = <b>36</b> ways. Only one of those 36 is six-and-six.</p><p>Look at the totals as you roll: 7 comes up the most, because 6 of the 36 ways add up to 7 (1+6, 2+5, 3+4, 4+3, 5+2, 6+1). There's only one way to make 12.</p>`,
+  buttons:[{label:'Roll both',fn:()=>twoRoll()},{label:'Roll 1,000',fn:()=>twoBulk(1000)},{label:'Roll 1,000,000',fn:()=>twoBulk(1e6)}],
+  tally(){const t=T('two',()=>({n:0,dd:0,s:Array(11).fill(0)}));if(!t.n)return 'No rolls yet.';return `<div class="row"><span>Rolls: <b>${fmt(t.n)}</b></span><span>Double sixes: <b>${fmt(t.dd)}</b> (${pct(t.dd,t.n)})</span></div>${bars(t.s,['2','3','4','5','6','7','8','9','10','11','12'],5)}`;},
+  math:'6 × 6 = <b>36</b> ways, 1 of them is a double six: 1 in 36 = 2.78%. Chances multiply: 1/6 × 1/6 = 1/36.',
+  fact:"In 1654 a French gambler, the Chevalier de Méré, wondered why betting on getting a double six within 24 rolls lost him money. The chance is 49.1%, just under half. He asked the mathematician Blaise Pascal, and Pascal's letters with Pierre de Fermat about it started the maths of probability.",
+  scene(){if(!GL||!R3)return;newGroup();SC={};SC.d=[dieObj(),dieObj()];SC.d.forEach((d,i)=>{setDieFace(d,i?6:3,i?-.3:.5);d.position.set(i?3.2:-3.2,d.userData.rest,0);G.add(d);});setCam({tx:0,ty:1.6,tz:0,dist:17,elev:.7,yaw:0,wide:15});}
+});
+async function twoRoll(){if(busy)return;setBusy(true);const a=1+rnd(6),b=1+rnd(6);SFX.clack();SFX.clack(.2);SFX.clack(.45);
+  await Promise.all([rollDie(SC.d&&SC.d[0],a,V(-3.2+(Math.random()-.5)*2,0,(Math.random()-.5)*2)),rollDie(SC.d&&SC.d[1],b,V(3.2+(Math.random()-.5)*2,0,(Math.random()-.5)*2),1050)]);
+  SFX.clack();const dd=a===6&&b===6;pop(dd?'DOUBLE SIX!':`${a} + ${b} = ${a+b}`,dd?'good':'');if(dd)SFX.win();
+  const t=T('two',()=>({n:0,dd:0,s:Array(11).fill(0)}));t.n++;t.s[a+b-2]++;if(dd)t.dd++;save();setTal();
+  setRes(dd?`<b>Double six!</b> A 1 in 36 chance.`:`<b>${a}</b> and <b>${b}</b>, a total of ${a+b}. No double six.`);setBusy(false);}
+async function twoBulk(n){await bulk(`Rolling ${fmt(n)} pairs`,()=>{const s=Array(11).fill(0);let dd=0;for(let i=0;i<n;i++){const a=(Math.random()*6)|0,b=(Math.random()*6)|0;s[a+b]++;if(a===5&&b===5)dd++;}
+  const t=T('two',()=>({n:0,dd:0,s:Array(11).fill(0)}));t.n+=n;t.dd+=dd;s.forEach((v,i)=>t.s[i]+=v);
+  setRes(`<b>${fmt(n)} rolls:</b> ${fmt(dd)} double sixes (${pct(dd,n)}). Expected about ${fmt(n/36)}.<span class="note">See the bars make a triangle? That's why 7 is the most common total.</span>`);});}
+/* ---------- 4. one card ---------- */
+const DECKP=()=>V(-6,0,0);
+CH.push({id:'card',short:'one card',title:'One card',N:52n,
+  lead:"Shuffle a deck of 52 cards and turn over the top one. What's the chance it's the <b>ace of spades</b>?",
+  odds:`<b>1 in 52</b><span>1.92%</span>`,
+  whyT:'Why 1 in 52?',
+  why:()=>`<p>A shuffled deck has 52 different cards, and any one of them could be on top. Only one is the ace of spades.</p><p>That's already harder than a double six: 52 is bigger than 36.</p>`,
+  buttons:[{label:'Draw a card',fn:()=>cardDraw()},{label:'Draw 1,000',fn:()=>cardBulk(1000)},{label:'Draw 1,000,000',fn:()=>cardBulk(1e6)}],
+  tally(){const t=T('card',()=>({n:0,h:0}));if(!t.n)return 'No cards drawn yet.';return `<div class="row"><span>Cards drawn: <b>${fmt(t.n)}</b></span><span>Aces of spades: <b>${fmt(t.h)}</b> (${pct(t.h,t.n)})</span></div>`;},
+  math:'52 cards, 1 ace of spades: <b>1 in 52</b> = 1.92%.',
+  fact:'To really mix a deck, you need about <b>seven</b> riffle shuffles. The mathematicians Dave Bayer and Persi Diaconis worked that out in 1992. Fewer than that and the deck still remembers some of its old order.',
+  scene(){if(!GL||!R3)return;newGroup();SC={};const dk=deckObj(52);dk.position.copy(DECKP());G.add(dk);SC.deck=dk;setCam({tx:-1,ty:.6,tz:0,dist:17,elev:.92,yaw:0,wide:17});}
+});
+async function cardDraw(){if(busy)return;setBusy(true);const id=rnd(52);SFX.swish();
+  if(SC.last){G.remove(SC.last);SC.last=null;}
+  if(GL&&SC.deck)SC.last=await dealCard(id,V(-6,SC.deck.userData.top+.2,0),V(3.5,.15,0),{yaw:(Math.random()-.5)*.2});
+  const hit=id===12;pop(hit?'ACE OF SPADES!':cardPop(id),hit?'good':'');hit?SFX.win():SFX.tick();
+  const t=T('card',()=>({n:0,h:0}));t.n++;if(hit)t.h++;save();setTal();
+  setRes(hit?`<b>The ace of spades!</b> 1 in 52.`:`You drew the <b>${cardLong(id)}</b>. Not the ace of spades.`);setBusy(false);}
+async function cardBulk(n){await bulk(`Drawing ${fmt(n)} cards`,()=>{let h=0;for(let i=0;i<n;i++)if(((Math.random()*52)|0)===12)h++;const t=T('card',()=>({n:0,h:0}));t.n+=n;t.h+=h;
+  setRes(`<b>${fmt(n)} draws</b> (shuffling every time): ${fmt(h)} aces of spades (${pct(h,n)}). Expected about ${fmt(n/52)}.`);});}
+/* ---------- 5. five dice ---------- */
+CH.push({id:'five',short:'five dice',title:'Five dice, all the same',N:1296n,
+  lead:"Now roll <b>five</b> dice at once. What's the chance they <b>all</b> show the same number?",
+  odds:`<b>1 in 1,296</b><span>0.077%</span>`,
+  whyT:'Why 1 in 1,296?',
+  why:()=>`<p>Five dice can land 6 × 6 × 6 × 6 × 6 = <b>7,776</b> ways. Only 6 of those are all the same: all 1s, all 2s, all 3s, all 4s, all 5s or all 6s.</p><p>7,776 ÷ 6 = 1,296. Adding dice makes things unlikely fast, because the chances multiply.</p>`,
+  buttons:[{label:'Roll all five',fn:()=>fiveRoll()},{label:'Roll 1,000',fn:()=>fiveBulk(1000)},{label:'Roll 1,000,000',fn:()=>fiveBulk(1e6)}],
+  tally(){const t=T('five',()=>({n:0,h:0,m:[0,0,0,0,0]}));if(!t.n)return 'No rolls yet.';return `<div class="row"><span>Rolls: <b>${fmt(t.n)}</b></span><span>All five the same: <b>${fmt(t.h)}</b></span></div>${bars(t.m,['1','2','3','4','5'],4)}<div class="tiny">Bars: the most dice that matched in a roll.</div>`;},
+  math:'6<sup>5</sup> = 7,776 ways. 6 ways are all the same. 7,776 ÷ 6 = <b>1,296</b>, about 0.077%.',
+  fact:'In dice games where you get three rolls and can keep the dice you like, the chance of getting all five the same in one turn jumps to about <b>4.6%</b>. Choosing what to keep changes the odds a lot.',
+  scene(){if(!GL||!R3)return;newGroup();SC={};SC.d=[];for(let i=0;i<5;i++){const d=dieObj();setDieFace(d,1+rnd(6),(Math.random()-.5)*.6);d.position.set(-10.4+i*5.2,d.userData.rest,0);G.add(d);SC.d.push(d);}setCam({tx:0,ty:1.4,tz:0,dist:24,elev:.72,yaw:0,wide:27});}
+});
+async function fiveRoll(){if(busy)return;setBusy(true);const v=[0,0,0,0,0].map(()=>1+rnd(6));SFX.clack();SFX.clack(.15);SFX.clack(.3);SFX.clack(.5);
+  await Promise.all(v.map((x,i)=>rollDie(SC.d&&SC.d[i],x,V(-10.4+i*5.2+(Math.random()-.5)*1.2,0,(Math.random()-.5)*2.4),900+i*70)));SFX.clack();
+  const c=[0,0,0,0,0,0];v.forEach(x=>c[x-1]++);const m=Math.max(...c);const all=m===5;
+  pop(all?'ALL FIVE!':`${m} MATCH`,all?'good':'');if(all)SFX.win();
+  const t=T('five',()=>({n:0,h:0,m:[0,0,0,0,0]}));t.n++;t.m[m-1]++;if(all)t.h++;save();setTal();
+  setRes(all?`<b>All five the same!</b> A 1 in 1,296 chance.`:`You rolled <b>${v.join(', ')}</b>. The most that matched was ${m}.`);setBusy(false);}
+async function fiveBulk(n){await bulk(`Rolling ${fmt(n)} handfuls`,()=>{let h=0;const mm=[0,0,0,0,0];const c=new Int8Array(6);for(let i=0;i<n;i++){c.fill(0);let m=0;for(let k=0;k<5;k++){const v=(Math.random()*6)|0;c[v]++;if(c[v]>m)m=c[v];}mm[m-1]++;if(m===5)h++;}
+  const t=T('five',()=>({n:0,h:0,m:[0,0,0,0,0]}));t.n+=n;t.h+=h;mm.forEach((v,i)=>t.m[i]+=v);
+  setRes(`<b>${fmt(n)} rolls:</b> ${fmt(h)} times all five matched (${pct(h,n)}). Expected about ${fmt(n/1296)}.`);});}
+/* ---------- 6. royal flush ---------- */
+const HANDS=['High card','One pair','Two pair','Three of a kind','Straight','Flush','Full house','Four of a kind','Straight flush','Royal flush'];
+const RCNT=new Int8Array(13);
+function evalHand(h){RCNT.fill(0);const s0=(h[0]/13)|0;let fl=1,mask=0;
+  for(let i=0;i<5;i++){const r=h[i]%13;RCNT[r]++;mask|=1<<r;if(((h[i]/13)|0)!==s0)fl=0;}
+  let four=0,three=0,pairs=0;for(let r=0;r<13;r++){const c=RCNT[r];if(c===4)four=1;else if(c===3)three=1;else if(c===2)pairs++;}
+  let st=0;if(!four&&!three&&!pairs){let lo=0;while(!((mask>>lo)&1))lo++;if(mask===(31<<lo)||mask===0b1000000001111)st=1;}
+  if(st&&fl)return mask===(31<<8)?9:8;if(four)return 7;if(three&&pairs)return 6;if(fl)return 5;if(st)return 4;if(three)return 3;if(pairs===2)return 2;if(pairs)return 1;return 0;}
+const DK=new Int32Array(52).map((_,i)=>i);
+function deal5(out){for(let i=0;i<5;i++){const j=i+((Math.random()*(52-i))|0);const t=DK[i];DK[i]=DK[j];DK[j]=t;out[i]=DK[i];}return out;}
+CH.push({id:'royal',short:'a royal flush',title:'A royal flush',N:649740n,
+  lead:"Deal yourself five cards. What's the chance of a <b>royal flush</b>: the 10, jack, queen, king and ace, all of the same suit?",
+  odds:`<b>1 in 649,740</b><span>0.000154%</span>`,
+  whyT:'Why 1 in 649,740?',
+  why:()=>`<p>There are <b>2,598,960</b> different five-card hands you could be dealt. Only <b>4</b> of them are royal flushes, one for each suit.</p><p>2,598,960 ÷ 4 = 649,740. Deal some hands and see what you get instead.</p>`,
+  buttons:[{label:'Deal a hand',fn:()=>royalDeal()},{label:'Deal 1,000',fn:()=>royalBulk(1000)},{label:'Deal 1,000,000',fn:()=>royalBulk(1e6)}],
+  tally(){const t=T('royal',()=>({n:0,c:Array(10).fill(0)}));if(!t.n)return 'No hands dealt yet.';
+    return `<div class="row"><span>Hands: <b>${fmt(t.n)}</b></span><span>Royal flushes: <b>${fmt(t.c[9])}</b></span></div>`+HANDS.map((h,i)=>t.c[i]?`<div class="row"><span>${h}</span><span>${fmt(t.c[i])} (${pct(t.c[i],t.n)})</span></div>`:'').join('');},
+  math:'Hands: 52 × 51 × 50 × 49 × 48 ÷ (5 × 4 × 3 × 2 × 1) = <b>2,598,960</b>. Royal flushes: <b>4</b>. 2,598,960 ÷ 4 = <b>649,740</b>.',
+  fact:'Deal one hand every minute, day and night, and you would wait about <b>15 months</b> on average for a royal flush. In a million hands you\'d expect about 1.5 of them.',
+  scene(){if(!GL||!R3)return;newGroup();SC={hand:[]};const dk=deckObj(52);dk.position.set(0,0,-8.5);dk.rotation.y=.08;G.add(dk);SC.deck=dk;
+    [8,9,10,11,12].forEach((r,i)=>{const c=cardObj(r);c.position.set(-10.4+i*5.2,.15,1.5);c.rotation.y=(i-2)*-.04;G.add(c);SC.hand.push(c);});setCam({tx:0,ty:.6,tz:-1.2,dist:24,elev:.95,yaw:0,wide:31});}
+});
+const H5=new Int32Array(5);
+async function royalDeal(){if(busy)return;setBusy(true);deal5(H5);const ids=[...H5].sort((a,b)=>(a%13)-(b%13));const k=evalHand(H5);
+  if(GL&&SC.hand){SC.hand.forEach(c=>G.remove(c));SC.hand=[];
+    for(let i=0;i<5;i++){SFX.swish();SC.hand.push(await dealCard(ids[i],V(0,SC.deck.userData.top+.2,-8.5),V(-10.4+i*5.2,.15,1.5),{d:330,yaw:(Math.random()-.5)*.12}));}}
+  pop(HANDS[k].toUpperCase()+(k===9?'!!!':''),k>=4?'good':'');k===9?SFX.win():k>=2?SFX.ring():SFX.tick();
+  const t=T('royal',()=>({n:0,c:Array(10).fill(0)}));t.n++;t.c[k]++;save();setTal();
+  setRes(`You got <b>${ids.map(cardName).join(' ')}</b>: ${k===0?'nothing, just a high card':'<b>'+HANDS[k].toLowerCase()+'</b>'}.${k===9?' A royal flush!':''}`);setBusy(false);}
+async function royalBulk(n){await bulk(`Dealing ${fmt(n)} hands`,()=>{const c=Array(10).fill(0);for(let i=0;i<n;i++){deal5(H5);c[evalHand(H5)]++;}
+  const t=T('royal',()=>({n:0,c:Array(10).fill(0)}));t.n+=n;c.forEach((v,i)=>t.c[i]+=v);
+  let best=9;while(best>0&&!c[best])best--;
+  setRes(`<b>${fmt(n)} hands:</b> ${fmt(c[9])} royal flush${c[9]===1?'':'es'}. The best hand was <b>${HANDS[best].toLowerCase()}</b>.<span class="note">${fmt(c[1])} of them (${pct(c[1],n)}) were just one pair.</span>`);});}
+/* ---------- 7. Powerball ---------- */
+function pick(n,k){const a=[];while(a.length<k){const x=1+rnd(n);if(!a.includes(x))a.push(x);}return a.sort((x,y)=>x-y);}
+function pbLine(lbl,w,r,hitW,hitR){return `<div class="pbline"><small>${lbl}</small>${w.map(x=>`<span class="pb${hitW&&hitW.includes(x)?' hit':''}">${x}</span>`).join('')}<span class="pb red${hitR?' hit':''}">${r}</span></div>`;}
+CH.push({id:'powerball',short:'the Powerball',title:'The Powerball lottery',N:292201338n,
+  lead:"Now the lottery. In the Powerball you pick <b>5 white balls</b> from 1 to 69 and <b>1 red Powerball</b> from 1 to 26. Match all six to win the jackpot.",
+  odds:`<b>1 in 292,201,338</b><span>0.000000342%</span>`,
+  whyT:'Why 1 in 292 million?',
+  why:()=>`<p>There are <b>11,238,513</b> different ways to choose 5 white balls out of 69 (the order doesn't matter). Each of those can go with any of the 26 red balls.</p><p>11,238,513 × 26 = <b>292,201,338</b> possible tickets, and only one of them wins the jackpot. Try a few tickets. They're free here.</p>`,
+  buttons:[{label:'Buy a ticket & draw',fn:()=>pbOne()},{label:'1,000 tickets',fn:()=>pbBulk(1000)},{label:'1,000,000 tickets',fn:()=>pbBulk(1e6)}],
+  tally(){const t=T('pb',()=>({n:0,j:0,best:[0,0]}));if(!t.n)return 'No tickets yet.';return `<div class="row"><span>Tickets: <b>${fmt(t.n)}</b></span><span>Jackpots: <b>${fmt(t.j)}</b></span></div><div class="row"><span>Best ticket</span><span><b>${t.best[0]}</b> white ball${t.best[0]===1?'':'s'}${t.best[1]?' + the Powerball':''}</span></div>`;},
+  math:'Ways to pick 5 of 69: 69 × 68 × 67 × 66 × 65 ÷ (5 × 4 × 3 × 2 × 1) = <b>11,238,513</b>. Times 26 red balls = <b>292,201,338</b>.',
+  fact:'Powerball is drawn 3 times a week. Buy one ticket for every draw and you\'d expect to wait about <b>1.9 million years</b> for the jackpot. Even 100 tickets every draw: about 19,000 years. Lotteries always pay out less than they take in. That\'s how they make their money.',
+  scene(){if(!GL||!R3)return;newGroup();SC={};const w=[3,17,28,44,61];w.forEach((n,i)=>{const b=ballObj(n,false);b.position.set(-11+i*4.4,b.userData.rest,0);G.add(b);});const r=ballObj(9,true);r.position.set(12,r.userData.rest,0);G.add(r);
+    G.children.forEach(b=>b.rotation.y=0);setCam({tx:.5,ty:1.8,tz:0,dist:22,elev:.36,yaw:0,wide:28});
+    G.userData.idle=()=>{G.children.forEach(b=>{b.lookAt(cam.position.x,b.position.y,cam.position.z);});};}
+});
+async function pbOne(){if(busy)return;setBusy(true);const tw=pick(69,5),tr=1+rnd(26),dw=pick(69,5),dr=1+rnd(26);
+  setRes(pbLine('Your ticket',tw,tr));
+  if(GL&&G){newGroup();G.userData.idle=()=>{G.children.forEach(b=>{b.lookAt(cam.position.x,b.position.y,cam.position.z);});};
+    for(let i=0;i<5;i++){SFX.pop();await dropBall(dw[i],false,-11+i*4.4,0,520);SFX.clack();}SFX.pop();await dropBall(dr,true,12,0,600);SFX.clack();}
+  const mw=tw.filter(x=>dw.includes(x)),mr=tr===dr;const jack=mw.length===5&&mr;
+  pop(jack?'JACKPOT!!!':`${mw.length} WHITE${mr?' + POWERBALL':''}`,jack?'good':mw.length||mr?'':'bad');jack?SFX.win():mw.length>=2||mr?SFX.ring():SFX.miss();
+  const t=T('pb',()=>({n:0,j:0,best:[0,0]}));t.n++;if(jack)t.j++;if(mw.length*2+(mr?1:0)>t.best[0]*2+t.best[1])t.best=[mw.length,mr?1:0];save();setTal();
+  setRes(pbLine('Your ticket',tw,tr,mw,mr)+pbLine('The draw',dw,dr,mw,mr)+`<span class="note">${jack?'You won the jackpot. That really should not have happened.':`You matched ${mw.length} white ball${mw.length===1?'':'s'}${mr?' and the Powerball':''}. The jackpot needs all 5 and the Powerball.`}</span>`);setBusy(false);}
+async function pbBulk(n){await bulk(`Checking ${fmt(n)} tickets`,()=>{const W=new Int32Array(69).map((_,i)=>i+1),mark=new Int32Array(70);let j=0,bw=0,br=0;const dist=[0,0,0,0,0,0];
+  for(let i=1;i<=n;i++){for(let k=0;k<5;k++){const x=k+((Math.random()*(69-k))|0);const tmp=W[k];W[k]=W[x];W[x]=tmp;mark[W[k]]=i;}
+    let m=0;for(let k=0;k<5;k++){const x=k+((Math.random()*(69-k))|0);const tmp=W[k];W[k]=W[x];W[x]=tmp;if(mark[W[k]]===i)m++;}
+    const r=((Math.random()*26)|0)===((Math.random()*26)|0);dist[m]++;if(m===5&&r)j++;if(m*2+(r?1:0)>bw*2+br){bw=m;br=r?1:0;}}
+  const t=T('pb',()=>({n:0,j:0,best:[0,0]}));t.n+=n;t.j+=j;if(bw*2+br>t.best[0]*2+t.best[1])t.best=[bw,br];
+  setRes(`<b>${fmt(n)} tickets:</b> ${fmt(j)} jackpots. The best ticket matched <b>${bw}</b> white ball${bw===1?'':'s'}${br?' and the Powerball':''}.<span class="note">${fmt(dist[0])} tickets (${pct(dist[0],n)}) didn't match a single white ball. A real Powerball ticket costs $2, so this would have cost $${fmt(2*n)}.</span>`);});}
+/* ---------- 8. Rubik's Cube ---------- */
+const AXV=GL?[new THREE.Vector3(1,0,0),new THREE.Vector3(0,1,0),new THREE.Vector3(0,0,1)]:[];
+const M4=GL?new THREE.Matrix4():null,QT=GL?new THREE.Quaternion():null;
+function cubeSet(axis,layer){const ax=['x','y','z'][axis];return SC.cube.userData.cubies.filter(c=>Math.round(c.position[ax]/SP)===layer);}
+function snapCubie(c){c.position.set(Math.round(c.position.x/SP)*SP,Math.round(c.position.y/SP)*SP,Math.round(c.position.z/SP)*SP);M4.makeRotationFromQuaternion(c.quaternion);const e=M4.elements;for(const i of [0,1,2,4,5,6,8,9,10])e[i]=Math.round(e[i]);c.quaternion.setFromRotationMatrix(M4);}
+function cubeSolved(){for(const c of SC.cube.userData.cubies){const h=c.userData.home;if(Math.round(c.position.x/SP)!==h.x||Math.round(c.position.y/SP)!==h.y||Math.round(c.position.z/SP)!==h.z)return false;if(!c.userData.center&&Math.abs(c.quaternion.w)<.999)return false;}return true;}
+function twistNow(axis,layer,dir){QT.setFromAxisAngle(AXV[axis],dir*Math.PI/2);for(const c of cubeSet(axis,layer)){c.position.applyQuaternion(QT);c.quaternion.premultiply(QT);snapCubie(c);}}
+async function twistAnim(axis,layer,dir,d){const set=cubeSet(axis,layer);const P0=set.map(c=>c.position.clone()),Q0=set.map(c=>c.quaternion.clone());const q=new THREE.Quaternion();
+  await tween(d,t=>{q.setFromAxisAngle(AXV[axis],dir*Math.PI/2*ease(t));set.forEach((c,i)=>{c.position.copy(P0[i]).applyQuaternion(q);c.quaternion.copy(Q0[i]).premultiply(q);});});set.forEach(snapCubie);}
+CH.push({id:'rubik',short:"a Rubik's Cube",title:"A Rubik's Cube",N:43252003274489856000n,
+  lead:"A Rubik's Cube can be twisted into <b>43,252,003,274,489,856,000</b> different positions. Twist one at random for a long time. What's the chance it lands solved?",
+  odds:`<b>1 in 43 quintillion</b><span>${sci(2-log10B(43252003274489856000n))}%</span>`,
+  whyT:'Why so many?',
+  why:()=>`<p>The 8 corner pieces can be arranged and turned in 8! × 3<sup>7</sup> ways, and the 12 edge pieces in 12! × 2<sup>11</sup> ways. (The ! means multiply down to 1: 8! = 8 × 7 × 6 × 5 × 4 × 3 × 2 × 1.)</p><p>Only half of those arrangements can actually be reached by twisting, so you divide by 2. Out of all of them, exactly one is solved.</p>`,
+  buttons:[{label:'Twist 25 times',fn:()=>rubikTwist(25)},{label:'Twist 1,000',fn:()=>rubikFast(1000)},{label:'Twist 100,000',fn:()=>rubikFast(1e5)}],
+  extraBtns:`<button class="btn" id="unscr">Put it back solved</button>`,
+  tally(){const t=T('rubik',()=>({n:0,s:0}));if(!t.n)return 'No twists yet.';return `<div class="row"><span>Random twists: <b>${fmt(t.n)}</b></span><span>Times it came out solved: <b>${fmt(t.s)}</b></span></div>`;},
+  math:'8! × 3<sup>7</sup> × 12! × 2<sup>11</sup> ÷ 2 = <b>43,252,003,274,489,856,000</b>. That\'s 43 quintillion.',
+  fact:'Every one of those positions can be solved in <b>20 moves or fewer</b>. People proved it in 2010 using a huge amount of computer time, and 20 is now called <i>God\'s number</i>.',
+  scene(){if(!GL||!R3)return;newGroup();SC={};const q=cubeObj();q.position.set(0,q.userData.rest,0);G.add(q);SC.cube=q;setCam({tx:0,ty:2.2,tz:0,dist:16,elev:.58,yaw:.62,wide:13});},
+  after(){const b=$('#unscr');if(b)b.onclick=()=>{if(busy||!SC.cube)return;for(const c of SC.cube.userData.cubies){c.position.copy(c.userData.home).multiplyScalar(SP);c.quaternion.identity();}pop('SOLVED (BY CHEATING)','',1600);setRes('Back to solved. (Putting it back by hand doesn\'t count.)');};}
+});
+function rndTwist(prev){let a,l,d;do{a=rnd(3);l=Math.random()<.5?-1:1;d=Math.random()<.5?-1:1;}while(prev&&prev[0]===a&&prev[1]===l&&prev[2]===-d);return [a,l,d];}
+async function rubikTwist(n){if(busy)return;setBusy(true);let solvedAt=0,prev=null;const t=T('rubik',()=>({n:0,s:0}));
+  for(let i=0;i<n;i++){prev=rndTwist(prev);SFX.twist();if(GL&&SC.cube)await twistAnim(prev[0],prev[1],prev[2],110);t.n++;if(GL&&SC.cube&&cubeSolved()){solvedAt++;t.s++;}}
+  save();setTal();pop(solvedAt?'SOLVED!':'NOT SOLVED',solvedAt?'good':'bad');solvedAt?SFX.win():SFX.miss();
+  setRes(`${n} random twists. It came out solved <b>${solvedAt}</b> time${solvedAt===1?'':'s'}.<span class="note">Every random twist lands on one of 43 quintillion positions. Keep going if you want. It won't help much.</span>`);setBusy(false);}
+async function rubikFast(n){if(!GL||!SC.cube){setRes('This one needs the 3D view.');return;}await bulk(`Twisting ${fmt(n)} times`,()=>{let s=0,prev=null;for(let i=0;i<n;i++){prev=rndTwist(prev);twistNow(prev[0],prev[1],prev[2]);if(cubeSolved())s++;}
+  const t=T('rubik',()=>({n:0,s:0}));t.n+=n;t.s+=s;
+  setRes(`<b>${fmt(n)} random twists:</b> solved ${fmt(s)} times.<span class="note">${n>=1e5?'A hundred thousand positions, and none of them solved. You\'d need about 43 quintillion.':'Not once. Try 100,000.'}</span>`);});SFX.twist();}
+/* ---------- 9. the whole deck ---------- */
+const DECKN=52n**52n,FACT52=(()=>{let f=1n;for(let i=2n;i<=52n;i++)f*=i;return f;})();
+const PK={deck:null,pos:0,streak:0,r:null,s:null};
+function shuffled(){const a=[...Array(52).keys()];for(let i=51;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;}
+CH.push({id:'deck',short:'the whole deck',title:'Guess the whole deck',N:DECKN,
+  lead:"The big one. Shuffle a deck, then guess every card, one at a time, top to bottom. You have to get <b>all 52</b> right.",
+  odds:`<b>1 in 52<sup>52</sup></b><span>52 to the power of 52</span>`,
+  whyT:'Why 52 to the power of 52?',
+  why:()=>`<p>Each guess is a 1 in 52 chance, because you could say any of the 52 cards. You need 52 right in a row, and chances multiply, so it's 52 × 52 × 52 × … fifty-two times. That's 52<sup>52</sup>:</p><div class="num">${fmtB(DECKN)}</div><p>That's about <b>${words(log10B(DECKN))}</b>. It is around <b>1.7 billion times</b> bigger than the number of atoms in the whole observable universe (about 10<sup>80</sup>).</p>`,
+  buttons:[{label:'Guess the deck',fn:()=>deckRun()},{label:'Guess 1,000 decks',fn:()=>deckBulk(1000)},{label:'Guess 1,000,000 decks',fn:()=>deckBulk(1e6)}],
+  tally(){const t=T('deck',()=>({n:0,best:0}));if(!t.n)return 'No decks guessed yet.';return `<div class="row"><span>Decks tried: <b>${fmt(t.n)}</b></span><span>Best streak: <b>${t.best}</b> card${t.best===1?'':'s'} of 52</span></div>`;},
+  extra:()=>`<div class="picker"><b style="font:10px var(--px)">Or guess yourself</b><p class="tiny" style="margin:6px 0 8px">Pick a card, then flip the next one off the deck.</p><div class="pk" id="pkr">${RANKS.map((r,i)=>`<button data-r="${i}">${r}</button>`).join('')}</div><div class="pk" id="pks">${SUITS.map((s,i)=>`<button data-s="${i}" class="${i===1||i===2?'rs':''}">${s}</button>`).join('')}</div><button class="go" id="pkgo">Flip the next card</button><div class="res" id="pkst">Pick a rank and a suit.</div></div>`,
+  math:`Blind guessing: 52 × 52 × … × 52 = 52<sup>52</sup> = 1 in about ${sci(log10B(DECKN))}.<br><br>If you're smart and never guess a card that's already been turned over, your chances get better: 52 × 51 × 50 × … × 1. That's called <b>52 factorial</b> (52!):<div class="num">${fmtB(FACT52)}</div>That's still 1 in about ${words(log10B(FACT52))}.`,
+  fact:'52! is so big that a properly shuffled deck has almost certainly <b>never been in that exact order before</b>, in all of history. Every good shuffle you do is probably a first.',
+  scene(){if(!GL||!R3)return;newGroup();SC={row:[]};const dk=deckObj(52);dk.position.set(0,0,-8.5);G.add(dk);SC.deck=dk;setCam({tx:0,ty:.6,tz:-1.2,dist:24,elev:.95,yaw:0,wide:31});},
+  after(){const st=$('#pkst');const upd=()=>{document.querySelectorAll('#pkr button').forEach(b=>b.classList.toggle('on',+b.dataset.r===PK.r));document.querySelectorAll('#pks button').forEach(b=>b.classList.toggle('on',+b.dataset.s===PK.s));};
+    document.querySelectorAll('#pkr button').forEach(b=>b.onclick=()=>{PK.r=+b.dataset.r;upd();});
+    document.querySelectorAll('#pks button').forEach(b=>b.onclick=()=>{PK.s=+b.dataset.s;upd();});
+    $('#pkgo').onclick=()=>pkFlip();upd();if(PK.deck&&PK.streak)st.innerHTML=`Streak: <b>${PK.streak}</b>. Keep going.`;}
+});
+function slotPos(k){return V(-10.4+(k%5)*5.2,.15+Math.floor(k/5)*.32,1.5+Math.floor(k/5)*.8);}
+function clearRow(){if(SC.row&&G){SC.row.forEach(c=>G.remove(c));SC.row=[];}}
+async function deckRun(){if(busy)return;setBusy(true);clearRow();const deck=shuffled();let k=0;const t=T('deck',()=>({n:0,best:0}));let lastGuess=-1;
+  while(k<52){const guess=rnd(52);lastGuess=guess;pop(`GUESS: ${cardPop(guess)}`,'',900);await sleep(500);SFX.swish();
+    const card=deck[k];if(GL&&SC.deck){const g=await dealCard(card,V(0,SC.deck.userData.top+.2,-8.5),slotPos(k),{d:420});if(g)SC.row.push(g);}
+    if(card!==guess){SFX.miss();pop(`WRONG!<br>IT WAS ${cardPop(card)}`,'bad',1700);
+      setRes(`Card ${k+1}: you guessed the <b>${cardLong(guess)}</b>, but it was the <b>${cardLong(card)}</b>.<span class="note">${k?`You got ${k} right first. `:''}Streak over: ${k} of 52.</span>`);break;}
+    SFX.win();k++;pop(`RIGHT! ${k} OF 52`,'good',900);await sleep(450);}
+  t.n++;if(k>t.best)t.best=k;save();setTal();setBusy(false);}
+async function deckBulk(n){await bulk(`Guessing ${fmt(n)} decks`,()=>{let best=0,first=0;for(let i=0;i<n;i++){let k=0;while(k<52&&((Math.random()*52)|0)===0)k++;if(k>best)best=k;if(k)first++;}
+  const t=T('deck',()=>({n:0,best:0}));t.n+=n;if(best>t.best)t.best=best;
+  setRes(`<b>${fmt(n)} decks:</b> the best streak was <b>${best}</b> card${best===1?'':'s'} of 52.<span class="note">Only ${fmt(first)} (${pct(first,n)}) even got the first card right. Nobody got near 52.</span>`);});}
+async function pkFlip(){const st=$('#pkst');if(busy)return;if(PK.r==null||PK.s==null){st.innerHTML='Pick a rank <b>and</b> a suit first.';return;}
+  if(!PK.deck||PK.pos>=52){PK.deck=shuffled();PK.pos=0;PK.streak=0;clearRow();}
+  setBusy(true);const guess=PK.s*13+PK.r,card=PK.deck[PK.pos];SFX.swish();
+  if(GL&&SC.deck){const g=await dealCard(card,V(0,SC.deck.userData.top+.2,-8.5),slotPos(PK.pos),{d:420});if(g)SC.row.push(g);}
+  const t=T('deck',()=>({n:0,best:0}));
+  if(card===guess){PK.pos++;PK.streak++;SFX.win();pop(`RIGHT! ${PK.streak} OF 52`,'good');if(PK.streak>t.best)t.best=PK.streak;st.innerHTML=`<b>Right!</b> It was the ${cardLong(card)}. Streak: <b>${PK.streak}</b>. ${52-PK.streak} to go.`;}
+  else{SFX.miss();pop(`IT WAS ${cardPop(card)}`,'bad');t.n++;st.innerHTML=`You said the ${cardLong(guess)}. It was the <b>${cardLong(card)}</b>. Streak over at ${PK.streak}. Flip again to start a new deck.`;PK.deck=null;}
+  save();setTal();setBusy(false);}
+
+/* =========================================================
+   Chance Lab
+   ========================================================= */
+const LAB={kind:'coins',n:10};
+const LABK={coins:{name:'Coins, all heads',base:2n,max:300,item:'coin',what:n=>`${n} coin${n>1?'s':''} all landing heads`},dice:{name:'Dice, all sixes',base:6n,max:100,item:'die',what:n=>`${n} di${n>1?'ce':'e'} all landing on six`},cards:{name:'Cards guessed in a row',base:52n,max:52,item:'card',what:n=>`guessing ${n} card${n>1?'s':''} in a row, blind`}};
+const BIG=[[9.914,'people on Earth (about 8.2 billion)'],[18.88,'grains of sand on all of Earth\'s beaches (very roughly 7.5 quintillion)'],[23,'stars in the observable universe (very roughly 10<sup>23</sup>)'],[27.85,'atoms in your body (about 7 × 10<sup>27</sup>)'],[50.12,'atoms in the whole Earth (about 1.3 × 10<sup>50</sup>)'],[80,'atoms in the observable universe (about 10<sup>80</sup>)']];
+function labScene(){if(!GL||!R3)return;newGroup();SC={};const n=Math.min(LAB.n,60),k=LABK[LAB.kind];const cols=Math.ceil(Math.sqrt(n*1.7)),rows=Math.ceil(n/cols);
+  const sx=k.item==='card'?5.2:k.item==='die'?5.2:6.4,sz=k.item==='card'?7.2:k.item==='die'?5.2:6.4;SC.items=[];
+  for(let i=0;i<n;i++){const c=i%cols,r=(i/cols)|0;const x=(c-(cols-1)/2)*sx,z=(r-(rows-1)/2)*sz;let o;
+    if(k.item==='coin'){o=coinObj();o.position.set(x,o.userData.rest,z);}else if(k.item==='die'){o=dieObj();setDieFace(o,6,(Math.random()-.5)*.3);o.position.set(x,o.userData.rest,z);}else{o=cardObj(rnd(52));o.rotation.z=Math.PI;o.position.set(x,.15,z);}
+    G.add(o);SC.items.push(o);}
+  setCam({tx:0,ty:1,tz:0,dist:Math.min(120,8+rows*sz*1.9),elev:1.05,yaw:0,wide:cols*sx+4});}
+function labPanel(){const k=LABK[LAB.kind];const N=k.base**BigInt(LAB.n);const l=log10B(N);
+  return `<div class="kick">The last stop</div><h2>Chance Lab</h2><p class="lead">Make your own chance. Pick a thing and how many, and see how fast "unlikely" turns into "never".</p>
+  <div class="seg">${Object.keys(LABK).map(key=>`<button data-k="${key}" class="${key===LAB.kind?'on':''}">${LABK[key].name}</button>`).join('')}</div>
+  <label class="cnt">How many: <span id="labn">${LAB.n}</span></label><input type="range" id="labr" min="1" max="${k.max}" value="${LAB.n}">
+  <div class="odds"><b>1 in ${l<16?fmtB(N):words(l)}</b><span>${pctOf(N)}</span></div>
+  <p>The chance of <b>${k.what(LAB.n)}</b> is 1 in ${k.base}<sup>${LAB.n}</sup>${l>=16?':':'.'}</p>${l>=16?`<div class="num">${fmtB(N)}</div>`:''}
+  <div class="tryrow"><button class="go" id="labgo">Try it once</button></div><div class="res" id="res">&nbsp;</div>
+  <div class="wait">${waitLine(N)}</div>
+  <h3>Is it bigger than…</h3><ul class="cmp">${BIG.map(([bl,t])=>`<li><b>${l>bl?'✓':'✗'}</b><span>${t}</span></li>`).join('')}</ul>
+  <p class="tiny">Those big counts are scientists' rough estimates, so treat them as "about".</p>
+  <div class="nav"><button class="btn" id="prev">← Back to the deck</button><button class="go" id="next">Start again →</button></div>`;}
+async function labTry(){if(busy)return;setBusy(true);const k=LABK[LAB.kind];const n=LAB.n;let ok=true,got=0;
+  if(LAB.kind==='coins'){const res=[];for(let i=0;i<n;i++){const h=Math.random()<.501;res.push(h);if(h)got++;else ok=false;}
+    if(SC.items){SFX.flip();await Promise.all(SC.items.map((o,i)=>flipCoinAnim(o,res[i])));SFX.land();}
+    setRes(`${fmt(got)} of ${n} landed heads. ${ok?'<b>All heads!</b>':'Not all heads.'}`);}
+  else if(LAB.kind==='dice'){const res=[];for(let i=0;i<n;i++){const v=1+rnd(6);res.push(v);if(v===6)got++;else ok=false;}
+    if(SC.items){SFX.clack();SFX.clack(.3);await Promise.all(SC.items.map((o,i)=>rollDie(o,res[i],o.position.clone(),800+rnd(300))));SFX.clack();}
+    setRes(`${fmt(got)} of ${n} came up six. ${ok?'<b>All sixes!</b>':'Not all sixes.'}`);}
+  else{let i=0;while(i<n&&rnd(52)===0)i++;ok=i===n;got=i;
+    if(SC.items){SFX.swish();await Promise.all(SC.items.slice(0,Math.min(SC.items.length,i+1)).map((o,j)=>tween(400+j*60,t=>{o.rotation.z=Math.PI*(1-ease(t));o.position.y=.15+Math.sin(Math.PI*t)*1.5;})));}
+    setRes(ok?`<b>All ${n} guessed right!</b>`:`Your guesses were right for ${got} card${got===1?'':'s'}, then wrong on card ${got+1}.`);}
+  pop(ok?'IT HAPPENED!':'NOPE',ok?'good':'bad');ok?SFX.win():SFX.miss();setBusy(false);}
+
+/* =========================================================
+   Pages
+   ========================================================= */
+function pills(){const p=$('#pills');const seen=T('seen',()=>({}));
+  p.innerHTML=`<button data-i="-1" title="Start">◆</button>`+CH.map((c,i)=>`<button data-i="${i}" title="${c.title}" class="${seen[c.id]?'seen':''}">${i+1}</button>`).join('')+`<button data-i="99" title="Chance Lab">LAB</button>`;
+  p.querySelectorAll('button').forEach(b=>{b.classList.toggle('on',+b.dataset.i===cur);b.onclick=()=>go(+b.dataset.i);});}
+function ladder(i){const LM=log10B(DECKN);const x=log10B(CH[i].N)/LM*100;
+  return `<div class="ladder"><div class="lt">From a sure thing to the whole deck, on one line</div><div class="track">${CH.map((c,k)=>`<i class="${k===i?'on':k>i?'later':''}" style="left:${(log10B(c.N)/LM*100).toFixed(2)}%" title="${c.title}"></i>`).join('')}<span class="lab" style="left:${Math.min(70,x).toFixed(1)}%">▲ ${CH[i].short}</span></div><div class="ends"><span>1 in 1</span><span>1 in 52<sup>52</sup></span></div>
+  <p class="tiny">${i<CH.length-1?`Everything so far squeezes into the first ${Math.max(1,Math.ceil(x))}% of this line. The whole deck is all the way at the right end.`:`Every other chance on this page squeezes into the left quarter of the line. That's how far away the whole deck is.`}</p></div>`;}
+function introPanel(){return `<div class="kick">kai.fun presents</div><h1>CHANCES</h1>
+  <p class="big">Let's look at some chances.</p>
+  <p>Start with a coin flip and end with guessing every card in a deck. Each one gets trickier. You can try every one yourself, once or a million times.</p>
+  <button class="go bigb" id="start">First: a coin →</button>
+  <ol class="toc">${CH.map((c,i)=>`<li><button data-i="${i}"><span>${c.title}</span><em>1 in ${log10B(c.N)<12?fmtB(c.N):c.id==='deck'?'52<sup>52</sup>':words(log10B(c.N))}</em></button></li>`).join('')}<li><button data-i="99"><span>Chance Lab: make your own</span><em>you choose</em></button></li></ol>
+  <p class="tiny">Everything here is maths you can check. The flips and draws are real random numbers, made fresh every time. Nothing here costs money.</p>`;}
+function go(i){if(busy&&cur!==i){/* let animations finish */}
+  busy=false;TW.length=0;spinIntro=false;autoYaw=0;cur=i;P.scrollTop=0;if(window.innerWidth<=860)window.scrollTo(0,0);
+  if(i===-1){P.innerHTML=introPanel();stageIntro();$('#start').onclick=()=>go(0);P.querySelectorAll('.toc button').forEach(b=>b.onclick=()=>go(+b.dataset.i));history.replaceState(null,'',location.pathname);pills();return;}
+  if(i===99){renderLab();labScene();history.replaceState(null,'','#lab');pills();return;}
+  const c=CH[i];const seen=T('seen',()=>({}));seen[c.id]=1;save();
+  P.innerHTML=`<div class="kick">Chance ${i+1} of ${CH.length}</div><h2>${c.title}</h2><p class="lead">${c.lead}</p>
+   <div class="odds">${c.odds}</div>
+   <h3>${c.whyT}</h3><div class="why">${c.why()}</div>
+   <div class="tryrow">${c.buttons.map((b,k)=>`<button class="${k?'btn':'go'}" data-b="${k}">${b.label}</button>`).join('')}${c.extraBtns||''}</div>
+   <div class="res" id="res">&nbsp;</div><div class="tal" id="tal">${c.tally()}</div>
+   ${c.extra?c.extra():''}
+   <div class="math"><b>THE MATHS</b>${c.math}</div>
+   <div class="fact"><b>DID YOU KNOW?</b>${c.fact}</div>
+   <div class="wait">${waitLine(c.N)}</div>
+   ${ladder(i)}
+   <div class="nav"><button class="btn" id="prev">← ${i?'Back':'Start'}</button><button class="go" id="next">${i<CH.length-1?'Next: '+CH[i+1].short+' →':'Chance Lab →'}</button></div>`;
+  P.querySelectorAll('.tryrow button[data-b]').forEach(b=>b.onclick=()=>{ac();c.buttons[+b.dataset.b].fn();});
+  $('#prev').onclick=()=>go(i-1);$('#next').onclick=()=>go(i<CH.length-1?i+1:99);
+  c.scene();if(c.after)c.after();history.replaceState(null,'','#'+c.id);pills();}
+function renderLab(){P.innerHTML=labPanel();
+  P.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{LAB.kind=b.dataset.k;LAB.n=Math.min(LAB.n,LABK[LAB.kind].max);renderLab();labScene();});
+  const r=$('#labr');r.oninput=()=>{LAB.n=+r.value;$('#labn').textContent=LAB.n;};r.onchange=()=>{renderLab();labScene();};
+  $('#labgo').onclick=()=>{ac();labTry();};$('#prev').onclick=()=>go(CH.length-1);$('#next').onclick=()=>go(-1);}
+$('#snd').textContent=muted?'×':'♪';
+$('#snd').onclick=()=>{muted=!muted;localStorage.setItem('chances_mute',muted?'1':'0');$('#snd').textContent=muted?'×':'♪';if(!muted)SFX.tick();};
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+  if(e.key===' '&&cur>=0&&cur<CH.length){e.preventDefault();if(!busy){ac();CH[cur].buttons[0].fn();}}
+  else if(e.key==='ArrowRight'){go(cur===99?-1:cur<CH.length-1?cur+1:99);}
+  else if(e.key==='ArrowLeft'){go(cur===99?CH.length-1:Math.max(-1,cur-1));}});
+(function boot(){const h=location.hash.slice(1);if(h==='lab')return go(99);const i=CH.findIndex(c=>c.id===h);go(i>=0?i:-1);})();
+</script>
+</body>
+</html>
