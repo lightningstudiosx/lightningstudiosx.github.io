@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>It Only Knows One Picture</title>
+<meta name="description" content="Give an AI one picture. Train it in your browser for as long as you like, then see what it makes when that picture is all it has ever seen.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="icon" href="favicon.png" sizes="64x64">
+<script src="bdp.js" defer></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Figtree:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light;--wall:#24574f;--wall2:#1b443e;--rail:#143530;--cream:#fdf3df;--ink:#1d2622;--gold:#d9a441;--gold2:#8f6420;--red:#d8452f;--big:Caprasimo,"Cooper Black",Georgia,serif}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:linear-gradient(var(--rail) 0 10px,var(--wall2) 10px 14px,transparent 14px),repeating-linear-gradient(90deg,var(--wall) 0 46px,#265c53 46px 92px);color:var(--cream);font:500 17px/1.4 Figtree,"Segoe UI",sans-serif;padding:34px 24px 60px}
+h1,h2,p{margin:0}h1{font:400 clamp(34px,5vw,62px)/1 var(--big);text-wrap:balance}h2{font:400 23px/1.1 var(--big)}
+button,label.b{font:800 17px/1.1 Figtree,"Segoe UI",sans-serif;color:var(--ink);background:var(--cream);border:0;border-radius:10px;min-height:46px;padding:10px 18px;cursor:pointer;touch-action:manipulation;display:inline-flex;align-items:center;justify-content:center;text-align:center;box-shadow:0 4px 0 #0005}
+button:active,label.b:active{translate:0 3px;box-shadow:0 1px 0 #0005}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,label.b:focus-within,canvas:focus-visible,input:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
+.go{background:var(--red);color:#fff;font:400 24px/1 var(--big);min-height:60px;padding:10px 30px}
+.fr{border:14px solid;border-color:#efc56b #b98330 #a06f24 #e2b152;box-shadow:0 0 0 2px #6b4a16,0 14px 26px #0007,inset 0 0 0 3px #5d3f12;background:#111;display:block}
+.fr canvas{display:block;width:100%;height:auto}
+.card{background:var(--cream);color:var(--ink);padding:9px 14px;border-radius:3px;box-shadow:0 3px 7px #0006;font-weight:700}
+#hello{max-width:980px;margin:3vh auto 0;display:grid;gap:26px;justify-items:center;text-align:center}
+#hello>p{font-size:20px;max-width:46ch}
+#drop{width:min(620px,100%);padding:46px 24px;border:4px dashed #fdf3df88;border-radius:14px;display:grid;gap:14px;justify-items:center}
+body.over #drop,body.over #seen{background:#fdf3df2e}
+#picks{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;width:min(860px,100%)}#picks button{padding:0;background:none;box-shadow:none;color:inherit;display:grid;gap:8px}#picks .fr{border-width:9px}
+#room{display:grid;grid-template-columns:230px minmax(0,1fr) 250px;gap:30px;max-width:1320px;margin:0 auto;align-items:start}
+#top{grid-column:1/-1}
+#seen{display:grid;gap:14px;border-radius:12px}#seen .fr{border-width:9px;position:relative}
+#seen .fr button{position:absolute;right:4px;top:4px;min-height:44px;padding:4px 12px;font-size:14px;opacity:.92}
+#mid{display:grid;gap:16px;justify-items:center}
+#big{max-width:100%;width:calc((100vh - 330px)*var(--r,1.33));min-width:min(100%,300px)}
+#bar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:center}
+#time{font:400 26px/1 var(--big);font-variant-numeric:tabular-nums;min-width:8.5ch}
+#mood{min-height:1.4em;text-align:center;font-size:18px;font-weight:700}
+#strip{display:flex;gap:10px;overflow-x:auto;width:100%;padding:4px 2px 10px}#strip button{flex:0 0 104px;padding:5px;display:grid;gap:4px;font-size:13px;border-radius:5px}#strip canvas{width:100%;display:block}
+#tools{display:grid;gap:14px}#tools>button,#tools label.b{width:100%}
+.box{display:grid;gap:10px;background:#0002;border-radius:12px;padding:14px}
+input[type=range]{width:100%;height:32px;accent-color:var(--gold);margin:0}
+.ends{display:flex;justify-content:space-between;font-size:14px;font-weight:700}
+#works{max-width:1320px;margin:44px auto 0}#shelf{display:flex;flex-wrap:wrap;gap:30px 26px;margin-top:20px;align-items:flex-start}
+.work{display:grid;gap:10px;justify-items:center;max-width:100%}.work .fr{border-width:10px;padding:0;border-radius:0;max-width:100%}.work .fr canvas{height:170px;width:auto;max-width:100%;object-fit:contain}.work .card{font-size:14px}
+.quiet{background:none;color:var(--cream);box-shadow:none;text-decoration:underline;font-weight:700}
+#say{font-size:15px;opacity:.9}
+.over{position:fixed;inset:0;background:#0d211deb;z-index:20;display:grid;place-items:center;padding:16px;overflow:auto}
+.in{display:grid;gap:14px;justify-items:center;max-width:100%}
+#pad{background:#fff;touch-action:none;cursor:crosshair;width:min(86vw,720px,calc((100vh - 300px)*var(--r,1.33)));height:auto;border-radius:4px;box-shadow:0 10px 30px #0008}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+.sw{width:46px;min-width:46px;padding:0;border-radius:50%;border:4px solid #fdf3df55}.sw.on{border-color:#fff;scale:1.15}
+#view canvas{display:block;width:min(92vw,1100px);height:auto;max-height:74vh;object-fit:contain}
+@media(max-width:1060px){#room{grid-template-columns:190px minmax(0,1fr);gap:22px}#tools{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}#big{width:calc((100vh - 300px)*var(--r,1.33))}}
+@media(max-width:680px){body{padding:28px 14px 50px}#picks{grid-template-columns:1fr 1fr}#room{grid-template-columns:minmax(0,1fr)}#seen{order:3}#tools{order:2;grid-template-columns:minmax(0,1fr)}#big{width:100%}#top h1{text-align:center}#seenl{display:grid;grid-template-columns:1fr 1fr;gap:14px}.work .fr canvas{height:auto;max-height:200px}}
+</style>
+</head>
+<body>
+<div id="hello">
+ <h1>It Only Knows One Picture</h1>
+ <p>Here is a brand new AI. It has never seen anything. Give it one picture, train it as long as you like, and see what it makes when that's all it knows.</p>
+ <div id="drop"><label class="b go">Choose a picture<input type="file" accept="image/*" class="file" style="position:absolute;opacity:0;width:1px;height:1px"></label><p>or drop one here, or paste it</p></div>
+ <p id="say">Your picture never leaves your computer. All the training happens right here in this tab.</p>
+ <h2>Or start it off with one of these</h2>
+ <div id="picks"></div>
+</div>
+<div id="room" hidden>
+ <div id="top"><h1 id="name"></h1></div>
+ <div id="seen"><h2>All it has ever seen</h2><div id="seenl" style="display:grid;gap:14px"></div><label class="b">Show it another<input type="file" accept="image/*" multiple class="file" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>
+ <div id="mid">
+  <div class="fr" id="big"><canvas id="head" role="img" aria-label="What the AI is imagining right now"></canvas></div>
+  <p id="mood" aria-live="polite"></p>
+  <div id="bar"><button class="go" id="run">Start training</button><span id="time">0 s</span></div>
+  <div style="width:100%"><h2 id="striph" hidden style="margin-bottom:8px">How it got better</h2><div id="strip"></div></div>
+ </div>
+ <div id="tools">
+  <button id="new">Make a new picture</button>
+  <button id="wide">Make a super wide one</button>
+  <button id="doodle">Draw it something</button>
+  <div class="box"><h2>Remix the original</h2><input type="range" id="weird" min="10" max="95" value="55" aria-label="How weird the remix gets"><div class="ends"><span>Nearly the same</span><span>Very weird</span></div><button id="remix">Remix it</button></div>
+  <button id="other" class="quiet">Imagine something else</button>
+  <button id="wipe" class="quiet">Forget everything</button>
+  <p id="info" style="font-size:14px;opacity:.85"></p>
+ </div>
+</div>
+<div id="works" hidden><h2 style="font-size:34px">Things it made</h2><div id="shelf"></div></div>
+<div class="over" id="draw" hidden><div class="in"><h2>Draw anything. It will finish it.</h2><canvas id="pad" width="640" height="480"></canvas>
+ <div class="row" id="cols"></div><div class="row"><button id="thin">Thin</button><button id="fat">Fat</button><button id="fill">Fill it in</button><button id="undo">Undo</button></div>
+ <div style="width:min(420px,86vw)"><input type="range" id="help" min="30" max="85" value="58" aria-label="How much the AI changes your drawing"><div class="ends"><span>Keep my drawing</span><span>Go wild</span></div></div>
+ <div class="row"><button class="go" id="finish">Finish it</button><button id="nodraw">Back</button></div></div></div>
+<div class="over" id="view" hidden><div class="in"><canvas id="vc"></canvas><div class="card" id="vt"></div><div class="row"><button class="go" id="vsave">Save picture</button><button id="vback">Back</button></div></div></div>
+<script id="brainsrc">// ---------- the brain ----------
+// A small convolutional network that learns to remove noise from pictures (a diffusion model), written from scratch.
+// Input is a noisy picture plus a blurry smaller version of it; output is what it thinks belongs there.
+// Everything is stored four numbers at a time, because that is how graphics cards like it.
+const E=16,CIN=8,K=5; // E: numbers describing how noisy it is and which size it is working at; one of them is always 1
+function plan(cfg){
+  const {C,H,dil}=cfg,layers=[];let n=0;
+  const dense=(cin,cout)=>{const l={t:'dense',cin,cout,at:n};n+=(cin+E)*cout;return l},dw=()=>{const l={t:'dw',at:n};n+=K*K*C;return l};
+  const net={C,H,dil,stem:dense(CIN,C),blocks:dil.map(d=>({d,dw:dw(),a:dense(C,H),b:dense(H,C)})),head:dense(C,4)};
+  net.size=n;
+  // where each layer's numbers sit, counted in channels before it
+  let o=0;const r=c=>{const a=o;o+=c;return a};
+  net.in=r(CIN);net.x=[r(C)];for(const b of net.blocks){b.oDw=r(C);b.oH=r(H);net.x.push(r(C))}net.out=r(4);net.chan=o;
+  return net;
+}
+const bell=rnd=>{let s=null;return()=>{if(s!==null){const v=s;s=null;return v}let u=0;while(u<1e-12)u=rnd();const r=Math.sqrt(-2*Math.log(u)),a=6.283185307*rnd();s=r*Math.sin(a);return r*Math.cos(a)}},gauss=bell(Math.random);
+// dense weights are stored as [input block][output block][input 0-3][output 0-3]
+const wAt=(l,i,j)=>l.at+(((i>>2)*(l.cout>>2)+(j>>2))*4+(i&3))*4+(j&3);
+function firstWeights(net){
+  const P=new Float32Array(net.size),L=net.blocks.length;
+  const fill=(l,g,ge)=>{for(let i=0;i<l.cin+E;i++)for(let j=0;j<l.cout;j++)P[wAt(l,i,j)]=gauss()*(i<l.cin?g/Math.sqrt(l.cin):i===l.cin?0:ge/Math.sqrt(E))};
+  fill(net.stem,1.2,.5);
+  for(const b of net.blocks){for(let k=0;k<K*K;k++)for(let c=0;c<net.C;c++)P[b.dw.at+k*net.C+c]=gauss()*.25+(k===12?.7:0);fill(b.a,1.4,.8);fill(b.b,.6/Math.sqrt(L),0)}
+  fill(net.head,.05,0);return P;
+}
+
+// ---------- slow brain: plain JavaScript, any device ----------
+const act=x=>x/(1+Math.exp(-x)),dact=x=>{const s=1/(1+Math.exp(-x));return s+x*s*(1-s)};
+class SlowBrain{
+  constructor(cfg,P){this.cfg=cfg;this.net=plan(cfg);this.kind='cpu';this.P=P||firstWeights(this.net);this.M=new Float32Array(this.net.size);this.V=new Float32Array(this.net.size);this.A=this.P.slice();this.t=0}
+  // one layer: out[p][j] = sum in[p][i] W[i][j] + sum e[s][k] W[cin+k][j]
+  dense(P,l,X,Es,n,pps,on){
+    const{cin,cout}=l,Y=new Float32Array(n*cout),W=this.flat(P,l);
+    for(let p=0;p<n;p++){const s=p/pps|0,y=p*cout;for(let i=0;i<cin+E;i++){let v=i<cin?X[p*cin+i]:Es[s*E+i-cin];if(on&&i<cin)v=act(v);if(v===0)continue;const w=i*cout;for(let j=0;j<cout;j++)Y[y+j]+=v*W[w+j]}}
+    return Y;
+  }
+  flat(P,l){const W=new Float32Array((l.cin+E)*l.cout);for(let i=0;i<l.cin+E;i++)for(let j=0;j<l.cout;j++)W[i*l.cout+j]=P[wAt(l,i,j)];return W}
+  denseBack(P,G,l,X,Es,D,n,pps,on){
+    const{cin,cout}=l,W=this.flat(P,l),g=new Float32Array(W.length),B=new Float32Array(n*cin);
+    for(let p=0;p<n;p++){const s=p/pps|0,d=p*cout;for(let i=0;i<cin+E;i++){const raw=i<cin?X[p*cin+i]:Es[s*E+i-cin],v=on&&i<cin?act(raw):raw,w=i*cout;let b=0;for(let j=0;j<cout;j++){const q=D[d+j];g[w+j]+=v*q;b+=W[w+j]*q}if(i<cin)B[p*cin+i]=on?b*dact(raw):b}}
+    for(let i=0;i<cin+E;i++)for(let j=0;j<cout;j++)G[wAt(l,i,j)]+=g[i*cout+j];
+    return B;
+  }
+  dw(P,l,d,X,n,w,h){
+    const C=this.net.C,Y=new Float32Array(n*C),pps=w*h;
+    for(let p=0;p<n;p++){const q=p%pps,x=q%w,y=q/w|0;for(let k=0;k<25;k++){const a=x+(k%5-2)*d,b=y+((k/5|0)-2)*d;if(a<0||b<0||a>=w||b>=h)continue;const f=(p-q+b*w+a)*C,g=l.at+k*C,o=p*C;for(let c=0;c<C;c++)Y[o+c]+=X[f+c]*P[g+c]}}
+    return Y;
+  }
+  dwBack(P,G,l,d,X,D,n,w,h){
+    const C=this.net.C,B=new Float32Array(n*C),pps=w*h;
+    for(let p=0;p<n;p++){const q=p%pps,x=q%w,y=q/w|0;for(let k=0;k<25;k++){const a=x+(k%5-2)*d,b=y+((k/5|0)-2)*d;if(a<0||b<0||a>=w||b>=h)continue;const f=(p-q+b*w+a)*C,g=l.at+k*C,o=p*C;for(let c=0;c<C;c++){G[g+c]+=X[f+c]*D[o+c];B[f+c]+=D[o+c]*P[g+c]}}}
+    return B;
+  }
+  run(P,X,Es,n,w,h,keep){
+    const N=this.net,pps=w*h,tr=[];let x=this.dense(P,N.stem,X,Es,n,pps,false);
+    for(const b of N.blocks){const d=this.dw(P,b.dw,b.d,x,n,w,h),a=this.dense(P,b.a,d,Es,n,pps,false),y=this.dense(P,b.b,a,Es,n,pps,true);for(let i=0;i<y.length;i++)y[i]+=x[i];if(keep)tr.push({x,d,a});x=y}
+    const out=this.dense(P,N.head,x,Es,n,pps,false);return keep?{out,x,tr}:out;
+  }
+  grad(X,Es,T,n,w,h){
+    const N=this.net,P=this.P,G=new Float32Array(N.size),pps=w*h,f=this.run(P,X,Es,n,w,h,true),D=new Float32Array(n*4);let loss=0;
+    for(let i=0;i<n*4;i++)if((i&3)<3){const e=f.out[i]-T[i];loss+=e*e;D[i]=2*e/(n*3)}
+    let dx=this.denseBack(P,G,N.head,f.x,Es,D,n,pps,false);
+    for(let k=N.blocks.length-1;k>=0;k--){const b=N.blocks[k],t=f.tr[k],da=this.denseBack(P,G,b.b,t.a,Es,dx,n,pps,true),dd=this.denseBack(P,G,b.a,t.d,Es,da,n,pps,false),y=this.dwBack(P,G,b.dw,b.d,t.x,dd,n,w,h);for(let i=0;i<y.length;i++)y[i]+=dx[i];dx=y}
+    this.denseBack(P,G,N.stem,X,Es,dx,n,pps,false);return{loss:loss/(n*3),G};
+  }
+  async train(X,Es,T,n,w,h,lr,ema){
+    const{loss,G}=this.grad(X,Es,T,n,w,h);this.t++;const a=1-Math.pow(.9,this.t),b=1-Math.pow(.99,this.t),{P,M,V,A}=this;
+    for(let i=0;i<P.length;i++){M[i]+=.1*(G[i]-M[i]);V[i]+=.01*(G[i]*G[i]-V[i]);P[i]-=lr*M[i]/a/(Math.sqrt(V[i]/b)+1e-8);A[i]+=(1-ema)*(P[i]-A[i])}
+    return loss;
+  }
+  async think(X,Es,n,w,h){return this.run(this.A,X,Es,n,w,h,false)}
+  async settle(){}
+  async save(){return{P:this.P.slice(),A:this.A.slice(),M:this.M.slice(),V:this.V.slice(),t:this.t}}
+  async load(s){for(const k of'PAMV')this[k].set(s[k]);this.t=s.t}
+}
+
+// ---------- fast brain: the same sums on the graphics card (WebGPU) ----------
+const HEAD=`
+struct U{a:u32,b:u32,r:u32,par:u32,cin:u32,cout:u32,n:u32,pps:u32,w:u32,h:u32,dil:u32,on:u32,scale:f32,size:u32,p1:u32,p2:u32}
+@group(0) @binding(0) var<uniform> u:U;
+@group(0) @binding(1) var<storage,read> P:array<vec4f>;
+@group(0) @binding(2) var<storage,read_write> A:array<vec4f>;
+@group(0) @binding(3) var<storage,read_write> D:array<vec4f>;
+@group(0) @binding(4) var<storage,read_write> G:array<vec4f>;
+@group(0) @binding(5) var<storage,read> Es:array<vec4f>;
+fn f(x:vec4f)->vec4f{return x/(1.+exp(-x));}
+fn df(x:vec4f)->vec4f{let s=1./(1.+exp(-x));return s+x*s*(1.-s);}
+`,ONE='@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id:vec3u){let t=id.x+id.y*4194240u;';
+const R4=[0,1,2,3],each=(l,f)=>l.map(f).join('');
+// slopes for the weights: 32 workers share the pixels of one picture, then add up what they found
+const GRAD=J=>{const js=R4.slice(0,J),n=8*J;return{pre:`var<workgroup> S:array<vec4f,${n*32}>;`,code:`@compute @workgroup_size(32) fn main(@builtin(workgroup_id) id:vec3u,@builtin(local_invocation_index) l:u32){
+let t=id.x+id.y*65535u;let ci=(u.cin+4u)/2u;let m=ci*(u.cout/${J}u);let k=t/m;let r=t%m;let I=(r/(u.cout/${J}u))*2u;let J=(r%(u.cout/${J}u))*${J}u;let ok=k*u.pps<u.n;
+${each(js,j=>each([0,1],i=>each(R4,c=>`var g${i}${j}${c}=vec4f(0.);`)))}
+if(ok){for(var q=l;q<u.pps;q+=32u){let p=k*u.pps+q;var x0:vec4f;var x1:vec4f;
+if(I<u.cin){x0=A[u.a+p*u.cin+I];x1=A[u.a+p*u.cin+I+1u];if((u.on&1u)==1u){x0=f(x0);x1=f(x1);}}else{x0=Es[k*4u+I-u.cin];x1=Es[k*4u+I+1u-u.cin];}
+${each(js,j=>`let d${j}=D[u.b+p*u.cout+J+${j}u];`)}${each(js,j=>each([0,1],i=>each(R4,c=>`g${i}${j}${c}+=x${i}.${'xyzw'[c]}*d${j};`)))}}}
+${each(js,j=>each([0,1],i=>each(R4,c=>`S[l*${n}u+${j*8+i*4+c}u]=g${i}${j}${c};`)))}
+workgroupBarrier();if(ok&&l<${n}u){var a=vec4f(0.);for(var i=0u;i<32u;i++){a+=S[i*${n}u+l];}let i=(l/4u)%2u;let j=l/8u;G[k*u.size+u.par+((I+i)*u.cout+J+j)*4u+l%4u]=a;}}`}};
+const KERNEL={
+// forward: a in, b out, r what to add on top (when on has bit 2)
+dense:`let p=t/u.cout;let j=t%u.cout;if(p>=u.n){return;}var s=vec4f(0.);let q=u.a+p*u.cin;
+for(var i=0u;i<u.cin;i++){var x=A[q+i];if((u.on&1u)==1u){x=f(x);}let w=u.par+(i*u.cout+j)*4u;s+=x.x*P[w]+x.y*P[w+1u]+x.z*P[w+2u]+x.w*P[w+3u];}
+let e=(p/u.pps)*4u;for(var i=0u;i<4u;i++){let x=Es[e+i];let w=u.par+((u.cin+i)*u.cout+j)*4u;s+=x.x*P[w]+x.y*P[w+1u]+x.z*P[w+2u]+x.w*P[w+3u];}
+if((u.on&2u)==2u){s+=A[u.r+t];}A[u.b+t]=s;}`,
+// backward to the input: b is the error coming in, a where it goes
+denseIn:`let p=t/u.cin;let i=t%u.cin;if(p>=u.n){return;}var s=vec4f(0.);let q=u.b+p*u.cout;
+for(var j=0u;j<u.cout;j++){let d=D[q+j];let w=u.par+(i*u.cout+j)*4u;s+=vec4f(dot(d,P[w]),dot(d,P[w+1u]),dot(d,P[w+2u]),dot(d,P[w+3u]));}
+if((u.on&1u)==1u){s*=df(A[u.a+t]);}D[u.a+t]=s;}`,
+// The big ones do 4 pixels by 16 channels per worker, so every number fetched from memory gets used many times.
+dense4:`let g=t/(u.cout/4u);let J=(t%(u.cout/4u))*4u;let p=g*4u;if(p>=u.n){return;}${each(R4,a=>each(R4,j=>`var s${a}${j}=vec4f(0.);`))}
+for(var i=0u;i<u.cin+4u;i++){${each(R4,a=>`var x${a}:vec4f;`)}
+if(i<u.cin){${each(R4,a=>`x${a}=A[u.a+(p+${a}u)*u.cin+i];`)}if((u.on&1u)==1u){${each(R4,a=>`x${a}=f(x${a});`)}}}else{${each(R4,a=>`x${a}=Es[((p+${a}u)/u.pps)*4u+i-u.cin];`)}}
+let w=u.par+(i*u.cout+J)*4u;${each(R4,j=>`{let m=mat4x4f(P[w+${j*4}u],P[w+${j*4+1}u],P[w+${j*4+2}u],P[w+${j*4+3}u]);${each(R4,a=>`s${a}${j}+=m*x${a};`)}}`)}}
+${each(R4,a=>`if(p+${a}u<u.n){let o=(p+${a}u)*u.cout+J;if((u.on&2u)==2u){${each(R4,j=>`s${a}${j}+=A[u.r+o+${j}u];`)}}${each(R4,j=>`A[u.b+o+${j}u]=s${a}${j};`)}}`)}}`,
+denseIn4:`let g=t/(u.cin/4u);let I=(t%(u.cin/4u))*4u;let p=g*4u;if(p>=u.n){return;}${each(R4,a=>each(R4,j=>`var s${a}${j}=vec4f(0.);`))}
+for(var j=0u;j<u.cout;j++){${each(R4,a=>`let d${a}=D[u.b+(p+${a}u)*u.cout+j];`)}
+${each(R4,i=>`{let w=u.par+((I+${i}u)*u.cout+j)*4u;let m=mat4x4f(P[w],P[w+1u],P[w+2u],P[w+3u]);${each(R4,a=>`s${a}${i}+=d${a}*m;`)}}`)}}
+${each(R4,a=>`if(p+${a}u<u.n){let o=u.a+(p+${a}u)*u.cin+I;${each(R4,i=>`if((u.on&1u)==1u){s${a}${i}*=df(A[o+${i}u]);}D[o+${i}u]=s${a}${i};`)}}`)}}`,
+denseW1:GRAD(1),denseW2:GRAD(2),
+dw:`let p=t/u.cin;let c=t%u.cin;if(p>=u.n){return;}let q=p%u.pps;let x=i32(q%u.w);let y=i32(q/u.w);let z=p-q;var s=vec4f(0.);
+for(var k=0;k<25;k++){let a=x+(k%5-2)*i32(u.dil);let b=y+(k/5-2)*i32(u.dil);if(a<0||b<0||a>=i32(u.w)||b>=i32(u.h)){continue;}s+=A[u.a+(z+u32(b)*u.w+u32(a))*u.cin+c]*P[u.par+u32(k)*u.cin+c];}
+A[u.b+t]=s;}`,
+dwIn:`let p=t/u.cin;let c=t%u.cin;if(p>=u.n){return;}let q=p%u.pps;let x=i32(q%u.w);let y=i32(q/u.w);let z=p-q;var s=D[u.r+t];
+for(var k=0;k<25;k++){let a=x-(k%5-2)*i32(u.dil);let b=y-(k/5-2)*i32(u.dil);if(a<0||b<0||a>=i32(u.w)||b>=i32(u.h)){continue;}s+=D[u.b+(z+u32(b)*u.w+u32(a))*u.cin+c]*P[u.par+u32(k)*u.cin+c];}
+D[u.a+t]=s;}`,
+dwW:{pre:'var<workgroup> S:array<vec4f,64>;',code:`@compute @workgroup_size(64) fn main(@builtin(workgroup_id) id:vec3u,@builtin(local_invocation_index) l:u32){
+let t=id.x+id.y*65535u;let m=25u*u.cin;let k=t/m;let r=t%m;let g=i32(r/u.cin);let c=r%u.cin;let z=k*u.pps;let dx=(g%5-2)*i32(u.dil);let dy=(g/5-2)*i32(u.dil);var s=vec4f(0.);let ok=z<u.n;
+if(ok){for(var q=l;q<u.pps;q+=64u){let x=i32(q%u.w)+dx;let y=i32(q/u.w)+dy;if(x<0||y<0||x>=i32(u.w)||y>=i32(u.h)){continue;}s+=D[u.b+(z+q)*u.cin+c]*A[u.a+(z+u32(y)*u.w+u32(x))*u.cin+c];}}
+S[l]=s;workgroupBarrier();if(l==0u&&ok){var a=vec4f(0.);for(var i=0u;i<64u;i++){a+=S[i];}G[k*u.size+u.par+r]=a;}}`},
+// the target was left where the error belongs
+loss:`if(t>=u.n){return;}D[u.b+t]=(A[u.b+t]-D[u.b+t])*vec4f(u.scale,u.scale,u.scale,0.);}`
+};
+const ADAM=`
+struct U{size:u32,n:u32,lr:f32,ema:f32,c1:f32,c2:f32,p1:f32,p2:f32}
+@group(0) @binding(0) var<uniform> u:U;
+@group(0) @binding(1) var<storage,read_write> P:array<vec4f>;
+@group(0) @binding(2) var<storage,read_write> M:array<vec4f>;
+@group(0) @binding(3) var<storage,read_write> V:array<vec4f>;
+@group(0) @binding(4) var<storage,read_write> A:array<vec4f>;
+@group(0) @binding(5) var<storage,read> G:array<vec4f>;
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id:vec3u){let i=id.x;if(i>=u.size){return;}
+var g=vec4f(0.);for(var s=0u;s<u.n;s++){g+=G[s*u.size+i];}
+let m=M[i]*.9+g*.1;let v=V[i]*.99+g*g*.01;M[i]=m;V[i]=v;let p=P[i]-u.lr*(m/u.c1)/(sqrt(v/u.c2)+1e-8);P[i]=p;A[i]+=(1.-u.ema)*(p-A[i]);}`;
+class FastBrain{
+  static async make(cfg,maxTrain,maxThink,batch,P){
+    if(!navigator.gpu)return null;const ad=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});if(!ad)return null;
+    const net=plan(cfg),need=Math.max(maxTrain*net.chan,maxThink*(CIN+4+2*cfg.C*2+cfg.H))*4;
+    if(ad.limits.maxStorageBufferBindingSize<need||ad.limits.maxStorageBuffersPerShaderStage<5)return null;
+    const lim=Math.max(need,134217728),dev=await ad.requestDevice({requiredLimits:{maxStorageBufferBindingSize:lim,maxBufferSize:Math.max(lim,ad.limits.maxBufferSize>268435456?268435456:ad.limits.maxBufferSize)}});
+    const b=new FastBrain();b.dev=dev;b.ad=ad;b.kind='gpu';b.cfg=cfg;b.net=net;b.batch=batch;b.t=0;b.lost=false;dev.lost.then(i=>{b.lost=true;b.onlost?.(i)});
+    dev.pushErrorScope('validation');
+    const S=GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST|GPUBufferUsage.COPY_SRC,buf=(n,u=S)=>dev.createBuffer({size:n,usage:u}),sz=net.size*4;
+    b.P=buf(sz);b.M=buf(sz);b.V=buf(sz);b.A=buf(sz);b.G=buf(sz*batch);b.X=buf(need);b.D=buf(maxTrain*net.chan*4);b.Es=buf(E*4*Math.max(batch,4));
+    b.U=buf(256*128,GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST);b.UA=buf(32,GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST);
+    const vis=GPUShaderStage.COMPUTE,ent=(k,t,d)=>({binding:k,visibility:vis,buffer:{type:t,...(d?{hasDynamicOffset:true,minBindingSize:64}:{})}});
+    const lay=dev.createBindGroupLayout({entries:[ent(0,'uniform',true),ent(1,'read-only-storage'),ent(2,'storage'),ent(3,'storage'),ent(4,'storage'),ent(5,'read-only-storage')]}),pl=dev.createPipelineLayout({bindGroupLayouts:[lay]});
+    const grp=p=>dev.createBindGroup({layout:lay,entries:[{binding:0,resource:{buffer:b.U,size:64}},...[p,b.X,b.D,b.G,b.Es].map((q,i)=>({binding:i+1,resource:{buffer:q}}))]});
+    b.gT=grp(b.P);b.gA=grp(b.A);b.pipe={};
+    await Promise.all(Object.entries(KERNEL).map(async([k,c])=>{b.pipe[k]=await dev.createComputePipelineAsync({layout:pl,compute:{module:dev.createShaderModule({code:typeof c==='string'?HEAD+ONE+c:HEAD+c.pre+c.code}),entryPoint:'main'}})}));
+    b.adam=await dev.createComputePipelineAsync({layout:'auto',compute:{module:dev.createShaderModule({code:ADAM}),entryPoint:'main'}});
+    b.gAdam=dev.createBindGroup({layout:b.adam.getBindGroupLayout(0),entries:[b.UA,b.P,b.M,b.V,b.A,b.G].map((q,i)=>({binding:i,resource:{buffer:q}}))});
+    P=P||firstWeights(net);dev.queue.writeBuffer(b.P,0,P);dev.queue.writeBuffer(b.A,0,P);b.plans={};
+    const e=await dev.popErrorScope();if(e)throw Error(e.message);return b;
+  }
+  // list of sums to do for a picture size, with all their settings already written out
+  steps(n,w,h,train){
+    const N=this.net,C=N.C/4,H=N.H/4,pps=w*h,L=[],add=(k,cnt,o)=>L.push({k,cnt,o:{a:0,b:0,r:0,par:0,cin:1,cout:1,n,pps,w,h,dil:1,on:0,scale:2/(n*3),size:N.size/4,...o}});
+    const D=(k,l,a,b,cnt,x={})=>{const ci=l.cin/4,co=l.cout/4;if(k==='dense'&&co%4===0){k='dense4';cnt=Math.ceil(n/4)*co/4}else if(k==='denseIn'&&ci%4===0){k='denseIn4';cnt=Math.ceil(n/4)*ci/4}else if(k==='denseW'){const J=co%2?1:2;k+=J;cnt=n/pps*(ci+4)/2*co/J*64}add(k,cnt,{par:l.at/4,cin:l.cin/4,cout:l.cout/4,a:a/4*n,b:b/4*n,...x})};
+    if(train){
+      D('dense',N.stem,N.in,N.x[0],n*C);
+      N.blocks.forEach((b,i)=>{add('dw',n*C,{par:b.dw.at/4,cin:C,a:N.x[i]/4*n,b:b.oDw/4*n,dil:b.d});D('dense',b.a,b.oDw,b.oH,n*H);D('dense',b.b,b.oH,N.x[i+1],n*C,{on:3,r:N.x[i]/4*n})});
+      const last=N.x[N.blocks.length],S=n/pps,W=l=>S*(l.cin/4+4)*l.cout/4;D('dense',N.head,last,N.out,n);add('loss',n,{b:N.out/4*n});
+      D('denseIn',N.head,last,N.out,n*C);D('denseW',N.head,last,N.out,W(N.head));
+      for(let i=N.blocks.length-1;i>=0;i--){const b=N.blocks[i];
+        D('denseIn',b.b,b.oH,N.x[i+1],n*H,{on:1});D('denseW',b.b,b.oH,N.x[i+1],W(b.b),{on:1});D('denseIn',b.a,b.oDw,b.oH,n*C);D('denseW',b.a,b.oDw,b.oH,W(b.a));
+        const o={par:b.dw.at/4,cin:C,a:N.x[i]/4*n,b:b.oDw/4*n,r:N.x[i+1]/4*n,dil:b.d};add('dwIn',n*C,o);add('dwW',S*25*C*64,o)}
+      D('denseW',N.stem,N.in,N.x[0],W(N.stem));
+    }else{ // only thinking: reuse the same two shelves over and over
+      const s=[CIN,CIN+N.C],d=CIN+2*N.C,hh=d+N.C,out=hh+N.H;let x=0;D('dense',N.stem,0,s[0],n*C);
+      for(const b of N.blocks){add('dw',n*C,{par:b.dw.at/4,cin:C,a:s[x]/4*n,b:d/4*n,dil:b.d});D('dense',b.a,d,hh,n*H);D('dense',b.b,hh,s[1-x],n*C,{on:3,r:s[x]/4*n});x=1-x}
+      D('dense',N.head,s[x],out,n);L.out=out;
+    }
+    const U=new ArrayBuffer(L.length*256),u=new Uint32Array(U),f=new Float32Array(U);
+    L.forEach((l,i)=>{const o=l.o,q=i*64;u.set([o.a,o.b,o.r,o.par,o.cin,o.cout,o.n,o.pps,o.w,o.h,o.dil,o.on],q);f[q+12]=o.scale;u[q+13]=o.size});
+    L.U=U;return L;
+  }
+  go(enc,L,g){const p=enc.beginComputePass();L.forEach((l,i)=>{p.setPipeline(this.pipe[l.k]);p.setBindGroup(0,g,[i*256]);const c=Math.ceil(l.cnt/64);if(c<=65535)p.dispatchWorkgroups(c);else p.dispatchWorkgroups(65535,Math.ceil(c/65535))});p.end()}
+  put(key,make){const q=this.dev.queue;const L=this.plans[key]??=make();if(this.cur!==key){q.writeBuffer(this.U,0,L.U);this.cur=key}return L}
+  async train(X,Es,T,n,w,h,lr,ema,want){
+    const q=this.dev.queue,N=this.net,L=this.put('t'+n+'/'+w+'/'+h,()=>this.steps(n,w,h,true));this.t++;
+    q.writeBuffer(this.X,N.in*n*4,X,0,n*CIN);q.writeBuffer(this.D,N.out*n*4,T,0,n*4);q.writeBuffer(this.Es,0,Es,0,n/(w*h)*E);
+    const U=new ArrayBuffer(32);new Uint32Array(U).set([N.size/4,n/(w*h)]);new Float32Array(U).set([lr,ema,1-Math.pow(.9,this.t),1-Math.pow(.99,this.t)],2);q.writeBuffer(this.UA,0,U);
+    const enc=this.dev.createCommandEncoder();this.go(enc,L,this.gT);
+    const p=enc.beginComputePass();p.setPipeline(this.adam);p.setBindGroup(0,this.gAdam);p.dispatchWorkgroups(Math.ceil(N.size/256));p.end();q.submit([enc.finish()]);
+    if(!want)return null;const o=await this.read(this.X,N.out*n*4,n*16);let s=0;for(let i=0;i<n*4;i++)if((i&3)<3)s+=(o[i]-T[i])**2;return s/(n*3);
+  }
+  async think(X,Es,n,w,h){
+    const q=this.dev.queue,L=this.put('i'+n+'/'+w+'/'+h,()=>this.steps(n,w,h,false));q.writeBuffer(this.X,0,X,0,n*CIN);q.writeBuffer(this.Es,0,Es,0,n/(w*h)*E);
+    const enc=this.dev.createCommandEncoder();this.go(enc,L,this.gA);q.submit([enc.finish()]);return this.read(this.X,L.out*n*4,n*16);
+  }
+  async read(b,at,len){
+    const s=this.dev.createBuffer({size:len,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}),enc=this.dev.createCommandEncoder();enc.copyBufferToBuffer(b,at,s,0,len);this.dev.queue.submit([enc.finish()]);
+    await s.mapAsync(GPUMapMode.READ);const o=new Float32Array(s.getMappedRange().slice(0));s.destroy();return o;
+  }
+  settle(){return this.dev.queue.onSubmittedWorkDone()}
+  end(){this.onlost=null;this.dev.destroy()}
+  async save(){const n=this.net.size*4,t=this.t,[P,A,M,V]=await Promise.all([this.P,this.A,this.M,this.V].map(b=>this.read(b,0,n)));return{P,A,M,V,t}}
+  async load(s){for(const k of'PAMV')this.dev.queue.writeBuffer(this[k],0,s[k]);this.t=s.t}
+}
+
+// the slow brain, kept off the page's own thread so buttons still work
+class FarBrain{
+  constructor(cfg,src){this.cfg=cfg;this.net=plan(cfg);this.kind='cpu';this.t=0;this.wait=new Map;this.n=0;
+    this.w=new Worker(URL.createObjectURL(new Blob([src+";let b;onmessage=async e=>{const{id,f,a}=e.data;let r=null;if(f==='new')b=new SlowBrain(a[0]);else r=await b[f](...a);postMessage({id,r,t:b.t})}"])));
+    this.w.onmessage=e=>{this.t=e.data.t;this.wait.get(e.data.id)(e.data.r);this.wait.delete(e.data.id)};this.ask('new',cfg)}
+  ask(f,...a){return new Promise(r=>{this.wait.set(++this.n,r);this.w.postMessage({id:this.n,f,a})})}
+  train(X,Es,T,n,w,h,lr,ema){return this.ask('train',X,Es,T,n,w,h,lr,ema)}
+  think(X,Es,n,w,h){return this.ask('think',X,Es,n,w,h)}
+  save(){return this.ask('save')}load(s){this.t=s.t;return this.ask('load',s)}async settle(){}
+  end(){this.w.terminate()}
+}
+</script>
+<script>
+{
+// ---------- school ----------
+// Three sizes: it plans the whole picture small, then redraws it twice as big, twice, adding detail each time.
+const seeded=s=>{s=(s*7919+13)%2147483646+1;return()=>(s=(s*16807)%2147483647)/2147483647};
+const LEVELS=3,AUG=.12,TOP=1.2; // AUG: how much the blurry hint is roughed up. TOP: noise it starts from when adding detail.
+const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const toCtx=c=>c.getContext('2d',{willReadFrequently:true});
+// numbers from -1 to 1, three per pixel
+function pixels(c){const d=toCtx(c).getImageData(0,0,c.width,c.height).data,o=new Float32Array(c.width*c.height*3);for(let i=0,j=0;i<d.length;i+=4){const a=d[i+3]/255;for(let k=0;k<3;k++)o[j++]=(d[i+k]*a+255*(1-a))/127.5-1}return{w:c.width,h:c.height,d:o}}
+function shrink(src,w,h){ // halve until close, so small versions stay clean
+  let c=src;while(c.width>=w*2&&c.height>=h*2){const n=canvas(c.width>>1,c.height>>1);const x=toCtx(n);x.imageSmoothingQuality='high';x.drawImage(c,0,0,n.width,n.height);c=n}
+  const o=canvas(w,h),x=toCtx(o);x.imageSmoothingQuality='high';x.drawImage(c,0,0,w,h);return o}
+function draw(p,c=canvas(p.w,p.h)){c.width=p.w;c.height=p.h;const x=toCtx(c),im=x.createImageData(p.w,p.h);for(let i=0,j=0;i<im.data.length;i+=4){for(let k=0;k<3;k++)im.data[i+k]=(p.d[j++]+1)*127.5;im.data[i+3]=255}x.putImageData(im,0,0);return c}
+function bigger(p){ // twice the size, blended
+  const w=p.w*2,h=p.h*2,o=new Float32Array(w*h*3),cl=(v,m)=>v<0?0:v>m?m:v;
+  for(let y=0;y<h;y++){const v=(y-.5)/2,y0=Math.floor(v),f=v-y0,a=cl(y0,p.h-1)*p.w,b=cl(y0+1,p.h-1)*p.w;
+    for(let x=0;x<w;x++){const u=(x-.5)/2,x0=Math.floor(u),g=u-x0,l=cl(x0,p.w-1),r=cl(x0+1,p.w-1);
+      for(let k=0;k<3;k++)o[(y*w+x)*3+k]=(p.d[(a+l)*3+k]*(1-g)+p.d[(a+r)*3+k]*g)*(1-f)+(p.d[(b+l)*3+k]*(1-g)+p.d[(b+r)*3+k]*g)*f}}
+  return{w,h,d:o}}
+function sizes(ratio,base){let w=base,h=base;if(ratio>=1)h=Math.round(base/ratio/4)*4;else w=Math.round(base*ratio/4)*4;return[Math.max(16,w),Math.max(16,h)]}
+class School{
+  constructor(brain,opt){this.b=brain;this.o={base:40,crop:32,batch:8,lr:2e-3,top:12,...opt};this.pics=[];this.steps=0}
+  add(src){ // src: a canvas with the picture in it
+    const[w,h]=sizes(src.width/src.height,this.o.base),p={w,h,lv:[],up:[]};
+    for(let l=0;l<LEVELS;l++){p.lv.push(pixels(shrink(src,w<<l,h<<l)));if(l)p.up.push(bigger(p.lv[l-1]));else p.up.push(null)}
+    this.pics.push(p);return p}
+  get(p){this.pics.push(p)}
+  // what we tell it besides the picture: how noisy, and which size
+  hint(Es,s,sig,l){const c=Math.log(sig)/4;Es.fill(0,s*E,s*E+E);Es[s*E]=1;Es[s*E+1+l]=1;Es[s*E+4]=c;for(let k=0;k<5;k++){Es[s*E+5+k*2]=Math.sin(c*Math.PI*(1<<k)*.5);Es[s*E+6+k*2]=Math.cos(c*Math.PI*(1<<k)*.5)}}
+  async step(want){
+    const o=this.o,r=Math.random(),l=r<.45?0:r<.75?1:2,p=this.pics[Math.random()*this.pics.length|0],im=p.lv[l],up=p.up[l];
+    const w=l?Math.min(o.crop,im.w):im.w,h=l?Math.min(o.crop,im.h):im.h,n=o.batch*w*h;
+    if(!this.X||this.X.length<n*CIN){this.X=new Float32Array(n*CIN);this.T=new Float32Array(n*4);this.Es=new Float32Array(o.batch*E)}
+    const{X,T,Es}=this;let q=0,t=0;
+    for(let s=0;s<o.batch;s++){
+      const sig=l?Math.exp(Math.log(.02)+Math.random()*(Math.log(TOP*1.15)-Math.log(.02))):Math.exp(gauss()*1.3-.3),k=Math.sqrt(sig*sig+.25),cs=.25/(k*k),co=sig*.5/k;
+      this.hint(Es,s,sig,l);const x0=Math.random()*(im.w-w+1)|0,y0=Math.random()*(im.h-h+1)|0,aug=AUG*Math.random()*1.3;
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=((y+y0)*im.w+x+x0)*3;
+        for(let c=0;c<3;c++){const v=im.d[i+c],z=v+sig*gauss();X[q+c]=z/k;X[q+3+c]=l?up.d[i+c]+aug*gauss():0;T[t+c]=(v-cs*z)/co}
+        X[q+6]=X[q+7]=0;T[t+3]=0;q+=8;t+=4}
+    }
+    const k=this.b.t,lr=o.lr*Math.min(1,(k+1)/100)*Math.max(.15,1/Math.sqrt(1+k/6000));this.steps++;
+    const loss=await this.b.train(X,Es,T,n,w,h,lr,Math.min(.999,(k+1)/(k+20)),want);return want?{loss,l}:null}
+  // one look at a noisy picture: its best guess of the clean one
+  async guess(x,up,w,h,sig,l){
+    const n=w*h,X=new Float32Array(n*CIN),Es=new Float32Array(E),k=Math.sqrt(sig*sig+.25),cs=.25/(k*k),co=sig*.5/k;this.hint(Es,0,sig,l);
+    for(let i=0;i<n;i++)for(let c=0;c<3;c++){X[i*8+c]=x[i*3+c]/k;X[i*8+3+c]=up?up[i*3+c]:0}
+    const F=await this.b.think(X,Es,n,w,h),o=new Float32Array(n*3);for(let i=0;i<n;i++)for(let c=0;c<3;c++){const v=cs*x[i*3+c]+co*F[i*4+c];o[i*3+c]=v<-1?-1:v>1?1:v}
+    return o}
+  async clean(x,up,w,h,from,steps,l,churn,see,gauss){
+    const lo=.03,rho=5,sg=k=>k>=steps?0:Math.pow(Math.pow(from,1/rho)+k/(steps-1)*(Math.pow(lo,1/rho)-Math.pow(from,1/rho)),rho);let g=x;
+    for(let k=0;k<steps;k++){const a=sg(k),b=sg(k+1);g=await this.guess(x,up,w,h,a,l);
+      // step towards the guess, then shake it a little so mistakes get another chance
+      const nz=b>0?Math.min(b,churn*Math.sqrt(b*b*(a*a-b*b)/(a*a))):0,dn=Math.sqrt(Math.max(0,b*b-nz*nz)),m=dn/a;
+      for(let i=0;i<x.length;i++)x[i]=g[i]+(x[i]-g[i])*m+(nz?nz*gauss():0);
+      if(see&&await see({w,h,d:g},l,k/steps)===false)return null}
+    return x}
+  // make a new picture. from: a small picture to start from; wild: how much of it gets forgotten (0 to 1)
+  async dream({w,h,from,wild=1,levels=LEVELS,steps=22,fine=9,see,seed}={}){const gauss=bell(seed?seeded(seed):Math.random);
+    const p=this.pics[0];w??=p.w;h??=p.h;const n=w*h*3,top=from?.12*Math.pow(this.o.top/.12,wild):this.o.top;let x=new Float32Array(n);
+    for(let i=0;i<n;i++)x[i]=(from?from.d[i]:0)+top*gauss();
+    x=await this.clean(x,null,w,h,top,Math.max(6,Math.round(steps*(from?.35+.65*wild:1))),0,1,see,gauss);if(!x)return null;let im={w,h,d:x};
+    for(let l=1;l<levels;l++){const u=bigger(im),c=new Float32Array(u.d.length),y=new Float32Array(u.d.length);for(let i=0;i<c.length;i++){c[i]=u.d[i]+AUG*.5*gauss();y[i]=u.d[i]+TOP*gauss()}
+      const z=await this.clean(y,c,u.w,u.h,TOP,fine,l,.7,see,gauss);if(!z)return null;im={w:u.w,h:u.h,d:z}}
+    return im}
+}
+
+// ---------- pictures to try it with, drawn here so nothing has to load ----------
+const dice=s=>()=>(s=(s*16807)%2147483647)/2147483647;
+const SAMPLES={
+ Hills(x,W,H){const r=dice(11),g=x.createLinearGradient(0,0,0,H*.6);g.addColorStop(0,'#3c8fdd');g.addColorStop(1,'#d6efff');x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.fillStyle='#ffe27a';x.beginPath();x.arc(W*.78,H*.2,H*.085,0,7);x.fill();
+  x.fillStyle='#fff';for(const[a,b,s]of[[.2,.17,1],[.5,.27,.8],[.93,.36,.7]])for(let k=0;k<5;k++){x.beginPath();x.ellipse(W*a+(k-2)*28*s,H*b-(k%2)*14*s,30*s,20*s,0,0,7);x.fill()}
+  for(const[c,b,a,f,o]of[['#8fb7d6',.5,.07,1.6,0],['#5fa45a',.6,.06,1.2,2],['#3f8743',.74,.05,1.5,4]]){x.fillStyle=c;x.beginPath();x.moveTo(0,H);for(let i=0;i<=W;i+=4)x.lineTo(i,H*(b+a*Math.sin(i/W*6.3*f+o)));x.lineTo(W,H);x.fill()}
+  for(let k=0;k<13;k++){const a=W*(.03+k/13+r()*.03),b=H*(.7+r()*.2),s=16+r()*16;x.fillStyle='#6b4326';x.fillRect(a-3,b,6,s*.8);x.fillStyle=k%3?'#22602f':'#2f7a3a';for(let q=0;q<3;q++){x.beginPath();x.moveTo(a-s*(1-q*.22),b-q*s*.6);x.lineTo(a+s*(1-q*.22),b-q*s*.6);x.lineTo(a,b-q*s*.6-s);x.fill()}}
+  for(const[a,b]of[[.3,.8],[.66,.88]]){x.fillStyle='#f4e6cf';x.fillRect(W*a,H*b-26,46,34);x.fillStyle='#c43d2c';x.beginPath();x.moveTo(W*a-8,H*b-26);x.lineTo(W*a+54,H*b-26);x.lineTo(W*a+23,H*b-52);x.fill();x.fillStyle='#4a2c1c';x.fillRect(W*a+18,H*b-10,11,18)}},
+ Fruit(x,W,H){const r=dice(29);x.fillStyle='#f3c98b';x.fillRect(0,0,W,H);const p=[];for(let k=0;k<900&&p.length<46;k++){const s=24+r()*26,a=r()*W,b=r()*H;if(p.every(q=>Math.hypot(q[0]-a,q[1]-b)>(q[2]+s)*.86))p.push([a,b,s])}
+  p.forEach(([a,b,s],k)=>{const t=k%4;x.save();x.translate(a,b);x.rotate(r()*6);x.fillStyle='#0003';x.beginPath();x.arc(4,6,s,0,7);x.fill();
+   if(t===0){x.fillStyle='#d92b2b';x.beginPath();x.arc(0,0,s,0,7);x.fill();x.fillStyle='#fff8';x.beginPath();x.arc(-s*.35,-s*.35,s*.22,0,7);x.fill();x.fillStyle='#2f7a3a';x.beginPath();x.ellipse(s*.2,-s*.95,s*.35,s*.16,-.5,0,7);x.fill()}
+   else if(t===1){x.fillStyle='#ff9a1f';x.beginPath();x.arc(0,0,s,0,7);x.fill();x.fillStyle='#ffe0a3';x.beginPath();x.arc(0,0,s*.82,0,7);x.fill();x.fillStyle='#ff9a1f';for(let q=0;q<8;q++){x.beginPath();x.moveTo(0,0);x.arc(0,0,s*.74,q*.785+.07,q*.785+.7);x.fill()}}
+   else if(t===2){x.fillStyle='#3fa34d';x.beginPath();x.arc(0,0,s,0,7);x.fill();x.fillStyle='#f4ffe8';x.beginPath();x.arc(0,0,s*.86,0,7);x.fill();x.fillStyle='#f0445a';x.beginPath();x.arc(0,0,s*.76,0,7);x.fill();x.fillStyle='#2a1114';for(let q=0;q<7;q++){x.beginPath();x.ellipse(Math.cos(q*.9)*s*.46,Math.sin(q*.9)*s*.46,s*.05,s*.09,q*.9+1.57,0,7);x.fill()}}
+   else{x.fillStyle='#6f3fa8';for(let q=0;q<7;q++){x.beginPath();x.arc(q?Math.cos(q*1.047)*s*.56:0,q?Math.sin(q*1.047)*s*.56:0,s*.4,0,7);x.fillStyle=q%2?'#6f3fa8':'#8a57c4';x.fill()}}
+   x.restore()})},
+ City(x,W,H){const r=dice(7),g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#10143c');g.addColorStop(.6,'#5b2a6e');g.addColorStop(1,'#f0785a');x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.fillStyle='#fff';for(let k=0;k<70;k++)x.fillRect(r()*W,r()*H*.45,2,2);x.fillStyle='#fff3c9';x.beginPath();x.arc(W*.2,H*.18,H*.07,0,7);x.fill();
+  for(let q=0;q<2;q++)for(let a=-10;a<W;){const w=38+r()*44,h=H*(q?.22+r()*.3:.4+r()*.32);x.fillStyle=q?'#0d0b1f':'#2c1c4d';x.fillRect(a,H-h,w,h);x.fillStyle=q?'#ffd25e':'#b678c9';for(let b=H-h+10;b<H-8;b+=17)for(let c=a+8;c<a+w-10;c+=14)if(r()<.6)x.fillRect(c,b,7,9);a+=w+(q?4:0)}},
+ Fish(x,W,H){const r=dice(43),g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#39c2d7');g.addColorStop(1,'#0b3f78');x.fillStyle=g;x.fillRect(0,0,W,H);x.fillStyle='#e9cf94';x.beginPath();x.moveTo(0,H);for(let i=0;i<=W;i+=5)x.lineTo(i,H*.88+Math.sin(i/37)*7);x.lineTo(W,H);x.fill();
+  for(let k=0;k<11;k++){const a=r()*W;x.strokeStyle=k%2?'#1f8f5a':'#e2587f';x.lineWidth=8;x.lineCap='round';x.beginPath();x.moveTo(a,H*.95);for(let q=1;q<9;q++)x.lineTo(a+Math.sin(q*1.3+k)*9,H*.95-q*H*(.02+.016*(k%4)));x.stroke()}
+  const c=['#ff8b2b','#ffd93b','#ff5b6b','#f6f7ff','#9be15d'],p=[];for(let k=0;k<600&&p.length<15;k++){const a=W*.06+r()*W*.88,b=H*.08+r()*H*.66,s=19+r()*13;if(p.every(q=>Math.hypot((q[0]-a)*.7,q[1]-b)>(q[2]+s)*1.05))p.push([a,b,s])}
+  p.forEach(([a,b,s],k)=>{const d=k%2?1:-1;x.save();x.translate(a,b);x.scale(d,1);x.fillStyle=c[k%5];x.beginPath();x.moveTo(-s*.9,0);x.lineTo(-s*1.9,-s*.75);x.lineTo(-s*1.9,s*.75);x.fill();x.beginPath();x.ellipse(0,0,s*1.3,s*.78,0,0,7);x.fill();x.fillStyle='#0004';x.fillRect(-s*.5,-s*.62,s*.22,s*1.24);x.fillRect(s*.05,-s*.72,s*.2,s*1.44);x.fillStyle='#fff';x.beginPath();x.arc(s*.75,-s*.16,s*.24,0,7);x.fill();x.fillStyle='#111';x.beginPath();x.arc(s*.8,-s*.16,s*.12,0,7);x.fill();x.restore()})}
+};
+const sample=n=>{const c=canvas(640,480);SAMPLES[n](toCtx(c),640,480);return c};
+
+// ---------- the gallery ----------
+const $=i=>document.getElementById(i),BIG={C:64,H:128,dil:[1,1,1,1,1,1]},SMALL={C:48,H:96,dil:[1,1,1,1,1]},TINY={C:24,H:48,dil:[1,1,1,1]};
+const DB='one-picture-ai'/*DBNAME*/;
+let school=null,brain=null,on=false,secs=0,seed=1+Math.random()*1e6|0,jobs=[],strip=[],works=[],count=0,busy=null,looping=false,lastSee=0,lastSave=0,best=null,thinkMs=0,rate=0;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+// lets the page breathe without waiting a whole frame, even in a tab nobody is looking at
+const breath=(()=>{const c=new MessageChannel(),q=[];c.port1.onmessage=()=>q.shift()?.();return()=>new Promise(r=>{q.push(r);c.port2.postMessage(0)})})();
+
+// ---------- keeping it between visits ----------
+const db=()=>new Promise((ok,no)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+async function dbDo(mode,f){try{const d=await db();return await new Promise((ok,no)=>{const t=d.transaction('k',mode),q=f(t.objectStore('k'));t.oncomplete=()=>{d.close();ok(q?.result)};t.onerror=t.onabort=()=>no(t.error)})}catch(e){return null}}
+async function keep(){
+  if(!brain||!school?.pics.length)return;lastSave=performance.now();const w=await brain.save();if(!w.P.every(Number.isFinite)){return}
+  best=w;await dbDo('readwrite',s=>s.put({v:1,cfg:brain.cfg,kind:brain.kind,o:{base:school.o.base,crop:school.o.crop,batch:school.o.batch},w,secs,seed,count,pics:school.pics.map(p=>({p,src:p.src})),strip:strip.map(s=>({t:s.t,im:s.im})),works:works.slice(0,40).map(({im,t,n,what})=>({im,t,n,what}))},'all'));
+}
+const forget=()=>dbDo('readwrite',s=>s.delete('all'));
+
+// ---------- waking the AI up ----------
+async function wake(saved){
+  let b=null,o={base:40,crop:32,batch:8};
+  const make=cfg=>FastBrain.make(cfg,Math.max(o.base*o.base,o.crop**2)*o.batch,(o.base*4)*(o.base*10),o.batch);
+  if(!location.hash.includes('slow'))try{
+    if(saved){o=saved.o;b=await make(saved.cfg)}
+    else{b=await make(BIG);if(b){ // a quick go to see how fast this device is
+      const n=o.batch*1024,X=new Float32Array(n*CIN),Es=new Float32Array(o.batch*E),T=new Float32Array(n*4),go=async k=>{for(let i=0;i<k;i++)b.train(X,Es,T,n,32,32,0,1);await b.settle()};
+      await go(2);const t=performance.now();await go(4);if((performance.now()-t)/4>90){b.end();b=await make(SMALL)}else{b.end();b=await make(BIG)}}}
+  }catch(e){console.warn(e);b=null}
+  if(!b){o=saved?.o||{base:32,crop:24,batch:4};b=new FarBrain(saved?.cfg||TINY,$('brainsrc').textContent)}
+  if(saved){await b.load(saved.w);best=saved.w}
+  if(b.kind==='gpu')b.onlost=()=>lost();
+  brain=b;school=new School(b,o);return true;
+}
+// the graphics card can drop out (sleep, driver update): start it again from the last save
+async function lost(){const pics=school.pics,cfg=brain.cfg,o=school.o;brain=null;$('mood').textContent='The graphics card took a nap. Waking it up.';await sleep(800);const was=best?{kind:'gpu',cfg,o,w:best}:null;if(await wake(was)){school.pics=pics;loop()}else{on=false;faces()}}
+
+// ---------- one thing at a time: training, imagining, making ----------
+const job=f=>new Promise(r=>{jobs.push(async()=>r(await f()));loop()});
+async function loop(){
+  if(looping)return;looping=true;
+  try{while(brain){
+    if(jobs.length){await jobs.shift()();lastSee=performance.now();continue}
+    if(!on||!school.pics.length)break;
+    // enough steps to fill about a thirtieth of a second, then let the page move
+    const t=performance.now(),n=brain.kind==='gpu'?Math.max(1,Math.min(12,Math.round(33/Math.max(3,rate||30)))):1;let r=null;
+    if(brain.kind==='gpu')for(let k=0;k<n;k++){const p=school.step(school.steps%60===59);if(school.steps%60===0)r=await p}else r=await school.step(true);
+    if(r&&!Number.isFinite(r.loss)&&best){await brain.load(best);continue}
+    await brain.settle();const dt=performance.now()-t;if(!brain)break;rate=rate?rate*.9+dt/n*.1:dt/n;secs+=dt/1000;tick();await breath();
+    if(performance.now()-lastSee>Math.max(brain.kind==='gpu'?1100:7000,thinkMs*5))await look();
+    if(performance.now()-lastSave>25000)await keep();
+  }}catch(e){if(brain){console.error(e);$('info').textContent='Something went wrong: '+e.message}}
+  looping=false;if(brain&&(jobs.length||on&&school?.pics.length&&!$('info').textContent.startsWith('Something')))loop();
+}
+const show=(im,c=$('head'))=>{draw(im,c)};
+// the same dream every time, so you can watch it get better
+async function look(){const t=performance.now(),im=await school.dream({seed,steps:brain.kind==='gpu'?18:10,fine:brain.kind==='gpu'?7:4});if(!im)return;thinkMs=performance.now()-t;lastSee=performance.now();show(im);
+  const next=strip.length?strip.at(-1).t*1.9:3;if(on&&secs>=next&&strip.length<16){strip.push({t:secs,im:small(im)});film()}}
+const small=im=>({w:im.w,h:im.h,d:Uint8ClampedArray.from(im.d,v=>(v+1)*127.5)}),big=im=>({w:im.w,h:im.h,d:Float32Array.from(im.d,v=>v/127.5-1)});
+const span=s=>s<60?`${Math.floor(s)} s`:s<3600?`${Math.floor(s/60)} min ${Math.floor(s%60)} s`:`${Math.floor(s/3600)} h ${Math.floor(s/60%60)} min`;
+const MOOD=[[0,'It knows absolutely nothing.'],[2,'It has discovered colors.'],[8,'It thinks everything is a smudge.'],[20,'It has noticed there are things in the picture.'],[45,'It is starting to get the idea.'],[90,'It could draw this with its eyes closed. It has no eyes.'],[180,'It dreams about this picture every night.'],[360,'It knows this picture better than you do.'],[720,'It has started to think this picture is the whole world.'],[1500,'It would like you to know that it is an expert now.'],[3600,'An hour. It has forgotten that other things could exist.']];
+let mood='';
+function tick(){$('time').textContent=span(secs);if(busy)return;const know=brain?.kind==='cpu'?secs/8:secs,m=MOOD.filter(m=>know>=m[0]).at(-1)[1];if(m!==mood)$('mood').textContent=mood=m}
+function film(){$('striph').hidden=!strip.length;$('strip').replaceChildren(...strip.map(s=>{const b=document.createElement('button');b.append(draw(big(s.im)),`after ${span(s.t)}`);b.onclick=()=>view(big(s.im),`What it imagined after ${span(s.t)}`);return b}))}
+
+function faces(){
+  const n=school?.pics.length||0,words=['No Pictures','One Picture','Two Pictures','Three Pictures','Four Pictures','Five Pictures'];
+  $('name').textContent=document.title='It Only Knows '+(words[n]||n+' Pictures');
+  $('seenl').replaceChildren(...(school?.pics||[]).map((p,i)=>{const f=document.createElement('div');f.className='fr';const c=canvas(p.w*4,p.h*4),im=draw(p.lv[2]);toCtx(c).drawImage(im,0,0,c.width,c.height);if(p.src){const g=new Image();g.onload=()=>toCtx(c).drawImage(g,0,0,c.width,c.height);g.src=p.src}f.append(c);
+    if(n>1){const b=document.createElement('button');b.textContent='Take down';b.onclick=()=>{school.pics.splice(i,1);faces();keep()};f.append(b)}return f}));
+  $('run').textContent=on?'Stop training':secs>1?'Keep training':'Start training';$('time').textContent=span(secs);
+  document.documentElement.style.setProperty('--r',n?school.pics[0].w/school.pics[0].h:1.33);
+  $('info').textContent=brain?brain.kind==='gpu'?`${brain.net.size.toLocaleString('en-US')} connections, all taught on your own graphics card.`:'This device can\'t use its graphics card here, so the AI is smaller and learns slowly. Give it time.':'';
+}
+function fit(img){ // very long pictures get trimmed to the middle
+  let w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,cw=Math.min(w,h*2),ch=Math.min(h,w*2),k=Math.min(1,800/Math.max(cw,ch));const c=canvas(Math.max(8,Math.round(cw*k)),Math.max(8,Math.round(ch*k))),x=toCtx(c);x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.drawImage(img,(w-cw)/2,(h-ch)/2,cw,ch,0,0,c.width,c.height);return c}
+async function teach(c){
+  if(busy==='wake')return;
+  if(!brain){busy='wake';$('say').textContent='Waking the AI up...';const ok=await wake();busy=null;if(!ok){$('say').textContent='This browser could not start the AI.';return}}
+  const p=school.add(c);p.src=c.toDataURL('image/jpeg',.86);const first=school.pics.length===1;
+  $('hello').hidden=true;$('room').hidden=false;faces();
+  if(first){noise();on=true;faces();lastSave=performance.now()}
+  loop();
+}
+function noise(){const p=school.pics[0],n=p.w*p.h*3,im={w:p.w,h:p.h,d:new Float32Array(n)};for(let i=0;i<n;i++)im.d[i]=gauss()*.6;show(im)}
+async function files(l){for(const f of l){if(!f.type.startsWith('image/'))continue;const u=URL.createObjectURL(f);try{const i=new Image();i.src=u;await i.decode();await teach(fit(i))}catch{const m='That file would not open as a picture. Try a PNG or JPG.';$('say').textContent=m;$('mood').textContent=mood=m}URL.revokeObjectURL(u)}}
+
+// ---------- making things ----------
+const LINES={new:'Making something up.',wide:'Making it very wide. It has never seen anything this wide.',remix:'Remembering it wrong on purpose.',draw:'Looking at your drawing very hard.'};
+async function make(what,opt){
+  if(!brain||busy)return;busy=what;for(const b of['new','wide','remix','doodle'])$(b).disabled=true;$('mood').textContent=mood=LINES[what];scrollIntoViewIfFar();
+  const im=await job(()=>school.dream({...opt,see:async g=>{show(g);await Promise.race([new Promise(requestAnimationFrame),sleep(40)])}}));
+  busy=null;mood='';for(const b of['new','wide','remix','doodle'])$(b).disabled=false;
+  if(im){show(im);works.unshift({im:small(im),t:secs,n:++count,what});shelf();await job(async()=>{await sleep(on?900:0);await keep()})}
+  tick();
+}
+function scrollIntoViewIfFar(){const r=$('big').getBoundingClientRect();if(r.bottom<80||r.top>innerHeight-80)$('big').scrollIntoView({behavior:'smooth',block:'center'})}
+const NAME={new:'Untitled',wide:'Untitled, but wide',remix:'The same but not',draw:'Your drawing, finished'},label=w=>`No. ${w.n}: ${NAME[w.what]}`;
+function shelf(){$('works').hidden=!works.length;$('shelf').replaceChildren(...works.map(w=>{const d=document.createElement('div');d.className='work';const b=document.createElement('button');b.className='fr';b.setAttribute('aria-label','Look at '+label(w));b.append(draw(big(w.im)));b.onclick=()=>view(big(w.im),`${label(w)}. Made after ${span(w.t)} of training.`);const c=document.createElement('div');c.className='card';c.textContent=label(w);d.append(b,c);return d}))}
+function blow(im){const k=Math.max(2,Math.round(960/Math.max(im.w,im.h))),c=canvas(im.w*k,im.h*k),x=toCtx(c);x.imageSmoothingQuality='high';x.drawImage(draw(im),0,0,c.width,c.height);return c}
+let seenIm=null;
+function view(im,t){const c=blow(im);$('vc').width=c.width;$('vc').height=c.height;toCtx($('vc')).drawImage(c,0,0);$('vt').textContent=t;$('view').hidden=false;$('vback').focus()}
+$('vback').onclick=()=>$('view').hidden=true;$('vsave').onclick=()=>$('vc').toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='it-only-knows-one-picture.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)});
+$('new').onclick=()=>make('new',{});
+$('wide').onclick=()=>{const p=school.pics[0];make('wide',p.w>=p.h?{w:Math.min(100,Math.round(p.w*2.5/4)*4),h:p.h}:{w:p.h*2,h:p.h})};
+$('remix').onclick=()=>{const p=school.pics[Math.random()*school.pics.length|0];make('remix',{w:p.w,h:p.h,from:p.lv[0],wild:$('weird').value/100})};
+$('other').onclick=()=>{seed=1+Math.random()*1e6|0;job(look)};
+$('run').onclick=()=>{on=!on;faces();if(on)loop();else job(async()=>{await look();await keep()})};
+let sure=0;$('wipe').onclick=async()=>{if(!sure){sure=1;$('wipe').textContent='Really? Press again';setTimeout(()=>{sure=0;$('wipe').textContent='Forget everything'},3500);return}
+  on=false;const b=brain;brain=null;b?.end();await forget();location.reload()};
+
+// ---------- drawing ----------
+let ink='#000',thick=26,past=[],pen=null;const pad=$('pad');
+function colors(){ // the main colors of the pictures it knows
+  const px=school.pics.flatMap(p=>{const d=p.lv[0].d,o=[];for(let i=0;i<d.length;i+=3)o.push([d[i],d[i+1],d[i+2]]);return o}),far=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;let c=[px[px.length>>1]];
+  while(c.length<9){let m=-1,q=null;for(let i=0;i<px.length;i+=2){const e=Math.min(...c.map(k=>far(k,px[i])));if(e>m){m=e;q=px[i]}}c.push(q)}
+  for(let r=0;r<4;r++){const s=c.map(()=>[0,0,0,0]);for(const p of px){let b=0;for(let k=1;k<c.length;k++)if(far(c[k],p)<far(c[b],p))b=k;for(let j=0;j<3;j++)s[b][j]+=p[j];s[b][3]++}c=c.map((o,i)=>s[i][3]?s[i].slice(0,3).map(v=>v/s[i][3]):o)}
+  return c.map(k=>'rgb('+k.map(v=>Math.round((v+1)*127.5)).join()+')')}
+$('doodle').onclick=()=>{const p=school.pics[0];pad.width=p.w*16;pad.height=p.h*16;const x=toCtx(pad),c=colors();past=[];x.fillStyle=c[0];x.fillRect(0,0,pad.width,pad.height);x.lineCap=x.lineJoin='round';
+  $('cols').replaceChildren(...c.map((k,i)=>{const b=document.createElement('button');b.className='sw'+(i===1?' on':'');b.style.background=k;b.setAttribute('aria-label','Color '+(i+1));b.onclick=()=>{ink=k;for(const q of $('cols').children)q.classList.toggle('on',q===b)};return b}));ink=c[1];$('draw').hidden=false};
+const spot=e=>{const r=pad.getBoundingClientRect();return[(e.clientX-r.left)/r.width*pad.width,(e.clientY-r.top)/r.height*pad.height]};
+const mem=()=>{past.push(toCtx(pad).getImageData(0,0,pad.width,pad.height));if(past.length>12)past.shift()};
+pad.onpointerdown=e=>{mem();pen=spot(e);try{pad.setPointerCapture(e.pointerId)}catch{}stroke(e)};
+const stroke=e=>{const x=toCtx(pad),q=spot(e);x.strokeStyle=ink;x.lineWidth=thick;x.beginPath();x.moveTo(...pen);x.lineTo(q[0]+.01,q[1]);x.stroke();pen=q};
+pad.onpointermove=e=>{if(pen)stroke(e)};pad.onpointerup=pad.onpointercancel=()=>pen=null;
+$('thin').onclick=()=>thick=26;$('fat').onclick=()=>thick=80;$('fill').onclick=()=>{mem();const x=toCtx(pad);x.fillStyle=ink;x.fillRect(0,0,pad.width,pad.height)};$('undo').onclick=()=>{const p=past.pop();if(p)toCtx(pad).putImageData(p,0,0)};
+$('nodraw').onclick=()=>$('draw').hidden=true;
+$('finish').onclick=()=>{const p=school.pics[0];$('draw').hidden=true;make('draw',{from:pixels(shrink(pad,p.w,p.h)),wild:$('help').value/100})};
+
+// ---------- getting pictures in ----------
+for(const i of document.querySelectorAll('.file'))i.onchange=()=>{const l=[...i.files];i.value='';files(l)};
+addEventListener('paste',e=>{const l=[...(e.clipboardData?.files||[])];if(l.length)files(l)});
+addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('over')});addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('over')});
+addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('over');files([...(e.dataTransfer?.files||[])])});
+addEventListener('keydown',e=>{if(e.key==='Escape'){$('view').hidden=true;$('draw').hidden=true}});
+addEventListener('pagehide',()=>{if(on)keep()});
+$('picks').append(...Object.keys(SAMPLES).map(n=>{const b=document.createElement('button'),f=document.createElement('span');f.className='fr';const s=sample(n);f.append(s);b.append(f,n);b.onclick=()=>teach(s);return b}));
+(async()=>{const s=await dbDo('readonly',k=>k.get('all'));if(!s||s.v!==1||brain)return;busy='wake';const ok=await wake(s);busy=null;if(!ok)return;secs=s.secs;seed=s.seed;count=s.count;strip=s.strip;works=s.works;for(const{p,src}of s.pics){p.src=src;school.pics.push(p)}
+  $('hello').hidden=true;$('room').hidden=false;faces();film();shelf();tick();job(look)})();
+
+}
+</script>
+</body>
+</html>
