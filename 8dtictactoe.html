@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>8D tic tac toe</title>
+<meta name="description" content="Tic tac toe in 8 dimensions: 7 players, 6,561 squares, 50 domains with their own rules, domain expansions and loot crates.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="icon" href="favicon.png" sizes="64x64">
+<script src="bdp.js" defer></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;800&display=swap">
+<style>
+:root{color-scheme:light dark;--h:215;--s:72%;--l:46%;--court:light-dark(hsl(var(--h) var(--s) var(--l)),hsl(var(--h) var(--s) calc(var(--l)*.6)));--ring:light-dark(hsl(var(--h) var(--s) calc(var(--l) + 7%)),hsl(var(--h) var(--s) calc(var(--l)*.6 + 5%)));--a:hsl(var(--h) 75% 64%);--z:hsl(var(--h) 70% 44%);--field:#123672;--x:#ffd43b}
+.p1{--c:#ffd43b}.p2{--c:#ff7f61}.p3{--c:#5fe39a}.p4{--c:#5cd6ff}.p5{--c:#bba0ff}.p6{--c:#ff8fd8}.p7{--c:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--court);color:#fff;font:500 16px/1.4 Rubik,"Trebuchet MS",sans-serif;overflow-x:clip;transition:background-color .5s}
+main{position:relative;min-height:100%;padding:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;overflow:clip;isolation:isolate}
+main::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:max(118vmin,620px);aspect-ratio:1;translate:-50% -50%;border:18px solid var(--ring);border-radius:50%}
+h1,p{margin:0}
+h1{font-size:34px;font-weight:800;line-height:1.05}
+.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px}
+.modes{display:flex;border-radius:12px;background:var(--field);padding:4px}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,canvas:focus-visible{outline:4px solid var(--x);outline-offset:2px}
+.modes button{min-height:44px;padding:0 14px;border-radius:9px;background:none}
+.modes button[aria-pressed=true]{background:#fff;color:var(--field)}
+.pick{display:flex;align-items:center;gap:8px;min-height:52px;padding:4px 4px 4px 14px;border-radius:12px;background:var(--field)}
+select{font:inherit;min-height:44px;padding:0 10px;border:0;border-radius:9px;background:#fff;color:#123672;cursor:pointer}
+select:focus-visible{outline:4px solid var(--x);outline-offset:2px}
+#score{width:100%;max-width:640px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.chip{display:grid;justify-items:center;gap:2px;padding:7px 0 5px;border-radius:10px;background:var(--field);border:3px solid transparent;font-size:14px;line-height:1.2}
+.chip svg{position:static;width:22px;height:22px}
+.chip b{font-size:22px;font-weight:800;line-height:1;color:var(--c)}
+.pips{display:flex;gap:2px}.pips u{width:7px;height:5px;border-radius:2px;background:#48659c}.pips u.on{background:var(--c)}
+.chip.now{border-color:var(--c)}.chip.ice{opacity:.55}
+#status{font-size:18px;text-align:center;min-height:1.4em}
+#boards{width:100%;max-width:1160px;display:grid;justify-items:center;gap:12px}
+figure{margin:0;width:100%;display:grid;gap:6px;justify-items:center;align-content:start}
+figcaption{font-size:15px;text-align:center}
+#where{min-height:6em}#where b{display:block;font-size:22px;font-weight:800;line-height:1.2}#where span{display:block}
+#map{width:min(100%,250px);aspect-ratio:1;display:block;border-radius:8px;cursor:pointer;touch-action:none}
+#near{width:min(100%,460px);aspect-ratio:1;display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));gap:8px;border:8px solid #fff;border-radius:12px}
+#near:not(.dom){background:#fff}
+#near.dom{border-color:transparent}
+#near.dom .mini{background:none}
+#near.dom button:not(.locked){background-color:color-mix(in srgb,var(--field) 87%,transparent)}
+#near.dom .last:not(.locked){background-color:#3b68b4}
+@media(hover:hover){#near.dom button:not([aria-disabled=true]):hover{background-color:#2c559c}}
+#near.held{outline:6px solid var(--c)}
+.k0{background:repeating-linear-gradient(45deg,var(--a) 0 10px,var(--z) 0 20px)}
+.k1{background:repeating-radial-gradient(circle,var(--a) 0 12px,var(--z) 0 24px)}
+.k2{background:repeating-conic-gradient(var(--a) 0 10deg,var(--z) 0 20deg)}
+.k3{background:conic-gradient(var(--a) 25%,var(--z) 0 50%,var(--a) 0 75%,var(--z) 0) 0 0/28px 28px}
+.k4{background:radial-gradient(circle,var(--a) 30%,var(--z) 34%) 0 0/22px 22px}
+.k5{background:repeating-linear-gradient(90deg,var(--a) 0 9px,var(--z) 0 18px)}
+.k6{background:linear-gradient(135deg,var(--a) 25%,transparent 0) 0 0/24px 24px,linear-gradient(225deg,var(--a) 25%,transparent 0) 0 0/24px 24px,var(--z)}
+.k7{background:repeating-radial-gradient(circle at 50% 120%,var(--a) 0 14px,var(--z) 0 28px)}
+.mini{display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));gap:2px;background:#6f9fe4}
+.mini button{position:relative;background:var(--field);padding:16%;border-radius:0;display:grid;place-items:center;font-size:15px;font-weight:800;line-height:1}
+.mini button:focus-visible{outline-offset:-4px;z-index:1}
+.mini button[aria-disabled=true]{cursor:default}
+.mini .ring{box-shadow:inset 0 0 0 3px var(--c);color:var(--c)}
+.mini i{position:relative;font-style:normal;padding:1px 4px;border-radius:5px;background:var(--field)}
+.mini .last{background:#3b68b4}
+.mini .locked{background:#8db4ec}
+svg{position:absolute;inset:16%;width:68%;height:68%;overflow:visible;fill:none;stroke-width:22;stroke-linecap:round}
+svg{stroke:var(--c)}.full{fill:var(--c);stroke-width:8;stroke-linejoin:round}.box{fill:#c98a4b;stroke:#5a3414;stroke-width:8;stroke-linejoin:round}
+@media(hover:hover){.mini button:not([aria-disabled=true]):hover{background:#2c559c}}
+.act{min-height:44px;padding:0 18px;border-radius:12px;background:var(--field)}
+.act:disabled{opacity:.5;cursor:default}
+#expand:not(:disabled){background:var(--c);color:#14203c;font-weight:800}
+#again{background:var(--x);color:#1b2440;font-weight:800}
+#news{list-style:none;margin:0;padding:0;min-height:4.2em;text-align:center;font-size:15px}#news li:first-child{font-weight:800}#news svg{display:inline-block;position:static;width:14px;height:14px;margin-right:6px;vertical-align:-1px}
+#how{max-width:66ch;text-align:center;font-size:15px}
+@media(min-width:640px){
+ #boards{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+ #map,#near{width:min(100%,max(280px,100dvh - 440px))}
+}
+#atlas{width:100%;max-width:1160px}
+#atlas summary{min-height:44px;padding:10px 18px;border-radius:12px;background:var(--field);cursor:pointer;width:fit-content;margin:auto}
+#atlas summary:focus-visible{outline:4px solid var(--x);outline-offset:2px}
+#atlas>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:8px;margin-top:12px}
+#atlas button,#atlas article{text-align:start;padding:10px 12px 10px 48px;border-radius:12px;background:var(--field);font-size:15px;position:relative;line-height:1.35}
+#atlas b{display:block;font-weight:800}
+#atlas i{position:absolute;left:12px;top:12px;width:26px;height:26px;border-radius:7px}
+#atlas svg{inset:auto;left:13px;top:14px;width:22px;height:22px}
+#atlas .done{opacity:.6}
+#fx{position:fixed;inset:0;width:100%;height:100%;z-index:10;pointer-events:none}
+#pops{position:fixed;inset:0;z-index:11;pointer-events:none;overflow:hidden}
+#pops b{position:absolute;translate:-50% -50%;opacity:0;font-weight:800;line-height:1;color:var(--c);white-space:nowrap;-webkit-text-stroke:8px #0a2249;paint-order:stroke fill}
+button{transition:scale .12s}button:not(:disabled):not([aria-disabled=true]):active{scale:.93}
+.chip{background:linear-gradient(0deg,color-mix(in srgb,var(--c) 30%,var(--field)) var(--fill,0%),var(--field) 0)}
+.chip.hot{animation:glow .9s ease-in-out infinite alternate}
+#expand:not(:disabled){animation:glow .9s ease-in-out infinite alternate}
+@keyframes glow{to{box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 55%,transparent),0 0 22px var(--c)}}
+#splash{position:fixed;inset:0;z-index:9;display:grid;align-content:center;pointer-events:none;opacity:0;background:repeating-conic-gradient(var(--a) 0 6deg,var(--z) 0 12deg)}
+#splash.mine{background:repeating-conic-gradient(var(--c) 0 6deg,#0a2249 0 12deg)}
+#splash div{background:#0a2249;padding:22px 16px;text-align:center;font-size:18px}
+#splash b{display:block;font-size:clamp(34px,8vw,68px);font-weight:800;line-height:1.05}
+#splash.mine b{color:var(--c)}
+#splash.go{animation:burst 1.3s ease-out}
+@keyframes burst{0%{opacity:1;clip-path:circle(0)}28%,72%{opacity:1;clip-path:circle(75%)}100%{opacity:0;clip-path:circle(75%)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>8D tic tac toe</h1>
+<div class="row">
+<label class="pick" for="people">People <select id="people"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></label>
+<div class="modes" id="modes" role="group" aria-label="Computer players"><button id="m-easy" data-v="easy">Easy</button><button id="m-hard" data-v="hard">Hard</button></div>
+<div class="modes" id="targets" role="group" aria-label="Points needed to win"><button id="t-1" data-v="1">First line</button><button id="t-8" data-v="8">8 points</button></div>
+</div>
+<div id="score"></div>
+<p id="status" role="status"></p>
+<div id="boards">
+<figure><canvas id="map" tabindex="0" role="img" aria-label="Map of all 6,561 squares. Use the arrow keys to move the close-up."></canvas><figcaption>All 6,561 squares. Tap to move the close-up</figcaption></figure>
+<figure><div id="near" role="group" aria-label="Close-up"></div><figcaption id="where"></figcaption></figure>
+</div>
+<ul id="news" aria-label="Latest news"></ul>
+<div class="row"><button class="act" id="expand"></button><button class="act" id="spot">Next scoring spot</button><button class="act" id="hints"></button><button class="act" id="undo">Undo</button><button class="act" id="sound"></button><button class="act" id="again"></button></div>
+<p id="how">Three evenly spaced marks in a row make a line, inside one little grid or across matching spots in bigger ones, and each line is a point. A ringed square finishes that many lines for its colour. The first time you land in a domain, its rule happens to you. Every mark you place charges your own domain; at four you can expand it over the close-up, and until it fades only you can play there and your lines there count double. Crates hold a surprise. Points stay yours even if the marks go. The pale square in the very middle is blocked.</p>
+<details id="atlas"><summary>See every domain</summary><div id="list"></div></details>
+<canvas id="fx" aria-hidden="true"></canvas><div id="pops" aria-hidden="true"></div>
+<div id="splash" aria-hidden="true"><div><span id="sp1"></span><b id="sp2"></b><span id="sp3"></span></div></div>
+</main>
+<script>
+{
+/* ENGINE */
+// A square is a base-3 number with 8 digits, one per dimension. The low four digits give its column (0-80), the high four its row.
+const N=6561,MID=3280,P=[1,3,9,27,81,243,729,2187];
+const D=new Uint8Array(N*8);
+for(let i=0;i<N;i++)for(let k=0;k<8;k++)D[i*8+k]=Math.floor(i/P[k])%3;
+// The square that finishes a line with a and b, or -1 if they share none.
+// In every dimension a line stays put, counts 0-1-2 or counts 2-1-0, so all moving digits must agree on which square is the middle one.
+function third(a,b){
+  let c=0,kind=0;
+  for(let k=0,x=a*8,y=b*8;k<8;k++){
+    const u=D[x+k],v=D[y+k];
+    if(u===v){c+=u*P[k];continue}
+    const t=u===1?1:v===1?2:3;
+    if(kind&&kind!==t)return -1;
+    kind=t;c+=(3-u-v)*P[k];
+  }
+  return c;
+}
+// How many lines run through each square.
+const THRU=Array.from({length:N},(_,i)=>{let m=0;for(let k=0;k<8;k++)m+=D[i*8+k]===1;return (3**m-1)/2+2**(8-m)-1});
+const SEATS=7,NAMES=['','X','O','Triangle','Square','Diamond','Plus','Star'];
+const open=(g,i)=>i!==MID&&!g.b[i];
+const block=i=>Math.floor(i/729)*9+Math.floor(i%81/9);
+// The 81 squares of each 9 by 9 block, row by row.
+const SQ=Array.from({length:81},(_,k)=>Array.from({length:81},(_,n)=>(Math.floor(k/9)*9+Math.floor(n/9))*81+k%9*9+n%9));
+const CHARGE=4,ROUNDS=3;
+// An expanded domain is closed to everyone but its owner.
+const can=(g,i,p)=>{if(!open(g,i))return false;const c=g.claim[block(i)];return !c||c===p};
+const ready=g=>!!g.dom&&g.charge[g.turn]>=CHARGE;
+// A move is a square, or N plus a block to expand a domain there.
+const legal=(g,i)=>i<N?can(g,i,g.turn):ready(g)&&(!g.claim[i-N]||g.claim[i-N]===g.turn);
+// Seeded, so undo and reload always give the same crates and the same loot.
+function roll(g,n){let t=g.seed=(g.seed+0x6D2B79F5)|0;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)%n}
+// Games saved before domains existed carry on without them.
+function newGame(target,first,seed,domains=true){
+  const each=f=>[0,...Array.from({length:SEATS},f)];
+  const g={target,seed,turn:first,won:0,b:new Uint8Array(N),crate:new Uint8Array(N),marks:each(()=>[]),
+    // gain[p][i]: how many lines player p finishes by playing square i
+    gain:each(()=>new Uint8Array(N)),pts:each(()=>0),ice:each(()=>0),lines:[],news:[],
+    dir:1,dom:null,been:new Uint8Array(81),claim:new Uint8Array(81),left:new Uint8Array(81),charge:each(()=>0),extra:each(()=>0)};
+  // two crates in every 9 by 9 block
+  for(let k=0;k<81;k++)for(let n=0;n<2;){
+    const i=(Math.floor(k/9)*9+roll(g,9))*81+k%9*9+roll(g,9);
+    if(i!==MID&&!g.crate[i]){g.crate[i]=1;n++}
+  }
+  if(domains){
+    // every domain once, on shuffled blocks; the rest is open ground
+    g.dom=new Uint8Array(81);const at=[...Array(81).keys()];
+    DOMAINS.forEach((d,n)=>{if(n&&!(d[5]&&target===1))g.dom[at.splice(roll(g,at.length),1)[0]]=n});
+  }
+  return g;
+}
+function place(g,i,p){
+  g.pts[p]+=g.gain[p][i];
+  for(const j of g.marks[p]){
+    const k=third(i,j);if(k<0||k===MID)continue;
+    g.gain[p][k]++;
+    if(k>j&&g.b[k]===p)g.lines.push([p,i,j,k]);
+  }
+  g.marks[p].push(i);g.b[i]=p;
+}
+function erase(g,i){
+  const p=g.b[i];g.b[i]=0;g.marks[p].splice(g.marks[p].indexOf(i),1);
+  for(const j of g.marks[p]){const k=third(i,j);if(k>=0&&k!==MID)g.gain[p][k]--}
+  g.lines=g.lines.filter(l=>l.indexOf(i,1)<0);
+}
+const after=p=>p%SEATS+1;
+const nxt=(g,p)=>(p-1+g.dir+SEATS)%SEATS+1;
+// Two extra turns won at once are both kept.
+const encore=(g,p)=>{if(g.again)g.extra[p]++;return g.again=true};
+const LOOT={
+  point(g,p){g.pts[p]++;return 'a free point'},
+  steal(g,p){
+    let q=0;for(let r=nxt(g,p);r!==p;r=nxt(g,r))if(g.pts[r]>(q?g.pts[q]:0))q=r;
+    if(!q)return 'a pickpocket, but nobody has a point to steal';
+    g.pts[q]--;g.pts[p]++;return `a point stolen from ${NAMES[q]}`;
+  },
+  again(g,p){encore(g,p);return 'another turn'},
+  marks(g,p,i){
+    const c=[];for(let k=0;k<N;k++)if(block(k)===block(i)&&open(g,k)&&!g.crate[k])c.push(k);
+    let n=0;for(;n<2&&c.length;n++)place(g,c.splice(roll(g,c.length),1)[0],p);
+    return n?'2 free marks nearby':'2 free marks, but no room for them';
+  },
+  freeze(g,p){const q=nxt(g,p);g.ice[q]++;return `a freeze, so ${NAMES[q]} misses a turn`},
+  bomb(g,p){
+    // hits the rival with the most points who has any marks down
+    let q=0;for(let r=nxt(g,p);r!==p;r=nxt(g,r))if(g.marks[r].length&&(!q||g.pts[r]>g.pts[q]))q=r;
+    if(!q)return 'a bomb, but there is nobody to hit';
+    let n=0;for(;n<3&&g.marks[q].length;n++)erase(g,g.marks[q][roll(g,g.marks[q].length)]);
+    return `a bomb that blew up ${n} of ${NAMES[q]}'s marks`;
+  },
+  nothing(){return 'nothing at all'}
+};
+// A free point would end a first-line game on the spot, so those crates leave points out.
+const lootFor=t=>t===1?['again','marks','freeze','bomb','nothing']:Object.keys(LOOT);
+function loot(g,p,i){const l=lootFor(g.target);return LOOT[l[roll(g,l.length)]](g,p,i)}
+
+// Helpers for the domain rules. Each returns whether anything happened.
+const others=(g,p)=>{const r=[];for(let q=nxt(g,p);q!==p;q=nxt(g,q))r.push(q);return r};
+const chief=(g,p)=>others(g,p).reduce((a,q)=>g.pts[q]>g.pts[a]?q:a);
+const room=(g,k)=>SQ[k].filter(i=>open(g,i)&&!g.crate[i]);
+const beside=k=>[k%9?k-1:-1,k%9<8?k+1:-1,k-9,k+9].filter(n=>n>=0&&n<81);
+const foes=(g,p,l)=>l.filter(i=>g.b[i]&&g.b[i]!==p);
+const grow=(g,p,l,n)=>{let c=0;for(;c<n&&l.length;c++){const i=l.splice(roll(g,l.length),1)[0];g.crate[i]=0;place(g,i,p)}return c>0};
+const wipe=(g,l)=>{l.forEach(i=>erase(g,i));return l.length>0};
+const take=(g,p,l)=>{l.forEach(i=>{erase(g,i);place(g,i,p)});return l.length>0};
+const some=(g,l,n)=>{l=[...l];const r=[];while(r.length<n&&l.length)r.push(l.splice(roll(g,l.length),1)[0]);return r};
+const give=(g,p,n)=>{const was=g.pts[p];g.pts[p]=Math.max(0,was+n);return g.pts[p]!==was};
+const stock=(g,l,n)=>{const r=some(g,l,n);r.forEach(i=>g.crate[i]=1);return r.length>0};
+const ALL=[...Array(N).keys()];
+const wide=g=>ALL.filter(i=>open(g,i)&&!g.crate[i]);
+const chill=(g,l)=>{l.forEach(q=>g.ice[q]++);return l.length>0};
+
+// Name, hue, how much a computer likes it, rule, what it does, and whether it deals in points
+// (those stay out of first-line games). Rules run once per player, on their first mark in the domain.
+const DOMAINS=[null,
+  ['Golden Court',45,9,'Gain 1 point.',(g,p)=>give(g,p,1),1],
+  ['Tax Office',95,9,'Take 1 point from the leading rival.',(g,p)=>{const q=chief(g,p);return give(g,q,-1)&&give(g,p,1)},1],
+  ['Underdog Alley',22,3,'If nobody has fewer points than you, gain 2.',(g,p)=>others(g,p).every(q=>g.pts[q]>=g.pts[p])&&give(g,p,2),1],
+  ['Debt Pit',5,-9,'Lose 1 point.',(g,p)=>give(g,p,-1),1],
+  ['Mirror Hall',190,0,'Swap points with the next player.',(g,p)=>{const q=nxt(g,p),a=g.pts[p];g.pts[p]=g.pts[q];g.pts[q]=a;return a!==g.pts[p]},1],
+  ['Toll Bridge',28,2,'Pay the next player 1 point, then take another turn.',(g,p)=>{if(give(g,p,-1))give(g,nxt(g,p),1);return encore(g,p)},1],
+  ['Echo Cave',260,5,'Gain 1 point for every 4 marks you have, up to 2.',(g,p)=>give(g,p,Math.min(2,Math.floor(g.marks[p].length/4))),1],
+  ['Judgment Hall',350,4,'The leading rival loses 1 point.',(g,p)=>give(g,chief(g,p),-1),1],
+  ['Lucky Shrine',330,4,'Toss a coin: gain 2 points or lose 1.',(g,p)=>give(g,p,roll(g,2)?2:-1),1],
+  ['Famine Field',38,6,'Every rival loses 1 point.',(g,p)=>others(g,p).map(q=>give(g,q,-1)).some(Boolean),1],
+  ['Deep Well',205,9,'A free mark on your best scoring spot.',(g,p)=>{const l=spots(g,p);return l.length>0&&grow(g,p,[l[0]],1)},1],
+  ['Mushroom Marsh',290,5,'2 free marks in this domain.',(g,p,i,k)=>grow(g,p,room(g,k),2)],
+  ['Spore Wind',80,5,'A free mark in each domain touching this one.',(g,p,i,k)=>beside(k).map(n=>grow(g,p,room(g,n),1)).some(Boolean)],
+  ['Corner Keep',15,6,'A free mark in all 4 corners of this domain.',(g,p,i,k)=>grow(g,p,[0,8,72,80].map(n=>SQ[k][n]).filter(n=>open(g,n)&&!g.crate[n]),4)],
+  ['Twin Moons',245,3,'A free mark at the exact opposite end of the board.',(g,p,i)=>open(g,N-1-i)&&!g.crate[N-1-i]&&grow(g,p,[N-1-i],1)],
+  ['Seed Vault',110,5,'3 free marks anywhere on the board.',(g,p)=>grow(g,p,wide(g),3)],
+  ['Comet Trail',225,5,'2 free marks in the same row of this domain.',(g,p,i,k)=>grow(g,p,room(g,k).filter(n=>Math.floor(n/81)===Math.floor(i/81)),2)],
+  ['Waterfall',195,5,'2 free marks in the same column of this domain.',(g,p,i,k)=>grow(g,p,room(g,k).filter(n=>n%81===i%81),2)],
+  ['The Hive',48,6,'2 free marks in the same little grid.',(g,p,i,k)=>grow(g,p,room(g,k).filter(n=>Math.floor(n%81/3)===Math.floor(i%81/3)&&Math.floor(n/243)===Math.floor(i/243)),2)],
+  ['Homecoming Harbour',210,5,'2 free marks in the domain where you have the most.',(g,p)=>{const c=Array(81).fill(0);g.marks[p].forEach(i=>c[block(i)]++);return grow(g,p,room(g,c.indexOf(Math.max(...c))),2)}],
+  ['The Furnace',12,3,'Burn every rival mark in this domain.',(g,p,i,k)=>wipe(g,foes(g,p,SQ[k]))],
+  ['Storm Deck',235,0,"Lightning hits 3 marks, anyone's.",(g,p)=>wipe(g,some(g,g.marks.slice(1).flat(),3))],
+  ['Chopping Block',0,4,'The leading rival loses 3 marks.',(g,p)=>wipe(g,some(g,g.marks[chief(g,p)],3))],
+  ['Tide Pool',180,3,'Wash away every rival mark in this row, right across the board.',(g,p,i)=>wipe(g,foes(g,p,ALL.slice(Math.floor(i/81)*81,Math.floor(i/81)*81+81)))],
+  ['Sinkhole',30,1,'The mark you just placed falls through, and 2 land elsewhere.',(g,p,i)=>{if(g.b[i]===p)erase(g,i);return grow(g,p,wide(g).filter(n=>n!==i),2)}],
+  ['Rust Yard',18,4,'Every rival loses their oldest mark.',(g,p)=>wipe(g,others(g,p).flatMap(q=>g.marks[q].slice(0,1)))],
+  ['Fresh Snow',200,4,'Every rival loses their newest mark.',(g,p)=>wipe(g,others(g,p).flatMap(q=>g.marks[q].slice(-1)))],
+  ['Quarantine',70,3,'Clear every rival mark from the domains touching this one.',(g,p,i,k)=>wipe(g,foes(g,p,beside(k).flatMap(n=>SQ[n])))],
+  ["Thieves' Market",275,5,'One rival mark, anywhere, becomes yours.',(g,p)=>take(g,p,some(g,foes(g,p,ALL),1))],
+  ['Hypnosis Theatre',310,5,'Every rival mark in this domain becomes yours.',(g,p,i,k)=>take(g,p,foes(g,p,SQ[k]))],
+  ['Swap Meet',55,1,'Trade one mark with the next player.',(g,p,i)=>{const q=nxt(g,p),a=some(g,g.marks[p].filter(n=>n!==i),1),b=some(g,g.marks[q],1);if(!a.length||!b.length)return false;take(g,q,a);return take(g,p,b)}],
+  ['Ghost Town',160,-3,'Your oldest mark vanishes.',(g,p)=>wipe(g,g.marks[p].slice(0,1))],
+  ['Clockwork Tower',35,8,'Take another turn.',(g,p)=>encore(g,p)],
+  ['Frozen Lake',198,4,'The next player misses a turn.',(g,p)=>chill(g,[nxt(g,p)])],
+  ['Blizzard Peak',208,6,'The next 2 players miss a turn.',(g,p)=>chill(g,others(g,p).slice(0,2))],
+  ['Quicksand',42,-7,'You miss your next turn.',(g,p)=>chill(g,[p])],
+  ['Stasis Chamber',172,4,'The leading rival misses a turn.',(g,p)=>chill(g,[chief(g,p)])],
+  ['Thaw Spring',145,1,'Every freeze melts, yours too.',g=>{const h=g.ice.some(Boolean);g.ice.fill(0);return h}],
+  ['Reversal Shrine',300,1,'The order of play turns around.',g=>{g.dir=-g.dir;return true}],
+  ['Skip Station',220,0,'The turn jumps to a random rival.',(g,p)=>{g.jump=some(g,others(g,p),1)[0];return true}],
+  ['Cargo Dock',25,3,'3 crates land in this domain.',(g,p,i,k)=>stock(g,room(g,k),3)],
+  ['Supply Drop',120,2,'A crate lands in each domain touching this one.',(g,p,i,k)=>beside(k).map(n=>stock(g,room(g,n),1)).some(Boolean)],
+  ['Unboxing Room',320,5,'Open a crate right now.',(g,p,i)=>'Inside: '+loot(g,p,i)+'.'],
+  ['Double Doors',340,7,'Open 2 crates right now.',(g,p,i)=>'Inside: '+loot(g,p,i)+', then '+loot(g,p,i)+'.'],
+  ['Crate Graveyard',90,0,'Crush every crate here and in the domains touching this one.',(g,p,i,k)=>{const l=[k,...beside(k)].flatMap(n=>SQ[n]).filter(n=>g.crate[n]);l.forEach(n=>g.crate[n]=0);return l.length>0}],
+  ['Airlift',185,1,'10 crates land around the board.',g=>stock(g,wide(g),10)],
+  ['Battery Temple',65,7,'Your own domain is fully charged.',(g,p)=>{g.charge[p]=CHARGE;return true}],
+  ['Static Field',255,4,'Every rival loses their domain charge.',(g,p)=>others(g,p).filter(q=>g.charge[q]).map(q=>g.charge[q]=0).length>0],
+  ['Collapse Point',355,1,'Every expanded domain collapses.',g=>{const h=g.claim.some(Boolean);g.claim.fill(0);g.left.fill(0);return h}],
+  ['Tiny Kingdom',130,5,'Only you can play here for a round.',(g,p,i,k)=>{g.claim[k]=p;g.left[k]=Math.max(g.left[k],SEATS+1);return true}]
+];
+// Each player's own domain: name, what happens when it expands.
+const OWN=[null,
+  ['Cross-Out Court','Rival marks here are crossed out, and their owners miss a turn.',(g,p,k)=>{const l=foes(g,p,SQ[k]);chill(g,[...new Set(l.map(i=>g.b[i]))]);return wipe(g,l)}],
+  ['Endless Ring','You get another turn after this one.',(g,p)=>++g.extra[p]],
+  ['Three-Sided Temple','3 free marks here.',(g,p,k)=>grow(g,p,room(g,k),3)],
+  ['The Locked Room','It lasts twice as long.',(g,p,k)=>g.left[k]*=2],
+  ['Pressure Vault','The leading rival loses 4 marks.',(g,p)=>wipe(g,some(g,g.marks[chief(g,p)],4))],
+  ['Overgrown Garden','Rival marks here become yours.',(g,p,k)=>take(g,p,foes(g,p,SQ[k]))],
+  ['Falling Sky','4 crates land here.',(g,p,k)=>stock(g,room(g,k),4)]
+];
+// the player who moved wins a tie for the finish
+const finish=(g,p)=>{for(const q of [p,...others(g,p)])if(g.pts[q]>=g.target){g.won=q;return true}return false};
+function expand(g,k){
+  const p=g.turn,[name,text,act]=OWN[p];
+  g.charge[p]=0;g.claim[k]=p;g.left[k]=ROUNDS*SEATS;
+  act(g,p,k);
+  g.news.unshift([p,`expanded ${name}. ${text}`]);g.flash=[p,name,text,true];
+  finish(g,p);
+}
+function move(g,i){
+  const p=g.turn;g.again=false;g.jump=0;g.flash=null;
+  if(i>=N)return expand(g,i-N);
+  const k=block(i),lines=g.gain[p][i];
+  place(g,i,p);
+  if(g.claim[k]===p)give(g,p,lines);
+  if(g.crate[i]){g.crate[i]=0;g.news.unshift([p,'opened a crate: '+loot(g,p,i)])}
+  if(g.dom){
+    if(g.charge[p]<CHARGE)g.charge[p]++;
+    if(g.dom[k]&&!(g.been[k]>>p-1&1)){
+      g.been[k]|=1<<p-1;
+      const [name,,,text,act]=DOMAINS[g.dom[k]],r=act(g,p,i,k),more=typeof r==='string'?' '+r:r?'':' Nothing changed.';
+      g.news.unshift([p,`entered ${name}. ${text}${more}`]);g.flash=[p,name,text+more,false];
+    }
+  }
+  if(finish(g,p))return;
+  for(let n=0;n<81;n++)if(g.left[n]&&!--g.left[n])g.claim[n]=0;
+  if(g.again)return;
+  if(g.extra[p]){g.extra[p]--;return}
+  g.turn=g.jump||nxt(g,p);
+  while(g.ice[g.turn]){g.ice[g.turn]--;g.turn=nxt(g,g.turn)}
+}
+const spots=(g,p)=>{const r=[];for(let i=0;i<N;i++)if(g.gain[p][i]&&can(g,i,p))r.push(i);return r.sort((a,b)=>g.gain[p][b]-g.gain[p][a])};
+
+function choose(g,level){
+  if(ready(g)&&(level==='hard'||Math.random()<.4)){
+    // expand over the block with the most of its own marks and scoring spots
+    let top=-1,at=0;const p=g.turn,taker=p===1||p===6;
+    for(let k=0;k<81;k++)if(legal(g,N+k)){
+      let v=Math.random();
+      for(const i of SQ[k])v+=g.b[i]===p?1:g.b[i]?(taker?1.5:0):g.gain[p][i]*2;
+      if(v>top){top=v;at=k}
+    }
+    if(top>=0)return N+at;
+  }
+  const p=g.turn,pick=a=>a[Math.floor(Math.random()*a.length)],rivals=[];
+  for(let q=nxt(g,p);q!==p;q=nxt(g,q))rivals.push(q);
+  if(level==='easy'){
+    const mine=spots(g,p),yours=spots(g,rivals[0]).filter(i=>legal(g,i));
+    if(mine.length&&Math.random()<.5)return pick(mine);
+    if(yours.length&&Math.random()<.3)return pick(yours);
+    // otherwise somewhere in the same 9 by 9 block as one of its marks, or any block to begin with
+    const k=g.marks[p].length?block(pick(g.marks[p])):Math.floor(Math.random()*81),c=[],all=[];
+    for(let i=0;i<N;i++)if(legal(g,i)){all.push(i);if(block(i)===k)c.push(i)}
+    return pick(c.length?c:all);
+  }
+  let best=-Infinity,to=-1;
+  for(let i=0;i<N;i++)if(legal(g,i)){
+    const mine=g.gain[p][i],k=block(i);
+    let v=mine*10+THRU[i]*.002+Math.random()*.3+(g.crate[i]?5:0);
+    if(g.dom&&g.dom[k]&&!(g.been[k]>>p-1&1))v+=DOMAINS[g.dom[k]][2];
+    if(g.claim[k]===p)v+=mine*10;
+    if(g.pts[p]+mine>=g.target)v+=1e6;
+    // block, above all whoever plays soonest
+    rivals.forEach((q,n)=>{const w=g.gain[q][i];if(w)v+=g.pts[q]+w>=g.target?2000/(n+1):(w-1)*5/(n+1)+1});
+    let next=0;for(const j of g.marks[p]){const k=third(i,j);if(k>=0&&open(g,k))next+=1+g.gain[p][k]}
+    v+=3*Math.sqrt(next);
+    if(v>best){best=v;to=i}
+  }
+  return to;
+}
+/* END ENGINE */
+
+const $=i=>document.getElementById(i),KEY='tic-tac-toe-8d-crates';
+const svg=(p,d,c='')=>`<svg class="p${p} ${c}" viewBox="0 0 100 100" aria-hidden="true">${d}</svg>`;
+const MARK=['',svg(1,'<path d="M10 10 90 90M90 10 10 90"/>'),svg(2,'<circle cx="50" cy="50" r="41"/>'),svg(3,'<path stroke-width="17" stroke-linejoin="round" d="M50 12 92 86H8Z"/>'),
+  svg(4,'<path stroke-width="19" stroke-linejoin="round" d="M12 12H88V88H12Z"/>'),svg(5,'<path d="M50 0 96 50 50 100 4 50Z"/>','full'),svg(6,'<path stroke-width="28" d="M50 10V90M10 50H90"/>'),
+  svg(7,'<path d="M50 2 64 36 100 39 72 62 81 98 50 78 19 98 28 62 0 39 36 36Z"/>','full')];
+const CRATE='<svg class="box" viewBox="0 0 100 100" aria-hidden="true"><path d="M4 4H96V96H4ZM4 4 96 96M4 32H96M4 68H96"/></svg>';
+const INK=['#123672','#ffd43b','#ff7f61','#5fe39a','#5cd6ff','#bba0ff','#ff8fd8','#fff'];
+const newSeed=()=>Math.floor(Math.random()*2**31);
+// Seats 1 to people are people; computers fill the rest. The starter moves on one seat every game. bx,by is the 9 by 9 block in the close-up.
+let s={v:2,people:1,mode:'easy',target:8,hints:true,sound:true,best:1,first:1,seed:newSeed(),moves:[],bx:4,by:4};
+let g,combo=[],movers=[],timer=0,hover=-1,spotAt=-1;
+const human=p=>p<=s.people;
+const thinking=()=>!g.won&&!human(g.turn);
+// whose hints to show: the person playing now, or the next one to play
+const viewer=()=>{let p=g.turn;while(!human(p))p=nxt(g,p);return p};
+const here=()=>s.by*9+s.bx;
+const lastMark=()=>s.moves.findLast(i=>i<N);
+const called=p=>s.people===1&&p===1?'You':NAMES[p];
+
+// a combo counts turns in a row that scored
+function step(i){
+  const p=g.turn,was=g.pts[p];movers.push(p);move(g,i);
+  if(i<N)combo[p]=g.pts[p]>was?(combo[p]||0)+1:0;
+}
+function replay(){
+  g=newGame(s.target,s.first,s.seed,s.v>1);movers=[];combo=[];
+  const m=s.moves;s.moves=[];
+  for(const i of m){if(g.won||!legal(g,i))break;step(i);s.moves.push(i)}
+}
+function play(i){
+  if(g.won||!legal(g,i))return;
+  const p=g.turn,was=[...g.pts],crate=i<N&&g.crate[i];
+  step(i);s.moves.push(i);spotAt=-1;
+  // a big moment for every expansion, and for people entering a domain
+  if(g.flash&&(g.flash[3]||human(p)))splash(...g.flash);
+  update(g.flash?.[3]?1300:human(p)&&g.pts[p]>was[p]?800:350);
+  reward(i,p,was,crate);
+}
+
+// ---------- juice: none of this changes the game itself
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+const go=(e,frames,ms)=>{if(e&&!calm.matches)e.animate(frames,{duration:ms,easing:'ease-out'})};
+let bits=[],ticking=false;
+function burst(x,y,cols,n,power,plank){
+  if(calm.matches)return;
+  for(let k=0;k<n&&bits.length<700;k++){
+    const a=Math.random()*7,v=power*(.3+Math.random()*.9);
+    bits.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-power*.5,r:a,w:Math.random()*.4-.2,l:1,d:.012+Math.random()*.014,z:plank?9+Math.random()*9:4+Math.random()*6,c:cols[k%cols.length],plank});
+  }
+  if(!ticking){ticking=true;requestAnimationFrame(tick)}
+}
+let then=0;
+function tick(now){
+  const e=$('fx'),c=e.getContext('2d'),q=Math.min(window.devicePixelRatio||1,1.5),w=innerWidth,h=innerHeight;
+  // same speed on every screen, however often it refreshes
+  const dt=Math.min(3,then?(now-then)/16.7:1);then=now;
+  if(e.width!==Math.round(w*q)||e.height!==Math.round(h*q)){e.width=Math.round(w*q);e.height=Math.round(h*q)}
+  c.setTransform(q,0,0,q,0,0);c.clearRect(0,0,w,h);
+  bits=bits.filter(b=>(b.l-=b.d*dt)>0&&b.y<h+30);
+  for(const b of bits){
+    b.vy+=.32*dt;b.vx*=.985**dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.r+=b.w*dt;
+    c.save();c.translate(b.x,b.y);c.rotate(b.r);c.globalAlpha=Math.min(1,b.l*3);c.fillStyle=b.c;c.fillRect(-b.z/2,-b.z/(b.plank?6:3.2),b.z,b.z/(b.plank?3:1.6));c.restore();
+  }
+  if(bits.length)requestAnimationFrame(tick);else{ticking=false;then=0;c.clearRect(0,0,w,h)}
+}
+function pop(text,x,y,p,size){
+  if(calm.matches)return;
+  const b=document.createElement('b');b.className='p'+p;b.textContent=text;b.style.fontSize=size+'px';$('pops').append(b);
+  const half=b.offsetWidth/2+8;
+  b.style.left=Math.max(half,Math.min(innerWidth-half,x))+'px';b.style.top=Math.max(size,Math.min(innerHeight-size,y))+'px';
+  b.animate([{opacity:0,transform:'scale(.2) rotate(-12deg)'},{opacity:1,transform:'scale(1.3) rotate(4deg)',offset:.18},{opacity:1,transform:'scale(1)',offset:.35},{opacity:1,transform:'translateY(-22px)',offset:.75},{opacity:0,transform:'translateY(-60px)'}],{duration:1200,easing:'ease-out'}).onfinish=()=>b.remove();
+}
+const shake=n=>go($('boards'),[0,1,-1,.7,-.6,.3,0].map((v,k)=>({transform:`translate(${v*n}px,${(k%2?-1:1)*v*n*.6}px) rotate(${v*n*.05}deg)`})),380);
+let au=null;
+// sound may only start from a tap or key press
+for(const t of ['pointerdown','keydown'])addEventListener(t,()=>{if(!s.sound)return;try{au??=new AudioContext();if(au.state==='suspended')au.resume()}catch{}},true);
+function note(f,at=0,len=.14,type='triangle',vol=.16,to=f){
+  if(!s.sound||!au||au.state!=='running')return;
+  const t=au.currentTime+at,o=au.createOscillator(),v=au.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+len);
+  v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(vol,t+.012);v.gain.exponentialRampToValueAtTime(.0001,t+len);
+  o.connect(v).connect(au.destination);o.start(t);o.stop(t+len+.02);
+}
+const scale=n=>330*2**([0,2,4,7,9][n%5]/12+Math.floor(n/5));
+const CHEER=['','Point!','Double combo!','Triple combo!','Mega combo!','Unreal combo!','8D brain!'];
+// where a square is on screen: in the close-up if it shows there, otherwise on the map
+function spotOf(i){
+  const n=btns.findIndex((_,m)=>cellAt(m)===i);
+  if(n>=0){const r=btns[n].getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2,btns[n]]}
+  const r=$('map').getBoundingClientRect(),f=v=>(at(v)+3.5)/FULL;
+  return [r.left+f(i%81)*r.width,r.top+f(Math.floor(i/81))*r.height,null];
+}
+function reward(i,p,was,crate){
+  const me=human(p),got=g.pts[p]-was[p],chips=$('score').children;
+  g.pts.forEach((v,q)=>{if(q&&v!==was[q])go(chips[q-1],v>was[q]?[{scale:1},{scale:1.28},{scale:1}]:[0,-6,6,-4,0].map(x=>({transform:`translateX(${x}px)`})),v>was[q]?420:320)});
+  if(g.won){
+    if(human(g.won)){
+      for(let k=0;k<9;k++)setTimeout(()=>{burst(innerWidth*(.1+Math.random()*.8),innerHeight*(.15+Math.random()*.45),INK.slice(1),60,13);if(k<5)shake(7)},k*220);
+      [0,2,4,5,7,9,10].forEach((n,k)=>note(scale(n),k*.1,.35,'triangle',.18));
+      pop('Winner!',innerWidth/2,innerHeight*.4,g.won,Math.min(110,innerWidth/5));
+    }else [4,3,1].forEach((n,k)=>note(scale(n)/2,k*.22,.3,'triangle',.14));
+  }
+  if(i>=N){note(55,0,.9,'sawtooth',.12,220);note(110,.25,.7,'sine',.25,40);shake(me?14:8);return}
+  const [x,y,cell]=spotOf(i);
+  go(cell?.querySelector('svg'),[{transform:'scale(0) rotate(-50deg)'},{transform:'scale(1.4) rotate(8deg)',offset:.6},{transform:'none'}],280);
+  if(!g.won)note(scale(me?3:p%5)/(me?1:2),0,.08,'sine',me?.14:.05);
+  if(crate){
+    burst(x,y,['#d9954f','#c98a4b','#8a5426','#ffd43b'],me?46:16,me?11:6,true);
+    if(me){note(150,0,.16,'square',.09,50);[6,8,9].forEach((n,k)=>note(scale(n),.12+k*.06,.12,'sine',.12));shake(6)}
+  }
+  if(g.flash&&me)note(180,0,.5,'sine',.14,720);
+  if(got>0){
+    const c=combo[p]||1;
+    burst(x,y,[INK[p],'#fff',INK[p]],me?26+Math.min(got,6)*14+c*8:14,me?8+Math.min(got,5):5);
+    pop('+'+got,x,y,p,me?Math.min(96,46+got*8+c*4):24);
+    if(me){
+      for(let k=0;k<Math.min(got+2,8);k++)note(scale(c+k+2),.06+k*.07,.16);
+      shake(Math.min(16,4+got*2+c*2));
+      const fresh=c>s.best;if(fresh){s.best=c;save()}
+      if(!g.won)setTimeout(()=>pop(fresh?`Best combo yet: ${c}!`:CHEER[Math.min(c,6)],innerWidth/2,innerHeight*.17,p,Math.min(64,innerWidth/13+c*4)),220);
+    }
+  }
+}
+function splash(p,name,text,own){
+  const e=$('splash');e.className='';void e.offsetWidth;
+  $('sp1').textContent=own?(called(p)==='You'?'You expand your domain':`${NAMES[p]} expands a domain`):`${called(p)} ${called(p)==='You'?'enter':'enters'}`;
+  $('sp2').textContent=name;$('sp3').textContent=text;
+  e.className=`p${p} go`+(own?' mine':'');
+}
+function newRound(first){s.v=2;s.moves=[];s.first=first;s.seed=newSeed();spotAt=-1;replay();update()}
+
+const cellAt=n=>{const b=Math.floor(n/9),j=n%9;return (s.by*9+Math.floor(b/3)*3+Math.floor(j/3))*81+s.bx*9+b%3*3+j%3};
+const btns=[];
+$('near').innerHTML=('<div class="mini">'+'<button></button>'.repeat(9)+'</div>').repeat(9);
+$('near').querySelectorAll('button').forEach((b,n)=>{
+  btns.push(b);b.id='c'+n;
+  b.onclick=()=>{if(b.getAttribute('aria-disabled')!=='true')play(cellAt(n))};
+  b.onpointerenter=e=>{if(e.pointerType==='mouse'){hover=cellAt(n);draw()}};
+  b.onpointerleave=()=>{hover=-1;draw()};
+});
+
+function near(){
+  const wait=thinking(),last=lastMark(),me=viewer();
+  btns.forEach((b,n)=>{
+    const i=cellAt(n),v=g.b[i];let who=0;
+    // your own ring first, otherwise the next rival who could score here
+    if(s.hints&&!g.won&&open(g,i)){let q=me;do{if(g.gain[q][i]&&can(g,i,q)){who=q;break}q=nxt(g,q)}while(q!==me)}
+    const html=v?MARK[v]:(g.crate[i]?CRATE:'')+(who?`<i>${g.gain[who][i]}</i>`:'');
+    if(b.dataset.h!==html){b.dataset.h=html;b.innerHTML=html}
+    b.className=i===MID?'locked':[who?'ring p'+who:'',i===last?'last':''].join(' ').trim();
+    b.setAttribute('aria-disabled',!legal(g,i)||!!g.won||wait);
+    b.setAttribute('aria-label',`Row ${Math.floor(i/81)+1}, column ${i%81+1}, `+(i===MID?'blocked':v?NAMES[v]:g.crate[i]?'loot crate':'empty')+(who?`, finishes ${g.gain[who][i]} for ${NAMES[who]}`:''));
+  });
+  const h=here(),d=g.dom?.[h]?DOMAINS[g.dom[h]]:null,own=g.claim[h],r=document.documentElement.style;
+  r.setProperty('--h',d?d[1]:215);r.setProperty('--s',d?'55%':'72%');r.setProperty('--l',d?'29%':'46%');
+  $('near').className=(d?'dom k'+g.dom[h]%8:'')+(own?` held p${own}`:'');
+  $('where').innerHTML=`<b>${d?d[0]:'Open ground'}</b><span>${d?d[3]+(g.been[h]>>me-1&1?` ${called(me)} already had this.`:''):g.dom?'No rule here.':'Domains arrive in your next game.'}</span>`
+    +(own?`<span>${OWN[own][0]}: only ${called(own)==='You'?'you':NAMES[own]} can play here for ${g.left[h]} more ${g.left[h]===1?'turn':'turns'}.</span>`:'')
+    +`<span>Rows ${s.by*9+1} to ${s.by*9+9}, columns ${s.bx*9+1} to ${s.bx*9+9}</span>`;
+}
+
+// Map geometry: squares, with a wider gap at every third, ninth and twenty-seventh.
+const at=v=>v*4.6+Math.floor(v/3)*.9+Math.floor(v/9)*1.8+Math.floor(v/27)*3.2,FULL=at(80)+4+3;
+let k=1;
+const px=v=>(at(v)+1.5)*k;
+function draw(){
+  const m=$('map'),w=Math.round(m.clientWidth*(window.devicePixelRatio||1));
+  if(!w)return;
+  if(m.width!==w)m.width=m.height=w;
+  k=w/FULL;
+  const c=m.getContext('2d'),e=4*k,box=(x,y,n,pad,f)=>{c.fillStyle=f;const a=px(x)-pad*k,b=px(y)-pad*k;c.fillRect(a,b,px(x+n-1)+e+pad*k-a,px(y+n-1)+e+pad*k-b)};
+  const mid=i=>[px(i%81)+e/2,px(Math.floor(i/81))+e/2];
+  c.fillStyle='#fff';c.fillRect(0,0,w,w);
+  for(let y=0;y<81;y+=27)for(let x=0;x<81;x+=27)box(x,y,27,.8,'#8db4ec');
+  for(let y=0;y<81;y+=9)for(let x=0;x<81;x+=9)box(x,y,9,.4,'#4a7fd0');
+  // domains you have not entered yet glow in their own colour
+  const me=viewer(),tint=SQ.map((_,b)=>g.dom?.[b]?`hsl(${DOMAINS[g.dom[b]][1]} 60% ${g.been[b]>>me-1&1?17:34}%)`:INK[0]);
+  for(let i=0;i<N;i++){c.fillStyle=i===MID?'#8db4ec':g.crate[i]?'#d9954f':g.b[i]?INK[g.b[i]]:tint[block(i)];c.fillRect(px(i%81),px(Math.floor(i/81)),e,e)}
+  g.claim.forEach((p,b)=>{if(!p)return;const x=px(b%9*9),y=px(Math.floor(b/9)*9),z=px(b%9*9+8)+e-x;c.globalAlpha=.3;c.fillStyle=INK[p];c.fillRect(x,y,z,z);c.globalAlpha=1;c.strokeStyle=INK[p];c.lineWidth=2.5*k;c.strokeRect(x,y,z,z)});
+  if(s.hints&&!g.won){
+    const ring=(i,p,r)=>{const [x,y]=mid(i);c.strokeStyle=INK[p];c.lineWidth=1.5*k;c.strokeRect(x-e*r,y-e*r,e*2*r,e*2*r)};
+    // rivals only where they could win the game; every square of yours
+    for(let q=nxt(g,me);q!==me;q=nxt(g,q))for(const i of spots(g,q))if(g.pts[q]+g.gain[q][i]>=g.target)ring(i,q,.45);
+    for(const i of spots(g,me))ring(i,me,.6);
+  }
+  c.lineCap='round';
+  const stroke=(ids,col,wd)=>{const q=[...ids].sort((a,b)=>a-b),a=mid(q[0]),b=mid(q[2]);c.strokeStyle=col;c.lineWidth=wd*k;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()};
+  for(const [p,...ids] of g.lines){stroke(ids,'#0a2249',3.4);stroke(ids,INK[p],1.8)}
+  // lines the square under the mouse would start or finish
+  if(hover>=0&&open(g,hover)&&!g.won&&!thinking()){
+    c.setLineDash([3*k,3*k]);
+    for(const j of g.marks[me]){const t=third(hover,j);if(t>=0&&(open(g,t)||g.b[t]===me))stroke([hover,j,t],'#fff',1.2)}
+    c.setLineDash([]);
+  }
+  const last=lastMark();
+  if(last!==undefined){const [x,y]=mid(last);c.strokeStyle='#fff';c.lineWidth=1.6*k;c.beginPath();c.arc(x,y,e*1.15,0,7);c.stroke()}
+  const x=px(s.bx*9),y=px(s.by*9),z=px(s.bx*9+8)+e-x;
+  c.strokeStyle='#fff';c.lineWidth=3*k;c.strokeRect(x-k,y-k,z+2*k,z+2*k);
+}
+function view(bx,by){s.bx=Math.max(0,Math.min(8,bx));s.by=Math.max(0,Math.min(8,by));near();draw();charge();save()}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch{}};
+
+function charge(){
+  const own=viewer(),full=g.charge[own]>=CHARGE;
+  $('expand').className='act p'+own;$('expand').hidden=!g.dom;
+  $('expand').textContent=full?`Expand ${OWN[own][0]} here`:`${OWN[own][0]} ${g.charge[own]}/${CHARGE}`;
+  $('expand').disabled=!!g.won||thinking()||!legal(g,N+here());
+}
+let listed='';
+function atlas(){
+  const me=viewer(),key=[s.seed,s.target,s.v,me,g.been].join();
+  if(key===listed)return;listed=key;
+  $('list').innerHTML=(g.dom?[...g.dom].map((d,b)=>[d,b]).filter(([d])=>d).sort((a,b)=>a[0]-b[0]).map(([d,b])=>`<button data-b="${b}" class="${g.been[b]>>me-1&1?'done':''}"><i class="k${d%8}" style="--a:hsl(${DOMAINS[d][1]} 75% 64%);--z:hsl(${DOMAINS[d][1]} 70% 44%)"></i><b>${DOMAINS[d][0]}</b>${DOMAINS[d][3]}</button>`).join(''):'')
+    +OWN.map((o,p)=>o&&`<article>${MARK[p]}<b>${o[0]}</b>${NAMES[p]}'s own domain. ${o[1]}</article>`).slice(1).join('');
+}
+$('list').onclick=e=>{const b=e.target.closest('[data-b]');if(b){view(b.dataset.b%9,Math.floor(b.dataset.b/9));$('near').scrollIntoView({block:'center'})}};
+function update(pause=350){
+  clearTimeout(timer);
+  const w=g.won,wait=thinking(),p=g.turn,n=spots(g,p).length;
+  near();draw();atlas();
+  $('score').innerHTML=g.pts.map((v,q)=>q&&`<div class="chip p${q}${q===(w||p)?' now':''}${g.ice[q]?' ice':''}${s.target>1&&v>=s.target-1&&!w?' hot':''}" style="--fill:${Math.min(100,v/s.target*100)}%">${MARK[q]}<b>${v}</b>${g.dom?`<div class="pips" title="Domain charge">${[0,1,2,3].map(n=>`<u${n<g.charge[q]?' class="on"':''}></u>`).join('')}</div>`:''}<span>${human(q)?(s.people===1?'You':'P'+q):'CPU'}</span></div>`).slice(1).join('');
+  $('status').textContent=w?(called(w)==='You'?'You win in 8 dimensions!':`${NAMES[w]} wins!`)
+    :wait?`${NAMES[p]} is thinking`:(s.people===1?'Your turn, you are X':`${NAMES[p]}'s turn`)+(s.hints&&n?`. ${n} scoring ${n===1?'spot':'spots'}`:'');
+  $('news').innerHTML=g.news.slice(0,3).map(([q,t])=>`<li>${MARK[q]}${called(q)} ${t}</li>`).join('')||`<li>${g.dom?`${g.dom.filter(Boolean).length} domains and `:''}162 loot crates are waiting</li>`;
+  $('people').value=s.people;
+  for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.v===s.mode);
+  for(const b of $('targets').children)b.setAttribute('aria-pressed',+b.dataset.v===s.target);
+  $('hints').textContent=s.hints?'Hide hints':'Show hints';
+  charge();
+  $('spot').disabled=!!w||wait||!s.hints||!n;
+  $('sound').textContent=s.sound?'Sound on':'Sound off';
+  $('undo').disabled=!movers.some(human);
+  $('again').textContent=w?'Play again':'Restart';
+  save();
+  if(wait)timer=setTimeout(()=>play(choose(g,s.mode)),pause);
+}
+
+$('expand').onclick=()=>play(N+here());
+$('people').onchange=e=>{s.people=+e.target.value;newRound(1)};
+$('modes').onclick=e=>{const v=e.target.dataset.v;if(v&&v!==s.mode){s.mode=v;update()}};
+$('targets').onclick=e=>{const v=+e.target.dataset.v;if(v&&v!==s.target){s.target=v;newRound(1)}};
+$('hints').onclick=()=>{s.hints=!s.hints;update()};
+$('sound').onclick=()=>{s.sound=!s.sound;update();note(scale(5))};
+$('again').onclick=()=>newRound(g.won?after(s.first):s.first);
+// back to just before the last move a person made
+$('undo').onclick=()=>{s.moves.length=movers.findLastIndex(human);spotAt=-1;replay();update()};
+$('spot').onclick=()=>{
+  const l=spots(g,g.turn);spotAt=(spotAt+1)%l.length;const i=l[spotAt];
+  view(Math.floor(i%81/9),Math.floor(i/729));
+  btns[btns.findIndex((_,n)=>cellAt(n)===i)].focus({preventScroll:true,focusVisible:true});
+};
+const STEP={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+const point=e=>{const r=$('map').getBoundingClientRect(),f=v=>Math.max(0,Math.min(8,Math.floor(v*9)));view(f((e.clientX-r.left)/r.width),f((e.clientY-r.top)/r.height))};
+$('map').onpointerdown=e=>{try{$('map').setPointerCapture(e.pointerId)}catch{}point(e)};
+$('map').onpointermove=e=>{if(e.buttons)point(e)};
+$('map').onkeydown=e=>{const d=STEP[e.key];if(d){e.preventDefault();view(s.bx+d[0],s.by+d[1])}};
+// Arrow keys walk the close-up and carry on into the next block at its edge.
+$('near').onkeydown=e=>{
+  const d=STEP[e.key],n=btns.indexOf(e.target);if(!d||n<0)return;
+  e.preventDefault();
+  const i=cellAt(n),x=Math.max(0,Math.min(80,i%81+d[0])),y=Math.max(0,Math.min(80,Math.floor(i/81)+d[1]));
+  const bx=Math.floor(x/9),by=Math.floor(y/9);
+  if(bx!==s.bx||by!==s.by)view(bx,by);
+  btns[btns.findIndex((_,m)=>cellAt(m)===y*81+x)].focus();
+};
+const ro=new ResizeObserver(()=>g&&draw());ro.observe($('map'));
+
+const whole=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
+const valid=d=>d&&whole(d.people,1,SEATS)&&['easy','hard'].includes(d.mode)&&[1,8].includes(d.target)&&whole(d.first,1,SEATS)&&whole(d.seed,0,2**31)&&Array.isArray(d.moves)&&d.moves.every(i=>whole(i,0,N+80))&&whole(d.bx,0,8)&&whole(d.by,0,8);
+function start(d){
+  if(!valid(d))try{d=JSON.parse(localStorage.getItem(KEY))}catch{}
+  if(valid(d))s={...s,...d,v:d.v||1};
+  replay();update();
+}
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>s);
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>
